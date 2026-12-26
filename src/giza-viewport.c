@@ -142,10 +142,12 @@ giza_set_viewport_float (float xleft, float xright, float ybottom, float ytop)
  *
  * Input:
  *  -units :- specify the units to return values in.
- *  -x1    :- set to x-coord of upper-left corner
- *  -x2    :- set to x-coord of lower-right corner
- *  -y1    :- set to y-coord of upper-left corner
- *  -y2    :- set to y-coord of lower-right corner
+ *  -x1    :- set to x-coord of lower-left corner
+ *  -x2    :- set to x-coord of upper-right corner
+ *  -y1    :- set to y-coord of lower-left corner
+ *  -y2    :- set to y-coord of upper-right corner
+ *
+ * All units are measured from the lower-left corner of the device.
  *
  * Units:
  *  -0 or GIZA_UNITS_NORMALIZED :- normalised device units
@@ -183,14 +185,10 @@ giza_get_viewport (int units, double *x1, double *x2, double *y1, double *y2)
       _giza_set_trans (GIZA_TRANS_NORM);
       cairo_user_to_device (Dev[id].context, x1, &ymin);
       cairo_user_to_device (Dev[id].context, x2, &ymax);
-      /* y direction is done differently, because
-         cairo counts 0,0 as the top left of the
-         pixmap in device units, whereas we want it to be the
-         bottom left, hence ymax->ymin and ymin->ymax
-         (so our "device units" are slightly different
-          to those of the cairo device) */
-      *y1 = ymax;
-      *y2 = ymin;
+      /* cairo counts y down from the top of the device, but
+         the position is wanted from the bottom left corner */
+      *y1 = Dev[id].height - ymin;
+      *y2 = Dev[id].height - ymax;
       break;
     default:
       _giza_warning ("giza_get_viewport", "Invalid units, using normalised device units.");

@@ -2,12 +2,12 @@ AM_FCFLAGS = $(WERROR_CFLAGS) $(WARN_CFLAGS) -I../../src
 AM_LDFLAGS = -no-install
 LDADD = ../../src/libpgplot.la ../../src/libgiza.la
 
-CLEANFILES = *.png
+CLEANFILES = *.png *.pdf *.ps
 
 # Tests that run non-interactively (file-based devices only)
 auto_ftests = test-2D test-fortran test-unicode \
 	test-pgpnts test-pgconb test-pgconf test-pgconl test-pgconx test-pghi2d test-pgscrl \
-	test-pglen
+	test-pglen test-pgqvp
 
 # Tests that need an X display
 interactive_ftests = test-pgaxis
