@@ -52,6 +52,8 @@
 <dd><a href="#giza_histogram_float">giza_histogram_float</a></dd>
 <dd><a href="#giza_histogram_binned">giza_histogram_binned</a></dd>
 <dd><a href="#giza_histogram_binned_float">giza_histogram_binned_float</a></dd>
+<dd><a href="#giza_set_page_style">giza_set_page_style</a></dd>
+<dd><a href="#giza_get_page_style">giza_get_page_style</a></dd>
 <dd><a href="#giza_subpanel">giza_subpanel</a></dd>
 <dd><a href="#giza_set_panel">giza_set_panel</a></dd>
 <dd><a href="#giza_get_panel">giza_get_panel</a></dd>
@@ -292,7 +294,9 @@
 </tr><tr>
 <td>/ps  :</td><td>PostScript</td>
 </tr><tr>
-<td>/vps :</td><td>Landscape Postscript</td>
+<td>/vps :</td><td>Portrait PostScript</td>
+</tr><tr>
+<td>/cps, /vcps, /tpng, /vsvg :</td><td>as named by PGPLOT</td>
 </tr></table><h4>e.g:</h4>
 <table class="api"></table><h4>See Also:</h4><p><a href="#giza_select_device">giza_select_device</a> <a href="#giza_get_device_id">giza_get_device_id</a> <a href="#giza_close_device">giza_close_device</a> <a href="#giza_query_device">giza_query_device</a> </p><h3><a name="giza_open_device_size">giza_open_device_size</a><hr></h3>
 <table class="proto">
@@ -332,7 +336,7 @@
 <td>devid :</td><td>device id, as returned by giza_open_device</td>
 </tr></table><h4>See Also:</h4><p><a href="#giza_get_device_id">giza_get_device_id</a> <a href="#giza_open_device">giza_open_device</a> </p><h3><a name="giza_flush_device">giza_flush_device</a><hr></h3>
 <table class="proto">
-<tr><td width=10%>void</td><td width=20%>giza_flush_device</td><td> (void) ;</td></tr></table><p>Flushes the currently open device.</p>
+<tr><td width=10%>void</td><td width=20%>giza_flush_device</td><td> (void) ;</td></tr></table><p>Flushes the currently open device. Every routine that draws ends with this, so the device counts as drawn on.</p>
 <h3><a name="giza_change_page">giza_change_page</a><hr></h3>
 <table class="proto">
 <tr><td width=10%>void</td><td width=20%>giza_change_page</td><td> (void) ;</td></tr></table><p>Advances the currently open device to the next page, and redraws the background. If no other actions have been performed since the device was opened or the last call to giza_change_page the call is ignored.</p>
@@ -362,6 +366,8 @@
 <table class="api"></table><h4>"user"     :</h4>
 <table class="api"></table><h4>"cursor"   :</h4>
 <table class="api"></table><h4>"hardcopy" :</h4>
+<table class="api"></table><h4>"pgplot type" :</h4>
+<table class="api"></table><h4>"pgplot dev/type" :</h4>
 <table class="api"></table><h3><a name="giza_set_motion_callback">giza_set_motion_callback</a><hr></h3>
 <table class="proto">
 <tr><td width=10%>int</td><td width=20%>giza_set_motion_callback</td><td> (void (*func)(double *x, double *y, int *mode)) ;</td></tr></table><p>set a callback function to be called during cursor movement (e.g. to print things). Function should be of the form void func(double *x, double *y)</p>
@@ -420,7 +426,7 @@
 <tr><td width=10%>void</td><td width=20%>giza_histogram_float</td><td> (int n, const float *dat, float min, float max, int nbin, int flag) ;</td></tr></table><p>Same as giza_histogram but takes floats</p>
 <h4>See Also:</h4><p><a href="#giza_histogram">giza_histogram</a> <a href="#giza_histogram_binned_float">giza_histogram_binned_float</a> </p><h3><a name="giza_histogram_binned">giza_histogram_binned</a><hr></h3>
 <table class="proto">
-<tr><td width=10%>void</td><td width=20%>giza_histogram_binned</td><td> (int n, const double *x, const double *dat, int centre) ;</td></tr></table><p>Plot a histogram of already binned data</p>
+<tr><td width=10%>void</td><td width=20%>giza_histogram_binned</td><td> (int n, const double *x, const double *dat, int centre) ;</td></tr></table><p>Plot a histogram of already binned data. Each bin is a rectangle from zero to its value, as drawn by giza_rectangle with the current fill style.</p>
 <h4>Input:</h4>
 <table class="api"><tr>
 <td>n      :</td><td>number of bins</td>
@@ -433,7 +439,25 @@
 </tr></table><h4>See Also:</h4><p><a href="#giza_histogram">giza_histogram</a> <a href="#giza_histogram_binned_float">giza_histogram_binned_float</a> </p><h3><a name="giza_histogram_binned_float">giza_histogram_binned_float</a><hr></h3>
 <table class="proto">
 <tr><td width=10%>void</td><td width=20%>giza_histogram_binned_float</td><td> (int n, const float *x, const float *dat, int centre) ;</td></tr></table><p>Same as giza_histogram_binned but takes floats</p>
-<h4>See Also:</h4><p><a href="#giza_histogram">giza_histogram</a> <a href="#giza_histogram_binned_float">giza_histogram_binned_float</a> </p><h3><a name="giza_subpanel">giza_subpanel</a><hr></h3>
+<h4>See Also:</h4><p><a href="#giza_histogram">giza_histogram</a> <a href="#giza_histogram_binned_float">giza_histogram_binned_float</a> </p><h3><a name="giza_set_page_style">giza_set_page_style</a><hr></h3>
+<table class="proto">
+<tr><td width=10%>int</td><td width=20%>giza_set_page_style</td><td> (int style) ;</td></tr></table><p>Sets the style of page used by the next PostScript, PDF, SVG or PNG device to be opened, and how text is read on it. Devices that are already open keep their own.</p>
+<h4>Input:</h4>
+<table class="api"><tr>
+<td>style :</td><td>the new style</td>
+</tr></table><h4>Styles:</h4>
+<table class="api"><tr>
+<td>GIZA_PAGE_STYLE_GIZA   :</td><td>8.5 by 6.375 inches, in units of a point, or 800 by 600 pixels. Text can also have signs and names of TeX, such as 10^6 and \alpha.</td>
+</tr><tr>
+<td>GIZA_PAGE_STYLE_PGPLOT :</td><td>the page of PGPLOT's PostScript driver: 10.5 by 7.8 inches, in units of 1/1000 inch, or as set by PGPLOT_PS_WIDTH, PGPLOT_PS_HEIGHT, PGPLOT_PS_HOFFSET, PGPLOT_PS_VOFFSET and PGPLOT_PS_BBOX. For PNG that of its PNG driver: 850 by 680 pixels, or as set by PGPLOT_PNG_WIDTH and PGPLOT_PNG_HEIGHT, and 85 to the inch. File names are used as given. Colors are those of the same drivers, and /PS and /VPS turn every color gray unless PGPLOT_PS_COLOR is set. PGOPEN takes colors 0 and 1 from the names in PGPLOT_BACKGROUND and PGPLOT_FOREGROUND. The first font is that of PGSCF(1). Except for PNG, PGPLOT_PS_FONT chooses the family of its fonts: Times, Helvetica, Courier, NewCentury or Zapf. Text is read as PGPLOT does: 10\u6\d and \ga have a meaning, and 10^6 and \alpha are as they are.</td>
+</tr></table><h4>Return value:</h4>
+<table class="api"></table><h4>See Also:</h4><p><a href="#giza_get_page_style">giza_get_page_style</a> <a href="#giza_open_device">giza_open_device</a> </p><h3><a name="giza_get_page_style">giza_get_page_style</a><hr></h3>
+<table class="proto">
+<tr><td width=10%>void</td><td width=20%>giza_get_page_style</td><td> (int *style) ;</td></tr></table><p>Queries the style of page used by the next device to be opened.</p>
+<h4>Output:</h4>
+<table class="api"><tr>
+<td>style :</td><td>gets set to the current style</td>
+</tr></table><h4>See Also:</h4><p><a href="#giza_set_page_style">giza_set_page_style</a> </p><h3><a name="giza_subpanel">giza_subpanel</a><hr></h3>
 <table class="proto">
 <tr><td width=10%>void</td><td width=20%>giza_subpanel</td><td> (int nx, int ny) ;</td></tr></table><p>Set the number of sub panels</p>
 <h4>Input:</h4>
@@ -1114,7 +1138,8 @@
 <td>just  :</td><td>The justification.</td>
 </tr><tr>
 <td>text  :</td><td>The text to be drawn.</td>
-</tr></table><h3><a name="giza_ptext_float">giza_ptext_float</a><hr></h3>
+</tr></table><h4>read as PGPLOT reads it:</h4>
+<table class="api"></table><h3><a name="giza_ptext_float">giza_ptext_float</a><hr></h3>
 <table class="proto">
 <tr><td width=10%>void</td><td width=20%>giza_ptext_float</td><td> (float x, float y, float angle, float just, const char *text) ;</td></tr></table><p>Same functionality as giza_ptext but uses floats.</p>
 <h4>See Also:</h4><p><a href="#giza_ptext">giza_ptext</a> </p><h3><a name="giza_text">giza_text</a><hr></h3>
@@ -1132,7 +1157,7 @@
 <tr><td width=10%>void</td><td width=20%>giza_text_float</td><td> (float x, float y, const char *text) ;</td></tr></table><p>Same functionality as giza_text but takes floats.</p>
 <h4>See Also:</h4><p><a href="#giza_text">giza_text</a> </p><h3><a name="giza_qtext">giza_qtext</a><hr></h3>
 <table class="proto">
-<tr><td width=10%>void</td><td width=20%>giza_qtext</td><td> (double x, double y, double angle, double just, const char *text, double xbox[4], double ybox[4]) ;</td></tr></table><p>Returns the co-ordinates of a box bounding the given string if printed by giza_ptext.</p>
+<tr><td width=10%>void</td><td width=20%>giza_qtext</td><td> (double x, double y, double angle, double just, const char *text, double xbox[4], double ybox[4]) ;</td></tr></table><p>Returns the co-ordinates of a box bounding the given string if printed by giza_ptext. The box follows the vertical extent of what is drawn: it includes descenders and subscripts, and does not reach the baseline if all of the text is above it (e.g. a superscript on its own). On a device with GIZA_PAGE_STYLE_PGPLOT it is PGPLOT's box, which has a margin around what is drawn. Blanks at the ends are outside it, and those after the text have no effect on the justification. The four corners are at the start of the text if nothing is drawn.</p>
 <h4>Input:</h4>
 <table class="api"><tr>
 <td>x     :</td><td>The x-coord of the text in world-coords</td>
@@ -1151,16 +1176,16 @@
 <tr><td width=10%>void</td><td width=20%>giza_qtext_float</td><td> (float x, float y, float angle, float just, const char *text, float xbox[4], float ybox[4]) ;</td></tr></table><p>Same as giza_qtext but takes floats</p>
 <h4>See Also:</h4><p><a href="#giza_qtext">giza_qtext</a> </p><h3><a name="giza_qtextlen">giza_qtextlen</a><hr></h3>
 <table class="proto">
-<tr><td width=10%>void</td><td width=20%>giza_qtextlen</td><td> (int units, const char *text, double *xlen, double *ylen) ;</td></tr></table><p>Returns the length of a string as would be printed by giza_ptext in a variety of units (added by DJP)</p>
+<tr><td width=10%>void</td><td width=20%>giza_qtextlen</td><td> (int units, const char *text, double *xlen, double *ylen) ;</td></tr></table><p>Returns the length of a string as would be printed by giza_ptext in a variety of units (added by DJP). The length is given in the units of both axes: xlen is the length of the string if drawn horizontally, and ylen its length if drawn vertically. Neither is the height of the text, which can be found with giza_qtext.</p>
 <h4>Input:</h4>
 <table class="api"><tr>
 <td>units  :</td><td>The units in which to return the values</td>
 </tr><tr>
 <td>text   :</td><td>The text to be drawn</td>
 </tr><tr>
-<td>xlen   :</td><td>The length of the text in the x-direction</td>
+<td>xlen   :</td><td>The length of the text if drawn in the x-direction</td>
 </tr><tr>
-<td>ylen   :</td><td>The length of the text in the y-direction</td>
+<td>ylen   :</td><td>The length of the text if drawn in the y-direction</td>
 </tr></table><h3><a name="giza_qtextlen_float">giza_qtextlen_float</a><hr></h3>
 <table class="proto">
 <tr><td width=10%>void</td><td width=20%>giza_qtextlen_float</td><td> (int units, const char *text, float *xlen, float *ylen) ;</td></tr></table><p>Same functionality as giza_qtextlen but uses floats</p>
@@ -1221,7 +1246,7 @@
 <tr><td width=10%>void</td><td width=20%>giza_flush_buffer</td><td> (void) ;</td></tr></table><p>Updates graphics display Can be used to flush the graphics buffer manually between calls to giza_begin_buffer and giza_end_buffer</p>
 <h4>See Also:</h4><p><a href="#giza_begin_buffer">giza_begin_buffer</a> <a href="#giza_end_buffer">giza_end_buffer</a> </p><h3><a name="giza_set_character_height">giza_set_character_height</a><hr></h3>
 <table class="proto">
-<tr><td width=10%>void</td><td width=20%>giza_set_character_height</td><td> (double ch) ;</td></tr></table><p>Sets the font size in units of character height. A character height of 1.0 corresponds to 1/37th of the plotting surface height by default</p>
+<tr><td width=10%>void</td><td width=20%>giza_set_character_height</td><td> (double ch) ;</td></tr></table><p>Sets the font size in units of character height. A character height of 1.0 corresponds to 1/37th of the plotting surface height by default, or to 1/40th of the smaller side of the panel on a device with GIZA_PAGE_STYLE_PGPLOT</p>
 <h4>Input:</h4>
 <table class="api"><tr>
 <td>ch :</td><td>the new character height</td>
@@ -1250,7 +1275,7 @@
 <td>height :</td><td>will be set to the height of a character.</td>
 </tr></table><h4>Units:</h4>
 <table class="api"><tr>
-<td>GIZA_UNITS_NORMALIZED :</td><td>normalised device coords.</td>
+<td>GIZA_UNITS_NORMALIZED :</td><td>fractions of the width and the height of the panel, as for giza_set_viewport.</td>
 </tr><tr>
 <td>GIZA_UNITS_WORLD      :</td><td>world coords.</td>
 </tr><tr>
@@ -1409,7 +1434,7 @@
 <table class="api"><tr>
 <td>0 or GIZA_COLOUR_PALETTE_DEFAULT :</td><td>default giza palette</td>
 </tr><tr>
-<td>1 or GIZA_COLOUR_PALETTE_PGPLOT  :</td><td>default PGPLOT palette</td>
+<td>1 or GIZA_COLOUR_PALETTE_PGPLOT  :</td><td>default PGPLOT palette. On a print device with GIZA_PAGE_STYLE_PGPLOT it is that of PGPLOT's PostScript driver, in which most colours of /PS and /VPS are black</td>
 </tr><tr>
 <td>2 to 4 :</td><td>various experimental line palettes</td>
 </tr><tr>
@@ -1607,7 +1632,7 @@
 <tr><td width=10%>void</td><td width=20%>giza_set_line_width</td><td> (double lw) ;</td></tr></table><p>Sets the line width for all subsequent drawing.</p>
 <h4>Input:</h4>
 <table class="api"><tr>
-<td>lw :</td><td>The new line width. 1 is 1/4 of a millimetre.</td>
+<td>lw :</td><td>The new line width. 1 is 1/4 of a millimetre, or 1/200 of an inch on a device with GIZA_PAGE_STYLE_PGPLOT. If that is a PNG file 1 is one pixel, and each unit more is 1/200 of an inch.</td>
 </tr></table><h3><a name="giza_set_line_width_float">giza_set_line_width_float</a><hr></h3>
 <table class="proto">
 <tr><td width=10%>void</td><td width=20%>giza_set_line_width_float</td><td> (float lw) ;</td></tr></table><p>Same functionality as giza_set_line_width but uses floats</p>
@@ -1705,13 +1730,13 @@
 <table class="api"><tr>
 <td>units :</td><td>specify the units to return values in.</td>
 </tr><tr>
-<td>x1    :</td><td>set to x-coord of upper-left corner</td>
+<td>x1    :</td><td>set to x-coord of lower-left corner</td>
 </tr><tr>
-<td>x2    :</td><td>set to x-coord of lower-right corner</td>
+<td>x2    :</td><td>set to x-coord of upper-right corner</td>
 </tr><tr>
-<td>y1    :</td><td>set to y-coord of upper-left corner</td>
+<td>y1    :</td><td>set to y-coord of lower-left corner</td>
 </tr><tr>
-<td>y2    :</td><td>set to y-coord of lower-right corner</td>
+<td>y2    :</td><td>set to y-coord of upper-right corner</td>
 </tr></table><h4>Units:</h4>
 <table class="api"><tr>
 <td>0 or GIZA_UNITS_NORMALIZED :</td><td>normalised device units</td>
@@ -1733,7 +1758,7 @@
 <tr><td width=10%>void</td><td width=20%>giza_set_viewport_default</td><td> (void) ;</td></tr></table><p>Sets the viewport to the default settings</p>
 <h4>See Also:</h4><p><a href="#giza_set_viewport">giza_set_viewport</a> </p><h3><a name="giza_set_viewport_inches">giza_set_viewport_inches</a><hr></h3>
 <table class="proto">
-<tr><td width=10%>void</td><td width=20%>giza_set_viewport_inches</td><td> (double xleftin, double xrightin, double ybottomin, double ytopin) ;</td></tr></table><p>Sets the viewport size in inches</p>
+<tr><td width=10%>void</td><td width=20%>giza_set_viewport_inches</td><td> (double xleftin, double xrightin, double ybottomin, double ytopin) ;</td></tr></table><p>Sets the viewport size in inches, from the lower-left corner of the current panel. giza_get_viewport returns the same with GIZA_UNITS_INCHES.</p>
 <h4>See Also:</h4><p><a href="#giza_set_viewport">giza_set_viewport</a> </p><h3><a name="giza_set_viewport_inches_float">giza_set_viewport_inches_float</a><hr></h3>
 <table class="proto">
 <tr><td width=10%>void</td><td width=20%>giza_set_viewport_inches_float</td><td> (float xleftin, float xrightin, float ybottomin, float ytopin) ;</td></tr></table><p>Same as giza_set_viewport_inches but takes floats</p>
