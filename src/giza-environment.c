@@ -27,6 +27,9 @@
 #include <giza.h>
 #include <string.h>
 
+static void _giza_draw_environment (double xmin, double xmax, double ymin, double ymax,
+                                    int just, int axis, const char *options);
+
 /**
  * Settings: giza_set_environment
  *
@@ -56,13 +59,21 @@
 void
 giza_set_environment (double xmin, double xmax, double ymin, double ymax, int just, int axis)
 {
+  _giza_draw_environment (xmin, xmax, ymin, ymax, just, axis, "");
+}
+
+/* The same with further options of giza_box for both axes */
+static void
+_giza_draw_environment (double xmin, double xmax, double ymin, double ymax, int just,
+                        int axis, const char *options)
+{
   if(!_giza_check_device_open ("giza_set_environment"))
     return;
 
   giza_change_page ();
   giza_set_viewport_default ();
 
-  char opts[8], yopts[8];
+  char opts[40], yopts[40];
 
   switch(axis)
     {
@@ -116,6 +127,8 @@ giza_set_environment (double xmin, double xmax, double ymin, double ymax, int ju
   else
     giza_set_window (xmin, xmax, ymin, ymax);
 
+  strncat (opts, options, sizeof (opts) - strlen (opts) - 1);
+  strncat (yopts, options, sizeof (yopts) - strlen (yopts) - 1);
   giza_box (opts, 0., 0, yopts, 0., 0);
 }
 
@@ -128,4 +141,17 @@ void
 giza_set_environment_float (float xmin, float xmax, float ymin, float ymax, int just, int axis)
 {
   giza_set_environment ((double) xmin, (double) xmax, (double) ymin, (double) ymax, just, axis);
+}
+
+/**
+ * PGENV: giza_set_environment with the further options of giza_box that are in the
+ * environment variable PGPLOT_ENVOPT. As in pgenv.f, they are for a box with numbers.
+ */
+void
+_giza_set_pgplot_environment (float xmin, float xmax, float ymin, float ymax, int just,
+                              int axis)
+{
+  const char *options = axis >= 0 ? _giza_environment ("PGPLOT_ENVOPT") : NULL;
+
+  _giza_draw_environment (xmin, xmax, ymin, ymax, just, axis, options ? options : "");
 }

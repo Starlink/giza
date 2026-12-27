@@ -452,7 +452,7 @@ void cpgend(void)
 void cpgenv(float xmin, float xmax, float ymin, float ymax, \
  int just, int axis)
 {
-  giza_set_environment_float(xmin, xmax, ymin, ymax, just, axis);
+  _giza_set_pgplot_environment(xmin, xmax, ymin, ymax, just, axis);
 }
 
 /***************************************************************

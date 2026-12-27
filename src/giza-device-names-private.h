@@ -14,6 +14,9 @@
  *
  * Device names and device specifications of the form "file/TYPE".
  * Included by giza-private.h, which defines GIZA_MAX_DEVSTRING.
+ *
+ * As in PGPLOT, the variable PGPLOT_TYPE has the type for a specification that gives
+ * none, and PGPLOT_DEV has the specification for a blank one.
  */
 #ifndef GIZA_DEVICE_NAMES_PRIVATE_H
 #define GIZA_DEVICE_NAMES_PRIVATE_H
@@ -45,11 +48,13 @@ typedef struct {
 #define GIZA_DEVSPEC_AMBIGUOUS 2
 #define GIZA_DEVSPEC_NO_TYPE   3
 #define GIZA_DEVSPEC_TOO_LONG  4
+#define GIZA_DEVSPEC_BAD_TYPE  5  /* the value of PGPLOT_TYPE is not a type */
 
 /* Buffer sizes for _giza_device_listing */
 #define GIZA_DEVLIST_TYPE  16
 #define GIZA_DEVLIST_DESCR 64
 
+int _giza_is_blank (const char *text);
 int _giza_parse_device (const char *text, giza_device_spec_t *spec); /* 0 if understood */
 void _giza_prompt_for_device (giza_device_spec_t *spec);
 void _giza_report_device_error (const char *source, const char *text, int status);

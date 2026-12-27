@@ -555,12 +555,21 @@ end subroutine PGEND
 ! Status: IMPLEMENTED
 !------------------------------------------------------------------------
 subroutine PGENV (XMIN, XMAX, YMIN, YMAX, JUST, AXIS)
- use giza, only:giza_set_environment
+ use, intrinsic :: iso_c_binding, only:c_float,c_int
  implicit none
  real,    intent(in) :: XMIN, XMAX, YMIN, YMAX
  integer, intent(in) :: JUST, AXIS
 
- call giza_set_environment(XMIN, XMAX, YMIN, YMAX, JUST, AXIS)
+ interface
+    subroutine set_environment(xmin,xmax,ymin,ymax,just,axis) &
+         bind(C, name="_giza_set_pgplot_environment")
+      import :: c_float, c_int
+      real(kind=c_float), intent(in), value :: xmin,xmax,ymin,ymax
+      integer(kind=c_int), intent(in), value :: just,axis
+    end subroutine set_environment
+ end interface
+
+ call set_environment(XMIN, XMAX, YMIN, YMAX, JUST, AXIS)
 
 end subroutine PGENV
 

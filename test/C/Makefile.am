@@ -27,7 +27,8 @@ auto_ctests = test-format-number test-giza-round test-glyph-fallback test-pdf te
 	test-print-colours test-print-render test-ps-font test-box-axes test-cpgbin \
 	test-first-text test-cpgvsiz test-output-files test-colour-limits \
 	test-histogram test-axis-ends test-save-full test-save-devices \
-	test-query-user test-trim test-cpgshls test-long-prefix
+	test-query-user test-trim test-cpgshls test-long-prefix \
+	test-pgplot-defaults
 
 noinst_HEADERS = check.h
 
@@ -75,6 +76,7 @@ test_first_text_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_output_files_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_colour_limits_LDADD = $(LDADD) $(CAIRO_LIBS)
 test_page_pgplot_LDADD = $(CPGPLOT_LDADD)
+test_pgplot_defaults_LDADD = $(CPGPLOT_LDADD)
 test_pggray_LDADD = $(CPGPLOT_LDADD)
 test_png_pgplot_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_print_colours_LDADD = $(CPGPLOT_LDADD)

@@ -78,26 +78,31 @@ _giza_error (const char* source, const char *message, ...)
    fprintf(stderr, "\n");
 }
 /**
- * Asks for a device until the answer names one that is available. An empty
- * answer selects the default device. If there is no more input an error is
- * reported and the kind of the device is NULL.
+ * Asks for a device until the answer names one that is available. A blank
+ * answer selects the default device, which is the one in PGPLOT_DEV if it is
+ * set. If there is no more input an error is reported and the kind of the
+ * device is NULL.
  */
 void
 _giza_prompt_for_device (giza_device_spec_t *spec)
 {
   char input[GIZA_MAX_DEVSTRING + 5]; /* allow enough for prefix + 5 char extension */
+  char defaultDevice[GIZA_MAX_DEVSTRING];
+  const char *preset = _giza_environment ("PGPLOT_DEV");
 
   spec->file[0] = '\0';
   spec->kind = NULL;
   spec->append = 0;
   spec->extension = 0;
 
+  _giza_int_to_device (_giza_default_device (), defaultDevice, sizeof (defaultDevice));
+
   while (!spec->kind)
     {
-      char defaultDevice[GIZA_MAX_DEVSTRING];
-      _giza_int_to_device (_giza_default_device (), defaultDevice,
-                           sizeof (defaultDevice));
-      printf ("Graphics device/type (? to see list, default %s):", defaultDevice);
+      const char *answer = input;
+
+      printf ("Graphics device/type (? to see list, default %s):",
+              preset ? preset : defaultDevice);
       /*
        *  Use fgets here instead of scanf so that we can accept a
        *  newline character as the default input
@@ -110,16 +115,24 @@ _giza_prompt_for_device (giza_device_spec_t *spec)
         }
 
       input[strcspn (input, "\n")] = '\0';
-      if (input[0] == '\0')
+      if (_giza_is_blank (input) && preset)
+        answer = preset;
+      if (input[0] == '?')
         {
+          /* as in pgopen.f, whatever comes after it */
+          _giza_display_devices ();
+        }
+      else if (_giza_is_blank (answer))
+        {
+          spec->file[0] = '\0';
+          spec->append = 0;
           spec->kind = _giza_device_kind (_giza_default_device ());
         }
       else
         {
-          const int status = _giza_parse_device (input, spec);
-          /* "?" asks for the list */
-          if (status != 0 && strcmp (input, "?") != 0)
-            _giza_report_device_error ("giza_open_device", input, status);
+          const int status = _giza_parse_device (answer, spec);
+          if (status != 0)
+            _giza_report_device_error ("giza_open_device", answer, status);
           if (!spec->kind)
             _giza_display_devices ();
         }

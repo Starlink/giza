@@ -157,6 +157,32 @@ _giza_trimmed_length (const char *text, int length)
   return length;
 }
 
+/**
+ * Whether a text has nothing but blanks
+ */
+int
+_giza_is_blank (const char *text)
+{
+  return text[strspn (text, " ")] == '\0';
+}
+
+/* The device in PGPLOT_TYPE, for a specification whose name has the given length
+ * and which gives no type. Without the variable the status is the one given. */
+static int
+_giza_match_default (int name_length, int status, const giza_device_kind_t **kind)
+{
+  const char *type = _giza_environment ("PGPLOT_TYPE");
+
+  if (!type)
+    return status;
+  if (name_length >= GIZA_MAX_DEVSTRING)
+    return GIZA_DEVSPEC_TOO_LONG;
+  if (_giza_match_device (type, (size_t) _giza_trimmed_length (type, (int) strlen (type)),
+                          kind) != 0)
+    return GIZA_DEVSPEC_BAD_TYPE;
+  return 0;
+}
+
 /* Remove any quotes around a file name */
 static void
 _giza_unquote (const char **text, int *length)
@@ -184,7 +210,8 @@ _giza_copy_file_name (giza_device_spec_t *spec, const char *text, int length)
  * "/APPEND". The file name may be quoted and either part may be empty.
  * TYPE may be abbreviated, in any case. If there is no '/', or the text
  * after the last one contains a dot, the file extension gives the type
- * and the whole of the text is the file name.
+ * and the whole of the text is the file name. If it gives none, the type is
+ * the one in PGPLOT_TYPE.
  *
  * Returns 0 if understood, and otherwise one of GIZA_DEVSPEC_...
  */
@@ -233,7 +260,7 @@ _giza_parse_device (const char *text, giza_device_spec_t *spec)
     if (text[dot] == '.')
       break;
   if (dot < 0)
-    return GIZA_DEVSPEC_NO_TYPE;
+    return _giza_match_default (length, GIZA_DEVSPEC_NO_TYPE, &spec->kind);
 
   for (i = 0; i < sizeof (extensions) / sizeof (extensions[0]); i++)
     {
@@ -252,7 +279,7 @@ _giza_parse_device (const char *text, giza_device_spec_t *spec)
       return status;
     }
 
-  return GIZA_DEVSPEC_UNKNOWN;
+  return _giza_match_default (length, GIZA_DEVSPEC_UNKNOWN, &spec->kind);
 }
 
 /**
@@ -271,6 +298,9 @@ _giza_report_device_error (const char *source, const char *text, int status)
     _giza_error (source, "Device name too long, device not opened: \"%s\"", text);
   else if (status == GIZA_DEVSPEC_NO_TYPE)
     _giza_error (source, "No device type given, device not opened: \"%s\"", text);
+  else if (status == GIZA_DEVSPEC_BAD_TYPE)
+    _giza_error (source, "PGPLOT_TYPE is \"%s\", which is not a device type, device not opened: \"%s\"",
+                 _giza_environment ("PGPLOT_TYPE"), text);
   else
     _giza_error (source, "Unknown device type, device not opened: \"%s\"", text);
 }

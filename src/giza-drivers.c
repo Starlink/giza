@@ -155,6 +155,10 @@ giza_device_t Dev[GIZA_MAX_DEVICES];
  *  automatically by specifying the filename
  *  e.g: giza_open_device("plot.png","giza")
  *
+ *  As in PGPLOT, a type that the name does not give is taken from the
+ *  environment variable PGPLOT_TYPE, and a blank name stands for the device
+ *  in PGPLOT_DEV, which is also the default when the user is asked.
+ *
  *  A PostScript or PDF file has all pages and is written when the device is
  *  closed. If the program ends without closing it, there is no new file. An
  *  SVG, PNG or EPS file has one page and is written when that is complete.
@@ -197,8 +201,18 @@ giza_open_device_size (const char *newDeviceName, const char *newPrefix, double 
 {
   _giza_init_all_devices_once ();
 
-  if( !newDeviceName || !strlen(newDeviceName) ) {
-      _giza_error("giza_open_device", newDeviceName==NULL ? "(nullptr devicename)" : "empty device name");
+  if( !newDeviceName ) {
+      _giza_error("giza_open_device", "(nullptr devicename)");
+      return -1;
+  }
+
+  /* only the program can ask for a question, and not PGPLOT_DEV */
+  const int ask = newDeviceName[0] == '?';
+
+  if( _giza_is_blank (newDeviceName) )
+      newDeviceName = _giza_environment ("PGPLOT_DEV");
+  if( !newDeviceName ) {
+      _giza_error("giza_open_device", "empty device name");
       return -1;
   }
 
@@ -235,7 +249,7 @@ giza_open_device_size (const char *newDeviceName, const char *newPrefix, double 
 
   /* Determine which type of device to open */
   giza_device_spec_t spec;
-  if (newDeviceName[0] == '?')
+  if (ask)
     {
       _giza_prompt_for_device (&spec);
     }

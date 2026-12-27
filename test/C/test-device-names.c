@@ -523,6 +523,9 @@ main (void)
   remove_leftovers ();
   /* the names of the files are those of Giza's own style of page */
   giza_set_page_style (GIZA_PAGE_STYLE_GIZA);
+  /* what a specification leaves open is not that of the user */
+  unsetenv ("PGPLOT_DEV");
+  unsetenv ("PGPLOT_TYPE");
 
   check_parsing ();
   check_listing ();
