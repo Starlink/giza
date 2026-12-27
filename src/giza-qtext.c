@@ -26,6 +26,7 @@
 #include "giza-io-private.h"
 #include "giza-text-private.h"
 #include "giza-pgplot-text-private.h"
+#include "giza-set-font-private.h"
 #include "giza-transforms-private.h"
 #include <math.h>
 #include <stdio.h>
@@ -81,9 +82,8 @@ _giza_text_box (double x, double y, double angle, double just, const char *text,
   cairo_save (Dev[id].context);
 
   /* save the font (can be changed by \rm \fn \fc during text write) */
-  int len = GIZA_FONT_LEN;
-  char giza_font[len];
-  giza_get_font(giza_font,len);
+  giza_saved_font_t font;
+  _giza_save_font (&font);
 
   _giza_set_trans (GIZA_TRANS_WORLD);
   cairo_user_to_device (Dev[id].context, &x, &y);
@@ -133,7 +133,7 @@ _giza_text_box (double x, double y, double angle, double just, const char *text,
   cairo_restore (Dev[id].context);
 
   /* restore font */
-  giza_set_font(giza_font);
+  _giza_restore_font (&font);
 
   /* restore the original character height (and font matrix) */
   giza_set_character_height (ch);
@@ -195,9 +195,8 @@ giza_qtextlen (int units, const char *text, double *xlen, double *ylen)
   cairo_save (Dev[id].context);
 
   /* save the font (can be changed by \rm \fn \fc during text write) */
-  int len = GIZA_FONT_LEN;
-  char giza_font[len];
-  giza_get_font(giza_font,len);
+  giza_saved_font_t font;
+  _giza_save_font (&font);
 
   _giza_set_trans (GIZA_TRANS_IDEN);
   cairo_move_to (Dev[id].context, 0., 0.);
@@ -247,7 +246,7 @@ giza_qtextlen (int units, const char *text, double *xlen, double *ylen)
   cairo_restore (Dev[id].context);
 
   /* restore font */
-  giza_set_font(giza_font);
+  _giza_restore_font (&font);
 
   /* restore the original character height (and font matrix) */
   giza_set_character_height (ch);

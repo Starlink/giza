@@ -32,6 +32,7 @@
 #include "giza-private.h"
 #include "giza-drivers-private.h"
 #include "giza-io-private.h"
+#include "giza-set-font-private.h"
 #include <giza.h>
 #include <errno.h>
 #include <stdio.h>
@@ -74,14 +75,16 @@ static int _giza_page_style = GIZA_PAGE_STYLE_GIZA;
  * Device: giza_set_page_style
  *
  * Synopsis: Sets the style of page used by the next PostScript, PDF, SVG or
- * PNG device to be opened. Devices that are already open keep their own.
+ * PNG device to be opened, and how text is read on it. Devices that are already
+ * open keep their own.
  *
  * Input:
  *  -style :- the new style
  *
  * Styles:
  *  -GIZA_PAGE_STYLE_GIZA   :- 8.5 by 6.375 inches, in units of a point, or
- *                             800 by 600 pixels
+ *                             800 by 600 pixels. Text can also have signs and
+ *                             names of TeX, such as 10^6 and \alpha.
  *  -GIZA_PAGE_STYLE_PGPLOT :- the page of PGPLOT's PostScript driver: 10.5 by
  *                             7.8 inches, in units of 1/1000 inch, or as set by
  *                             PGPLOT_PS_WIDTH, PGPLOT_PS_HEIGHT,
@@ -94,10 +97,14 @@ static int _giza_page_style = GIZA_PAGE_STYLE_GIZA;
  *                             color gray unless PGPLOT_PS_COLOR is set.
  *                             PGOPEN takes colors 0 and 1 from the names in
  *                             PGPLOT_BACKGROUND and PGPLOT_FOREGROUND.
+ *                             The first font is that of PGSCF(1). Except for PNG,
+ *                             PGPLOT_PS_FONT chooses the family of its fonts:
+ *                             Times, Helvetica, Courier, NewCentury or Zapf.
+ *                             Text is read as PGPLOT does: 10\u6\d and \ga have a
+ *                             meaning, and 10^6 and \alpha are as they are.
  *
- * Return value:
- *  -0 :- the style exists
- *  -1 :- it does not, and the style is unchanged
+ * Return value: zero if the style exists. Otherwise one, and the style is
+ * unchanged.
  *
  * See Also: giza_get_page_style, giza_open_device
  */
@@ -454,6 +461,7 @@ _giza_new_drawing (void)
   Dev[id].surface = _giza_page_begin (page);
   Dev[id].context = cairo_create (Dev[id].surface);
   page->erased = 0;
+  _giza_start_page_font ();
 
   /* the ends and corners of lines, as set for each page by psdriv.f and drawn
    * for other devices by grlin3.f */

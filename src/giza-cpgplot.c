@@ -35,6 +35,7 @@
 #include "giza-colour-private.h"
 #include "giza-io-private.h" /* for _giza_error() */
 #include "giza-line-style-private.h"
+#include "giza-set-font-private.h"
 #include "giza-driver-xw-private.h"
 #include "giza-driver-eps-private.h"
 #include "giza-driver-osxcocoa-private.h"
@@ -44,7 +45,6 @@
 #include <stdlib.h>
 #include <time.h>
 #include <stdio.h>
-static int pgfont;
 
 /***************************************************************
  * Function to convert PGPLOT units value to giza units value
@@ -869,8 +869,7 @@ void cpgqah(int *fs, float *angle, float *barb)
  ***************************************************************/
 void cpgqcf(int *font)
 {
-  /* pgfont set by call to cpgscf */
-  *font = pgfont;
+  _giza_get_pgplot_font(font);
 }
 
 /***************************************************************
@@ -1215,26 +1214,7 @@ void cpgunsa(void)
  ***************************************************************/
 void cpgscf(int font)
 {
-  switch(font)
-  {
-  case 4:
-     giza_set_font("cursive");
-     break;
-  case 3:
-     giza_set_font_italic("times");
-     break;
-  case 2:
-     giza_set_font("times");
-     break;
-  default:
-     giza_set_font("arial");
-     break;
-  }
-  /*
-   * set pgfont so that query calls to PGQCF are successful
-   */
-  pgfont = font;
-
+  _giza_set_pgplot_font(font);
 }
 
 /***************************************************************

@@ -24,6 +24,7 @@
 
 #include "giza-private.h"
 #include "giza-io-private.h"
+#include "giza-set-font-private.h"
 #include "giza-text-private.h"
 #include <giza.h>
 
@@ -45,6 +46,7 @@ static double hatch_phase[GIZA_SAVE_MAX];
 static double band_lw[GIZA_SAVE_MAX];
 static int band_ls[GIZA_SAVE_MAX];
 static char font[GIZA_FONT_LEN];
+static giza_saved_font_t pgplot_font[GIZA_SAVE_MAX];
 
 /**
  * Settings: giza_save
@@ -74,6 +76,7 @@ giza_save (void)
   giza_get_character_height(&ch[i]);
   giza_get_arrow_style(&arrowfs[i],&arrowangle[i],&arrowcutback[i]);
   giza_get_font(font,20);
+  _giza_save_font(&pgplot_font[i]);
   giza_get_hatching_style(&hatch_angle[i],&hatch_spacing[i],&hatch_phase[i]);
   giza_get_band_style(&band_ls[i],&band_lw[i]);
 }
@@ -98,6 +101,9 @@ giza_restore (void)
      return;
   }
   int i = _giza_save_ncalls;
+  /* the settings of a call too many were not saved */
+  if (i >= GIZA_SAVE_MAX)
+     return;
   giza_set_line_width(lw[i]);
   giza_set_line_style(ls[i]);
   giza_set_line_cap(lc[i]);
@@ -106,7 +112,10 @@ giza_restore (void)
   giza_set_text_background(textbgci[i]);
   giza_set_character_height(ch[i]);
   giza_set_arrow_style(arrowfs[i],arrowangle[i],arrowcutback[i]);
-  giza_set_font(font);
+  if (Dev[id].page.units_per_inch > 0.)
+     _giza_restore_font(&pgplot_font[i]);
+  else
+     giza_set_font(font);
   giza_set_hatching_style(hatch_angle[i],hatch_spacing[i],hatch_phase[i]);
   giza_set_band_style(band_ls[i],band_lw[i]);
 

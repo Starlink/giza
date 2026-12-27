@@ -71,6 +71,7 @@ void _giza_stop_super (void);
 void _giza_start_sub (void);
 void _giza_stop_sub (void);
 void _giza_switch_font (int fonttype);
+int _giza_borrow_font (const char *text, giza_saved_font_t *own);
 double _giza_get_advance (double x, double y);
 void _giza_backspace (double advance);
 

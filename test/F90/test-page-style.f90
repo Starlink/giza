@@ -1,7 +1,7 @@
 !
 ! The style of page, set from Fortran: the names that PGOPEN gives to files,
-! the size of the view surface, the changes that PGPAP makes, and the colors
-! that PGOPEN and PGSCRN set
+! the size of the view surface, the changes that PGPAP makes, the colors that
+! PGOPEN and PGSCRN set, and the numbers of fonts
 !
 program test_page_style
  use giza, only:giza_set_page_style,giza_get_page_style,giza_page_style_giza,giza_page_style_pgplot
@@ -12,6 +12,7 @@ program test_page_style
  call set_variable('PGPLOT_PS_COLOR', ' ')
  call set_variable('PGPLOT_BACKGROUND', ' ')
  call set_variable('PGPLOT_FOREGROUND', ' ')
+ call set_variable('PGPLOT_PS_FONT', ' ')
 
  ierr = giza_set_page_style(giza_page_style_pgplot)
  call check(ierr == 0, 'set PGPLOT style')
@@ -41,6 +42,9 @@ program test_page_style
  call set_variable('PGPLOT_BACKGROUND', ' ')
  call set_variable('PGPLOT_FOREGROUND', ' ')
  call check_names(.true.)
+ call check_fonts(' ', 'Times')
+ call check_fonts('no', 'Times')
+ call check_fonts('Courier', 'Courier')
 
  ierr = giza_set_page_style(giza_page_style_giza)
  call check(ierr == 0, 'set Giza style')
@@ -257,5 +261,63 @@ contains
   close(unit, status='delete')
 
  end subroutine check_names
+
+ ! PGQCF returns the number of the font: 1 for a new device, and then that given
+ ! to PGSCF, or 1 if there is no such font. PGPLOT_PS_FONT does not change it, and
+ ! is the family of font 2 if that is installed.
+ subroutine check_fonts(variable, family)
+  use, intrinsic :: iso_c_binding, only:c_int,c_char
+  character(len=*), intent(in) :: variable, family
+  integer, external :: PGOPEN
+  integer, parameter :: given(6) = (/2, 3, 4, 1, 5, 0/)
+  integer, parameter :: returned(6) = (/2, 3, 4, 1, 1, 1/)
+  character(len=20) :: name
+  integer :: i, font
+  interface
+     subroutine giza_get_font(font, n) bind(C)
+      import :: c_int, c_char
+      character(kind=c_char), dimension(*), intent(inout) :: font
+      integer(kind=c_int), value :: n
+     end subroutine giza_get_font
+  end interface
+
+  call set_variable('PGPLOT_PS_FONT', variable)
+  if (PGOPEN('page-style-d.ps/CPS') <= 0) then
+     call check(.false., 'open for fonts')
+     return
+  endif
+  call PGQCF(font)
+  call check(font == 1, 'first font with '//variable)
+  do i=1,size(given)
+     call PGSCF(given(i))
+     call PGQCF(font)
+     call check(font == returned(i), 'font returned with '//variable)
+  enddo
+  call PGSCF(2)
+  name = ' '
+  call giza_get_font(name, len(name, kind=c_int))
+  call check(same_letters(name, family) .or. same_letters(name, 'Times'), &
+             'family with '//variable)
+  call PGSAVE
+  call PGSCF(3)
+  call PGUNSA
+  call PGQCF(font)
+  call check(font == 2, 'font after PGUNSA with '//variable)
+  call PGCLOS
+  call set_variable('PGPLOT_PS_FONT', ' ')
+
+ end subroutine check_fonts
+
+ ! whether a name begins with another, in letters of either case
+ logical function same_letters(name, start)
+  character(len=*), intent(in) :: name, start
+  integer :: i
+
+  same_letters = len(name) >= len(start)
+  do i=1,min(len(name), len(start))
+     if (ior(iachar(name(i:i)), 32) /= ior(iachar(start(i:i)), 32)) same_letters = .false.
+  enddo
+
+ end function same_letters
 
 end program test_page_style

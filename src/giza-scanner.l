@@ -43,6 +43,7 @@
 #include "giza-drivers-private.h"
 #include "giza-text-private.h"
 #include "giza-pgplot-text-private.h"
+#include "giza-set-font-private.h"
 #include "giza-hershey-to-utf.h"
 #include "giza.h"
 #include <string.h>
@@ -148,6 +149,19 @@ char const* giza_greek_to_utf(char letter) {
     return giza_greek_to_utf_data[ strchr(giza_greek_alphabet, letter) - giza_greek_alphabet ];
 }
 
+/* Performs the action on a character, in a font that has it if the current one does not */
+static void
+_giza_act_on_character (const char *character, double *width, double *height,
+                        void (*action)(const char *, double *, double *))
+{
+  giza_saved_font_t own;
+  const int borrowed = _giza_borrow_font(character, &own);
+
+  action(character, width, height);
+  if( borrowed )
+      _giza_return_font(&own);
+}
+
 
 #define MAX_NFONT 32
 typedef struct _font_change_type {
@@ -182,6 +196,9 @@ _giza_parse_string (const char *text, double *width, double *height, void (*acti
       return;
 
   const int            pgplot = _giza_text_is_pgplot();
+  const int            drawn = *width < 0.;
+  const int            print_font = Dev[id].numbered.print_font;
+  giza_saved_font_t    first_font;
   giza_pgplot_reader_t reader = { text, "" };
   yyscan_t             scanner = NULL;
   int                  stop      = 0, token, oldTrans;
@@ -212,6 +229,7 @@ _giza_parse_string (const char *text, double *width, double *height, void (*acti
 
   oldTrans = _giza_get_trans ();
   _giza_set_trans (GIZA_TRANS_IDEN);
+  _giza_save_font (&first_font);
 
   /* initialise the scanner */
   if( !pgplot ) {
@@ -283,7 +301,7 @@ _giza_parse_string (const char *text, double *width, double *height, void (*acti
                       _giza_warning("giza_parse_string", "no character for Hershey symbol %s", token_txt);
                       break;
                   }
-                  action( symbol->utf, width, height );
+                  _giza_act_on_character( symbol->utf, width, height, action );
                   /* added new character to end of string so 'top of stack'
                      for backing up is now restored to new end of string */
                   bckSpace = nGlyph;
@@ -379,6 +397,11 @@ _giza_parse_string (const char *text, double *width, double *height, void (*acti
                   _giza_error("giza_parse_string", "Too many nested levels of font changes");
                   break;
               }
+              if ( _giza_print_family() )
+              {
+                  _giza_switch_print_font(*token_txt);
+                  break;
+              }
               switch ( tolower(*token_txt) )
               {
                   case 'b': /* bold */
@@ -421,7 +444,7 @@ _giza_parse_string (const char *text, double *width, double *height, void (*acti
                   /* added new character to end of string so 'top of stack'
                      for backing up is now restored to new end of string */
                   bckSpace = nGlyph;
-                  action(token_txt, width, height);
+                  _giza_act_on_character(token_txt, width, height, action);
               }
               break;
 
@@ -460,9 +483,16 @@ _giza_parse_string (const char *text, double *width, double *height, void (*acti
 
   _giza_set_trans (oldTrans);
 
+  /* A print family that is chosen in text stays until the end of the page if
+     psdriv.f draws the text */
+  if( !drawn || !_giza_text_is_for_psdriv(text) )
+      Dev[id].numbered.print_font = print_font;
+
   /* In case we broke from the loop but there's font change still in effect
      switch back to the font we started with */
-  if( ifont>=0 )
+  if( ifont>=0 && pgplot )
+      _giza_restore_font( &first_font );
+  else if( ifont>=0 )
       giza_set_font( oldfont[0].font );
 }
 

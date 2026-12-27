@@ -24,6 +24,7 @@
 
 #include "giza-private.h"
 #include "giza-io-private.h"
+#include "giza-set-font-private.h"
 #include "giza-text-private.h"
 #include "giza-transforms-private.h"
 #include <giza.h>
@@ -304,6 +305,51 @@ _giza_font_has_glyph (uint32_t unicode_value)
 
   _giza_glyph_cache_store (unicode_value, has_glyph);
   return has_glyph;
+}
+
+/* Whether the current font has every character of a string, where a centered dot
+ * can also be the one of Latin-1 */
+static int
+_giza_font_has_text (const char *text)
+{
+  uint32_t unicode_value;
+
+  while (_giza_utf8_decode_next (&text, &unicode_value))
+    if (!_giza_font_has_glyph (unicode_value)
+        && !(unicode_value == 0x22c5 && _giza_font_has_glyph (0x00b7)))
+      return 0;
+  return 1;
+}
+
+/**
+ * On PGPLOT's pages, selects a font that has the characters of a string if the current
+ * one does not. PGPLOT's own fonts have all of its symbols, and in psdriv.f Greek
+ * letters and some symbols are always in a font of their own.
+ *
+ * Returns whether the font has changed, and then the one to go back to with
+ * _giza_return_font.
+ */
+int
+_giza_borrow_font (const char *text, giza_saved_font_t *own)
+{
+  /* after the usual ones, the fonts with the most symbols on each kind of computer */
+  static const char *const lenders[] = {
+    "Times", "Arial", "Symbol", "Standard Symbols PS", "Apple Symbols", "DejaVu Sans"
+  };
+  size_t i;
+
+  if (Dev[id].page.units_per_inch <= 0. || _giza_font_has_text (text))
+    return 0;
+
+  _giza_save_font (own);
+  for (i = 0; i < sizeof (lenders) / sizeof (lenders[0]); i++)
+    {
+      _giza_lend_font (lenders[i], own);
+      if (_giza_font_has_text (text))
+        return 1;
+    }
+  _giza_return_font (own);
+  return 0;
 }
 
 static const char *
@@ -789,12 +835,20 @@ _giza_backspace (double advance)
 /**
  * Switches font family during text write
  *
+ * On PGPLOT's pages types 1 to 4 are the fonts of PGSCF, as in grsyds.f.
  */
 void
 _giza_switch_font (int fonttype)
 {
   int len = GIZA_FONT_LEN;
   char giza_font[len];
+
+  if (fonttype <= 4 && Dev[id].page.units_per_inch > 0.)
+    {
+      _giza_use_pgplot_font (fonttype);
+      return;
+    }
+
   switch(fonttype)
     {
     case 5:

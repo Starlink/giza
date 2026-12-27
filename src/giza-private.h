@@ -78,8 +78,31 @@ typedef struct
    * in _giza_cache_get_font() */
   unsigned int        refCount;
   cairo_font_face_t*  font;
-  double              capital; /* height of a capital H at font size 1, 0 until measured */
+  double              capital; /* height of its capital letters at font size 1, 0 until
+                                * measured, and negative if it has none */
 } giza_font_t;
+
+/* The font that was chosen by its number, as PGSCF does. The print fonts are only for
+ * a device with one of PGPLOT's pages. */
+typedef struct
+{
+  int number;
+  giza_font_t *font;  /* what was selected for the number. If the device has another
+                       * font, that was chosen by name. */
+  int print_font;     /* the font in psdriv.f's list that is number 1, or 0 if the
+                       * numbers are those of Giza's own fonts */
+  int page_print_font; /* the same at the start of a page, from PGPLOT_PS_FONT */
+} giza_numbered_font_t;
+
+/* What _giza_save_font keeps */
+typedef struct
+{
+  giza_font_t *font;
+  double capital;   /* the height of its capitals as in giza_device_t, or 0 if the
+                     * device did not have one of PGPLOT's pages */
+  int number;
+  int by_number;    /* the font is that of the number */
+} giza_saved_font_t;
 
 /* type definition for the motion callback function */
 typedef void (*giza_callback_t)(double *x, double *y, int *mode);
@@ -137,6 +160,9 @@ typedef struct
   int clip;
   giza_arrow_t Arrow;
   giza_font_t* Font; /* This device's current font */
+  double capital;    /* that of the font, or if it has none, of the font before it or
+                      * the one that borrows from it */
+  giza_numbered_font_t numbered;
   /* cairo objects and settings */
   cairo_t *context;
   cairo_surface_t *surface;

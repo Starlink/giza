@@ -33,6 +33,9 @@ int _giza_text_is_pgplot (void);
 /* The type of the next token, one of those in giza-text-private.h */
 int _giza_next_pgplot_token (giza_pgplot_reader_t *reader);
 
+/* Whether psdriv.f draws a string when there is a print family */
+int _giza_text_is_for_psdriv (const char *text);
+
 /* A copy of a string without its trailing blanks, which the caller frees, or NULL
  * if the string is to be used as it is */
 char *_giza_trim_pgplot_text (const char *text);

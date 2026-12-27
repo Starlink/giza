@@ -6,8 +6,8 @@
 
 /* giza test — runtime glyph fallback for missing Unicode glyphs */
 
-#include "giza-text-private.h"
 #include "giza-private.h"
+#include "giza-text-private.h"
 #include <giza.h>
 #include <math.h>
 #include <stdio.h>

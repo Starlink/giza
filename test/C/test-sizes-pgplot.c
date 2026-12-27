@@ -176,25 +176,38 @@ check_character_height (const char *device)
 }
 
 /* A capital letter is 21 units of the grid high, whatever the font and even if
- * that changes inside the string */
+ * that changes inside the string. Letters of the script font can have swashes, and
+ * there it is the lowest of three. */
 static void
 check_text (void)
 {
-  static const char *strings[] = { "H", "\\fnH", "\\frH", "\\fiH", "\\fsH", "\\fs\\frH" };
+  static const char *codes[] = { "", "\\fn", "\\fr", "\\fi", "\\fs", "\\fs\\fr" };
+  static const char letters[] = "HEI";
   const float size = 20.;
   const double capital = size * PAGE_CHARACTER * CAPITAL;
   box_t box;
-  int font, i;
+  int font, i, letter;
 
   for (font = 1; font <= 4; font++)
     for (i = 0; i < 6; i++)
       {
-        open_inches ("b.ps/VCPS", size);
-        cpgscf (font);
-        cpgptxt (1., 3., 0., 0., strings[i]);
-        box = close_and_measure ();
-        CHECK (near (box.y2 - box.y1, capital + POINT, 0.03 * capital + POINT));
-        CHECK (near (box.y1, 3., 0.03 * capital + POINT));
+        const int script = i == 4 || (i == 0 && font == 4);
+        double least = 1.e30;
+
+        for (letter = 0; letter < (script ? 3 : 1); letter++)
+          {
+            char string[20];
+
+            snprintf (string, sizeof (string), "%s%c", codes[i], letters[letter]);
+            open_inches ("b.ps/VCPS", size);
+            cpgscf (font);
+            cpgptxt (1., 3., 0., 0., string);
+            box = close_and_measure ();
+            least = MIN (least, box.y2 - box.y1);
+            if (letter == 0)
+              CHECK (near (box.y1, 3., 0.03 * capital + POINT));
+          }
+        CHECK (near (least, capital + POINT, 0.03 * capital + POINT));
       }
 
   open_inches ("b.ps/VCPS", size);
@@ -1164,6 +1177,8 @@ main (void)
 {
   unsetenv ("PGPLOT_BACKGROUND");
   unsetenv ("PGPLOT_FOREGROUND");
+  unsetenv ("GIZA_FONT");
+  unsetenv ("PGPLOT_PS_FONT");
   unsetenv ("PGPLOT_PS_WIDTH");
   unsetenv ("PGPLOT_PS_HEIGHT");
   unsetenv ("PGPLOT_PS_HOFFSET");

@@ -26,3 +26,21 @@ void _giza_init_font (void);
 void _giza_free_font (void);
 void _giza_unload_font_cache (void);
 double _giza_font_capital (void);
+
+/* A font and its number, which can change while text is written */
+void _giza_save_font (giza_saved_font_t *saved);
+void _giza_restore_font (const giza_saved_font_t *saved);
+
+/* Another font for some characters, and then the saved one again */
+void _giza_lend_font (const char *family, const giza_saved_font_t *borrower);
+void _giza_return_font (const giza_saved_font_t *borrower);
+
+/* Fonts 1 to 4 */
+void _giza_set_pgplot_font (int number);   /* PGSCF */
+void _giza_get_pgplot_font (int *number);  /* PGQCF */
+void _giza_use_pgplot_font (int number);   /* leaves that of PGQCF as it is */
+
+/* Those of PGPLOT_PS_FONT */
+const char *_giza_print_family (void);  /* NULL if the current device does not have them */
+void _giza_switch_print_font (char code);
+void _giza_start_page_font (void);

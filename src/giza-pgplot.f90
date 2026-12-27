@@ -39,8 +39,6 @@
 !------------------------------------------------------------------------
 module gizapgplot
  implicit none
- !--Settings unique to PGPLOT
- integer, public :: pgfont = 1
 
 contains
 !------------------------------------------------------------
@@ -1164,17 +1162,18 @@ end subroutine PGQAH
 ! Status: IMPLEMENTED
 !------------------------------------------------------------------------
 subroutine PGQCF (FONT)
- use gizapgplot, only:pgfont
+ use, intrinsic :: iso_c_binding, only:c_int
  implicit none
  integer, intent(out) :: FONT
 
- !
- !--this is a setting for the PGPLOT frontend only
- !  (giza has much more general fonts than PGPLOT)
- !
- !  the value of pgfont is set by the call to PGSCF
- !
- FONT = pgfont
+ interface
+    subroutine get_pgplot_font(number) bind(C, name="_giza_get_pgplot_font")
+      import :: c_int
+      integer(kind=c_int), intent(out) :: number
+    end subroutine get_pgplot_font
+ end interface
+
+ call get_pgplot_font(FONT)
 
 end subroutine PGQCF
 
@@ -1654,28 +1653,18 @@ end subroutine PGUNSA
 ! Status: IMPLEMENTED
 !------------------------------------------------------------------------
 subroutine PGSCF (FONT)
- use giza,       only:giza_set_font,giza_set_font_italic !,giza_set_font_bold
- use gizapgplot, only:pgfont
+ use, intrinsic :: iso_c_binding, only:c_int
  implicit none
  integer, intent(in) :: FONT
 
- select case(FONT)
- case(4)
-    call giza_set_font('cursive')
- case(3)
-    call giza_set_font_italic('times')
- case(2)
-    call giza_set_font('times')
- case default
-    call giza_set_font('arial')
- end select
- !
- !--this is a setting for the PGPLOT frontend only
- !  (giza has much more general fonts than PGPLOT)
- !
- !  set pgfont so that query calls to PGQCF are successful
- !
- pgfont = FONT
+ interface
+    subroutine set_pgplot_font(number) bind(C, name="_giza_set_pgplot_font")
+      import :: c_int
+      integer(kind=c_int), value, intent(in) :: number
+    end subroutine set_pgplot_font
+ end interface
+
+ call set_pgplot_font(FONT)
 
 end subroutine PGSCF
 

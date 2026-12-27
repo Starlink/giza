@@ -9,6 +9,8 @@
  */
 #include "check.h"
 #include "giza-private.h"
+#include "giza-set-font-private.h"
+#include "giza-text-private.h"
 #include "giza-transforms-private.h"
 #include "giza-drivers-private.h"
 
@@ -65,23 +67,55 @@ utf8_size (const char *text)
   return c < 0x80 ? 1 : c < 0xe0 ? 2 : c < 0xf0 ? 3 : 4;
 }
 
+/* What there is to do for a character in the font that it is drawn in */
+static double
+show_character (const char *character)
+{
+  cairo_show_text (Dev[id].context, character);
+  return 0.;
+}
+
+static double
+get_advance (const char *character)
+{
+  cairo_text_extents_t extents;
+
+  cairo_text_extents (Dev[id].context, character, &extents);
+  return extents.x_advance;
+}
+
+/* Do it for each character of a string by itself, and add up the results. A character
+ * that the font does not have is in the font that the library borrows it from, which
+ * test-ps-font checks. */
+static double
+each_character (const char *text, double (*action) (const char *character))
+{
+  double sum = 0.;
+
+  for (; *text; text += utf8_size (text))
+    {
+      char one[5] = "";
+      giza_saved_font_t own;
+      int borrowed;
+
+      memcpy (one, text, (size_t) utf8_size (text));
+      borrowed = _giza_borrow_font (one, &own);
+      sum += action (one);
+      if (borrowed)
+        _giza_return_font (&own);
+    }
+  return sum;
+}
+
 /* The advances of the characters by themselves, in units of the device */
 static double
 plain_length (const char *text)
 {
   const int trans = _giza_get_trans ();
-  double length = 0.;
+  double length;
 
   _giza_set_trans (GIZA_TRANS_IDEN);
-  for (; *text; text += utf8_size (text))
-    {
-      char one[5] = "";
-      cairo_text_extents_t extents;
-
-      memcpy (one, text, (size_t) utf8_size (text));
-      cairo_text_extents (Dev[id].context, one, &extents);
-      length += extents.x_advance;
-    }
+  length = each_character (text, get_advance);
   _giza_set_trans (trans);
   return length;
 }
@@ -105,13 +139,7 @@ write_plain (const char *text)
   cairo_user_to_device (Dev[id].context, &x, &y);
   _giza_set_trans (GIZA_TRANS_IDEN);
   cairo_move_to (Dev[id].context, x, y);
-  for (; *text; text += utf8_size (text))
-    {
-      char one[5] = "";
-
-      memcpy (one, text, (size_t) utf8_size (text));
-      cairo_show_text (Dev[id].context, one);
-    }
+  each_character (text, show_character);
   cairo_restore (Dev[id].context);
   _giza_set_trans (trans);
 }
@@ -764,6 +792,8 @@ check_giza_style (void)
 int
 main (void)
 {
+  unsetenv ("GIZA_FONT");
+  unsetenv ("PGPLOT_PS_FONT");
   unsetenv ("PGPLOT_PS_WIDTH");
   unsetenv ("PGPLOT_PS_HEIGHT");
   unsetenv ("PGPLOT_PS_HOFFSET");

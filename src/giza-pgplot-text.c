@@ -23,6 +23,7 @@
  */
 #include "giza-private.h"
 #include "giza-pgplot-text-private.h"
+#include "giza-set-font-private.h"
 #include "giza-text-private.h"
 #include <giza.h>
 #include <limits.h>
@@ -171,7 +172,8 @@ _giza_read_number (giza_pgplot_reader_t *reader, int most)
 }
 
 /* Read the letter of a font or of a Greek letter, which is the null character if
- * it is not one of letters. The end of the string is not passed. */
+ * it is not one of letters. These are NULL if it can be any character. The end of the
+ * string is not passed. */
 static char
 _giza_read_letter (giza_pgplot_reader_t *reader, const char *letters)
 {
@@ -181,7 +183,7 @@ _giza_read_letter (giza_pgplot_reader_t *reader, const char *letters)
     return letter;
 
   reader->next += MAX (_giza_utf8_size (reader->next), 1);
-  return strchr (letters, letter) ? letter : '\0';
+  return !letters || strchr (letters, letter) ? letter : '\0';
 }
 
 /**
@@ -230,7 +232,8 @@ _giza_next_pgplot_token (giza_pgplot_reader_t *reader)
           return _giza_code_token (reader, _giza_read_number (reader, 2));
         case 'f':
         case 'F':
-          letter = _giza_read_letter (reader, "nrisNRIS");
+          /* psdriv.f has more fonts, and gives a meaning to every character */
+          letter = _giza_read_letter (reader, _giza_print_family () ? NULL : "nrisNRIS");
           reader->text[0] = letter ? letter : 'n';
           reader->text[1] = '\0';
           return GIZA_TOKEN_FONT;
@@ -255,6 +258,31 @@ _giza_next_pgplot_token (giza_pgplot_reader_t *reader)
   if (size > 1)
     return _giza_text_token (reader, start, size);
   return _giza_code_token (reader, (unsigned char) *start);
+}
+
+/**
+ * Whether a string is given to psdriv.f to draw, by the test in grtext.f. One with the
+ * script font, a graph marker or the number of a symbol is not: PGPLOT draws all of it
+ * with its own fonts.
+ */
+int
+_giza_text_is_for_psdriv (const char *text)
+{
+  while ((text = strchr (text, '\\')) != NULL)
+    {
+      const char code = text[1];
+
+      if (code == '\0')
+        break;
+      if (strchr ("(mM", code))
+        return 0;
+      if (strchr ("fF", code) && (text[2] == 's' || text[2] == 'S'))
+        return 0;
+
+      /* what follows the code, or the letter that is a part of it */
+      text += strchr ("fFgG", code) && text[2] != '\0' ? 3 : 2;
+    }
+  return 1;
 }
 
 /**
