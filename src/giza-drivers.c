@@ -144,7 +144,11 @@ giza_device_t Dev[GIZA_MAX_DEVICES];
  *  -/pdf :- Portable Document Format
  *  -/vpdf :- Landscape Portable Document Format
  *  -/ps  :- PostScript
- *  -/vps :- Landscape Postscript
+ *  -/vps :- Portrait PostScript
+ *  -/cps, /vcps, /tpng, /vsvg :- as named by PGPLOT
+ *
+ *  The type may be abbreviated, in any case, and may be followed
+ *  by "/append". The file name before it may be quoted.
  *
  *  For hardcopy devices, the device type can also be recognised
  *  automatically by specifying the filename
@@ -220,17 +224,36 @@ giza_open_device_size (const char *newDeviceName, const char *newPrefix, double 
   Dev[id].number_format = GIZA_NUMBER_FORMAT_AUTO;
 
   /* Determine which type of device to open */
-  char firstchar = newDeviceName[0];
-  if (firstchar == '?')
+  giza_device_spec_t spec;
+  if (newDeviceName[0] == '?')
     {
-      Dev[id].type = _giza_prompt_for_device ();
+      _giza_prompt_for_device (&spec);
     }
   else
     {
-      char const *devTypeStr;
-      _giza_split_device_string (newDeviceName, &devTypeStr);
-      Dev[id].type = _giza_device_to_int (devTypeStr);
+      const int status = _giza_parse_device (newDeviceName, &spec);
+      if (status != 0)
+        _giza_report_device_error ("giza_open_device", newDeviceName, status);
     }
+
+  /* Drivers add their own extensions, so one which gave the type is kept
+   * apart from the name that file names are made from. A name that was refused
+   * is not used, and can be too long. */
+  if (spec.extension > 0)
+    {
+      const int stem_length = (int) strlen (spec.file) - spec.extension;
+
+      /* an extension on its own leaves the default name in place */
+      if (stem_length > 0)
+        snprintf (Dev[id].extension, sizeof (Dev[id].extension), "%s",
+                  spec.file + stem_length);
+      spec.file[stem_length] = '\0';
+    }
+  if (spec.kind && spec.file[0] != '\0')
+    _giza_set_prefix (spec.file);
+  Dev[id].kind = spec.kind;
+  Dev[id].append = spec.append;
+  Dev[id].type = spec.kind ? spec.kind->type : GIZA_DEVICE_IV;
 
   /* Determine which driver is required */
   int success;
@@ -268,6 +291,9 @@ giza_open_device_size (const char *newDeviceName, const char *newPrefix, double 
     case GIZA_DEVICE_SVG:
       success = _giza_open_device_svg (width, height, units, 0);
       break;
+    case GIZA_DEVICE_VSVG:
+      success = _giza_open_device_svg (width, height, units, 1);
+      break;
     case GIZA_DEVICE_NULL:
       success = _giza_open_device_null (width, height, units);
       break;
@@ -278,7 +304,7 @@ giza_open_device_size (const char *newDeviceName, const char *newPrefix, double 
 #endif
     case GIZA_DEVICE_IV:
     default:
-      _giza_error ("giza_open_device", "Unknown device, device not opened");
+      /* the reason has been reported */
       success = 666;
       break;
     }
@@ -546,6 +572,7 @@ giza_change_page (void)
       _giza_change_page_png ();
       break;
     case GIZA_DEVICE_SVG:
+    case GIZA_DEVICE_VSVG:
       _giza_change_page_svg ();
       break;
     case GIZA_DEVICE_PDF:
@@ -604,6 +631,7 @@ giza_close_devices (void)
   for(id = 0; id<GIZA_MAX_DEVICES; id++)
       if( Dev[id].deviceOpen )
           giza_close_device ();
+  id = 0;
   /* force-unload the font cache */
   _giza_unload_font_cache ();
 }
@@ -691,6 +719,7 @@ _giza_close_device_unchecked (void) {
       _giza_close_device_png(1);
       break;
     case GIZA_DEVICE_SVG:
+    case GIZA_DEVICE_VSVG:
       _giza_close_device_svg ();
       break;
     case GIZA_DEVICE_PDF:
@@ -766,6 +795,9 @@ _giza_init_device_struct(giza_device_t* ptrDev) {
  *  "user"     :- returns current username
  *  "cursor"   :- returns whether or not device has a cursor (returns "YES" or "NO")
  *  "hardcopy" :- returns whether device is a hardcopy device (returns "YES" or "NO")
+ *  "pgplot type" :- returns PGPLOT's name for the device type (e.g. PNG,VCPS)
+ *  "pgplot dev/type" :- returns device name and PGPLOT's type, in the form
+ *                       of PGPLOT's grqdt.f (e.g. "dir/x.ps"/VCPS, quoted)
  *
  */
 int
@@ -773,6 +805,7 @@ giza_query_device (const char *querytype, char *returnval, int* rlen)
 {
   int       ierr = 0;
   char      devType[12];
+  char      name[GIZA_MAX_DEVSTRING + GIZA_MAX_EXTENSION];
   const int max_chars = *rlen - 1;
 
   if (max_chars<=0)
@@ -780,8 +813,9 @@ giza_query_device (const char *querytype, char *returnval, int* rlen)
         _giza_warning("giza_query_device", "destination string says it has %d characters available querying %s", max_chars, querytype);
         return 1;
     }
-  /* Query device type */
+  snprintf (name, sizeof (name), "%s%s", Dev[id].prefix, Dev[id].extension);
 
+  /* Query device type */
   if (!strcasecmp(querytype,"type"))
      {
        if (!_giza_int_to_device(Dev[id].type,returnval, max_chars))
@@ -789,6 +823,26 @@ giza_query_device (const char *querytype, char *returnval, int* rlen)
            ierr = 1;
          }
      }
+  /* Query the name of the device type */
+  else if (!strcasecmp(querytype,"pgplot type"))
+    {
+      strncpy(returnval, Dev[id].kind ? Dev[id].kind->name : "", max_chars);
+      ierr = !Dev[id].kind;
+    }
+  /* Query current device and PGPLOT type, as grqdt.f */
+  else if (!strcasecmp(querytype,"pgplot dev/type"))
+    {
+      const char *quote = strchr (name, '/') ? "\"" : "";
+
+      if (Dev[id].kind)
+        snprintf (returnval, (size_t) max_chars + 1, "%s%s%s/%s",
+                  quote, name, quote, Dev[id].kind->name);
+      else
+        {
+          strncpy (returnval, name, max_chars);
+          ierr = 1;
+        }
+    }
   /* Query whether or not device has cursor */
   else if (!strcasecmp(querytype,"cursor"))
     {
@@ -812,12 +866,12 @@ giza_query_device (const char *querytype, char *returnval, int* rlen)
   /* Query current device name */
   else if (!strcasecmp(querytype,"device"))
     {
-       strncpy(returnval,Dev[id].prefix,max_chars);
+       strncpy(returnval,name,max_chars);
     }
   /* Query current device/type */
   else if (!strcasecmp(querytype,"dev/type"))
     {
-       strncpy(returnval,Dev[id].prefix,max_chars);
+       strncpy(returnval,name,max_chars);
        returnval[max_chars] = '\0';
        if (!_giza_int_to_device(Dev[id].type,devType,sizeof(devType)))
          {
@@ -836,7 +890,7 @@ giza_query_device (const char *querytype, char *returnval, int* rlen)
     {
        if (!Dev[id].isInteractive)
          {
-           strncpy(returnval,Dev[id].prefix,max_chars);
+           strncpy(returnval,name,max_chars);
          }
        else
          {
@@ -932,6 +986,7 @@ _giza_get_key_press (int mode, int moveCurs, int nanc, const double *xanch, cons
     case GIZA_DEVICE_VPDF:
     case GIZA_DEVICE_PNG:
     case GIZA_DEVICE_SVG:
+    case GIZA_DEVICE_VSVG:
     case GIZA_DEVICE_PS:
     case GIZA_DEVICE_VPS:
       _giza_warning ("giza_get_key_press", "Current device does not support a cursor, returning x = 0, y = 0, ch = a");
@@ -956,147 +1011,6 @@ _giza_get_key_press (int mode, int moveCurs, int nanc, const double *xanch, cons
       _giza_error ("giza_get_key_press", "Unknown device");
       return 1;
     }
-}
-
-/*
- * Splits deviceString into name and type,
- * and overwrites the prefix
- */
-void
-_giza_split_device_string (const char *deviceString, char const **devType)
-{
-  if (deviceString == NULL)
-    return;
-
-  *devType = strrchr (deviceString, (int) '/');
-
-  /* Can either set the device name as 'myfile/png'
-     or with a file extension 'myfile.png'
-     try the latter either if no '/' found,
-     or if the string after the '/' contains a dot
-     as in 'dir/myfile.png'
-   */
-  if (*devType == NULL || strrchr(*devType,(int) '.') != NULL)
-    {
-      /* look for file extension (.blah) at end of filename
-       * no need to check details of this as will not be
-       * recognised as a device if not valid hardcopy file extension
-       * and this is only done if / not present
-       */
-      *devType = strrchr (deviceString, (int) '.');
-      if (*devType == NULL)
-         {
-           *devType = deviceString;
-           return;
-         }
-    }
-
-  /* Set the name */
-  int lendev  = strlen(deviceString);  /* long-winded to avoid */
-  int lentype = strlen(*devType);      /* icc compile warnings */
-  int nameLength = lendev - lentype;
-  /* Ignore no name (use default) */
-  if (nameLength != 0)
-    {
-      char devName[nameLength + 1];
-      strncpy (devName, deviceString, (size_t) nameLength);
-      devName[nameLength] = '\0';
-      _giza_trim(devName);
-      _giza_set_prefix (devName);
-    }
-}
-
-/**
- * An internal function that converts a device string to its integer representation
- */
-int
-_giza_device_to_int (const char *newDeviceName)
-{
-  int newDevice;
-
-  /* copy the string and make it lower case */
-  char devName[strlen (newDeviceName) + 1];
-
-  int i;
-  for (i = 0; i < (signed ) strlen (newDeviceName); ++i)
-    {
-      devName[i] = (char) tolower (newDeviceName[i]);
-    }
-  devName[i] = '\0';
-  /* trim spaces from the device string */
-  _giza_trim(devName);
-
-  if (!strcmp (devName, "/null"))
-    newDevice = GIZA_DEVICE_NULL;
-#ifdef _GIZA_HAS_XW
-  else if (!strcmp (devName, "/xw")
-        || !strcmp (devName, "/xs")
-        || !strcmp (devName, "/xserve")
-        || !strcmp (devName, "/xwindow")
-        || !strcmp (devName, "/xwin"))
-    newDevice = GIZA_DEVICE_XW;
-#endif
-#ifdef _GIZA_HAS_OSXCOCOA
-  /* /osx is the primary name; /osxcocoa, /cocoa, /mac, /macos are also accepted */
-  else if (!strcmp (devName, "/osx")
-        || !strcmp (devName, "/osxcocoa")
-        || !strcmp (devName, "/cocoa")
-        || !strcmp (devName, "/mac")
-        || !strcmp (devName, "/macos"))
-    newDevice = GIZA_DEVICE_OSXCOCOA;
-#endif
-  else if (!strcmp (devName, "/png"))
-    newDevice = GIZA_DEVICE_PNG;
-  else if (!strcmp(devName, "/mp4"))
-    newDevice = GIZA_DEVICE_MP4;
-  else if (!strcmp(devName, "/svg"))
-    newDevice = GIZA_DEVICE_SVG;
-  else if (!strcmp (devName, "/pdf"))
-    newDevice = GIZA_DEVICE_PDF;
-  else if (!strcmp (devName, "/ps")
-        || !strcmp (devName, "/cps")
-        || !strcmp (devName, "/postscript"))
-    newDevice = GIZA_DEVICE_PS;
-  else if (!strcmp (devName, "/vpdf"))
-    newDevice = GIZA_DEVICE_VPDF;
-  else if (!strcmp (devName, "/vps"))
-    newDevice = GIZA_DEVICE_VPS;
-#ifdef _GIZA_HAS_EPS
-  else if (!strcmp (devName, "/eps"))
-    newDevice = GIZA_DEVICE_EPS;
-#endif
-  else if (!strcmp (devName, "/cairo"))
-    {
-      _giza_error ("giza_open_device",
-                   "Device /cairo cannot be opened with giza_open_device; use giza_open_device_cairo instead");
-      newDevice = GIZA_DEVICE_IV;
-    }
-  else
-    {
-/*
- * For hardcopy devices, allow the user to just
- * specify the device extension if no /dev is present
- */
-      if (!strcmp (devName, ".png"))
-        newDevice = GIZA_DEVICE_PNG;
-      else if (!strcmp(devName, ".mp4"))
-        newDevice = GIZA_DEVICE_MP4;
-      else if (!strcmp(devName, ".svg"))
-        newDevice = GIZA_DEVICE_SVG;
-      else if (!strcmp (devName, ".pdf"))
-        newDevice = GIZA_DEVICE_PDF;
-      else if (!strcmp (devName, ".ps"))
-        newDevice = GIZA_DEVICE_PS;
-#ifdef _GIZA_HAS_EPS
-      else if (!strcmp (devName, ".eps"))
-        newDevice = GIZA_DEVICE_EPS;
-#endif
-      else {
-         newDevice = GIZA_DEVICE_IV;
-      }
-    }
-
-  return newDevice;
 }
 
 /**
@@ -1127,6 +1041,9 @@ _giza_int_to_device (int numDevice, char *DeviceName, int rval)
       break;
     case GIZA_DEVICE_SVG:
       strncpy(DeviceName, "/svg", max_chars);
+      break;
+    case GIZA_DEVICE_VSVG:
+      strncpy(DeviceName, "/vsvg", max_chars);
       break;
     case GIZA_DEVICE_PS:
       strncpy(DeviceName,"/ps",max_chars);
@@ -1166,48 +1083,6 @@ void
 giza_print_device_list (void)
 {
    _giza_display_devices();
-}
-
-/**
- * NOTE: Should use if defs to only add the devices that are available.
- * Allocates memory for the device list and sets it to a list of available devices.
- */
-void
-_giza_init_device_list (char **deviceList)
-{
-  *deviceList = malloc (1000 * sizeof(char)); /* be CAREFUL here to make sure the string is big enough */
-
-  *deviceList[0] = '\0';
-#ifdef _GIZA_HAS_XW
-  strcat (*deviceList, "Interactive devices:\n\t/xw\t(X Window)\n");
-#endif
-#ifdef _GIZA_HAS_OSXCOCOA
-  strcat (*deviceList, "\t/osx\t(macOS native Cocoa window)\n");
-#endif
-  strcat (*deviceList, "Non-interactive file formats:\n");
-  strcat (*deviceList, "\t/png or file.png   (Portable network graphics file)\n");
-  strcat (*deviceList, "\t/mp4 or file.mp4   (mpeg4 movie [requires ffmpeg installation])\n");
-  strcat (*deviceList, "\t/svg or file.svg   (Scalable vector graphics file)\n");
-#ifdef _GIZA_HAS_EPS
-  strcat (*deviceList, "\t/eps or file.eps   (Encapsulated Postscript, one file per page)\n");
-#endif
-  strcat (*deviceList, "\t/pdf or file.pdf   (Portable document format file)\n");
-  strcat (*deviceList, "\t/vpdf              (Portable document format file portrait)\n");
-  strcat (*deviceList, "\t/ps  or file.ps    (Postscript file, multiple pages per file)\n");
-  strcat (*deviceList, "\t/vps               (Postscript file portrait, multiple pages per file)\n");
-  strcat (*deviceList, "\t/null              (Null device)\n");
-}
-
-/**
- * Frees the memory alloacted for the deviceList
- */
-void
-_giza_free_device_list (char *deviceList)
-{
-  if (deviceList)
-    {
-      free (deviceList);
-    }
 }
 
 /**
@@ -1409,11 +1284,13 @@ void _giza_get_filename_for_device (char *filename, char *prefix, int pgNum, cha
      } else {
         /*
          * Here we need a number, but it should come BEFORE the device extension
-         * so find the first occurrence of . in the filename, and insert number
-         * before this position.
+         * so insert it before the last . of the file name, if it has one:
+         * a . in a directory name does not count.
          */
-        char *firstpart = strsep (&prefixtrim,".");
-        snprintf (filename, 4096, "%s_%04d%s", firstpart, pgNum, ext);
+        const char *slash = strrchr (prefixtrim, '/');
+        const char *dot = strrchr (slash ? slash : prefixtrim, '.');
+        const int stem = dot ? (int) (dot - prefixtrim) : (int) strlen (prefixtrim);
+        snprintf (filename, 4096, "%.*s_%04d%s", stem, prefixtrim, pgNum, ext);
      }
   }
 }

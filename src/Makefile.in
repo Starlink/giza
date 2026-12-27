@@ -168,7 +168,8 @@ am__libgiza_la_SOURCES_DIST = giza-annotate.c giza-arrow-style.c \
 	giza-arrow.c giza-axis.c giza-band-style.c giza-band.c \
 	giza-box-time.c giza-box.c giza-buffering.c \
 	giza-character-size.c giza-circle.c giza-clipping.c \
-	giza-colour-bar.c giza-colour-index.c giza-colour-palette.c \
+	giza-colour-bar.c giza-colour-index.c giza-device-names.c \
+	giza-device-names-private.h giza-colour-palette.c \
 	giza-colour-table.c giza-contour.c giza-contour-trace.c \
 	giza-cursor-routines.c giza-device-has-cursor.c \
 	giza-draw-background.c giza-draw.c giza-driver-eps.c \
@@ -215,6 +216,7 @@ am_libgiza_la_OBJECTS = libgiza_la-giza-annotate.lo \
 	libgiza_la-giza-character-size.lo libgiza_la-giza-circle.lo \
 	libgiza_la-giza-clipping.lo libgiza_la-giza-colour-bar.lo \
 	libgiza_la-giza-colour-index.lo \
+	libgiza_la-giza-device-names.lo \
 	libgiza_la-giza-colour-palette.lo \
 	libgiza_la-giza-colour-table.lo libgiza_la-giza-contour.lo \
 	libgiza_la-giza-contour-trace.lo \
@@ -297,6 +299,7 @@ am__depfiles_remade = ./$(DEPDIR)/libcpgplot_la-giza-cpgplot.Plo \
 	./$(DEPDIR)/libgiza_la-giza-contour.Plo \
 	./$(DEPDIR)/libgiza_la-giza-cursor-routines.Plo \
 	./$(DEPDIR)/libgiza_la-giza-device-has-cursor.Plo \
+	./$(DEPDIR)/libgiza_la-giza-device-names.Plo \
 	./$(DEPDIR)/libgiza_la-giza-draw-background.Plo \
 	./$(DEPDIR)/libgiza_la-giza-draw.Plo \
 	./$(DEPDIR)/libgiza_la-giza-driver-cairo.Plo \
@@ -621,22 +624,23 @@ libgiza_la_SOURCES = giza-annotate.c giza-arrow-style.c giza-arrow.c \
 	giza-axis.c giza-band-style.c giza-band.c giza-box-time.c \
 	giza-box.c giza-buffering.c giza-character-size.c \
 	giza-circle.c giza-clipping.c giza-colour-bar.c \
-	giza-colour-index.c giza-colour-palette.c giza-colour-table.c \
-	giza-contour.c giza-contour-trace.c giza-cursor-routines.c \
-	giza-device-has-cursor.c giza-draw-background.c giza-draw.c \
-	giza-driver-eps.c giza-driver-null.c giza-driver-cairo.c \
-	giza-driver-pdf.c giza-driver-png.c giza-driver-mp4.c \
-	giza-driver-ps.c giza-driver-svg.c giza-driver-xw.c \
-	giza-drivers.c giza-environment.c giza-error-bars.c \
-	giza-fill.c giza-format-number.c giza-function-t.c \
-	giza-function-x.c giza-function-y.c giza-get-key-press.c \
-	giza-get-surface-size.c giza-io.c giza-histogram.c \
-	giza-label.c giza-line-cap.c giza-line-style.c \
-	giza-line-width.c giza-line.c giza-move.c giza-paper.c \
-	giza-points.c giza-polygon.c giza-print-id.c giza-prompting.c \
-	giza-ptext.c giza-qtext.c giza-rectangle.c giza-render.c \
-	giza-save.c giza-set-font.c giza-stroke.c giza-subpanel.c \
-	giza-text-background.c giza-text.c giza-tick.c \
+	giza-colour-index.c giza-device-names.c \
+	giza-device-names-private.h giza-colour-palette.c \
+	giza-colour-table.c giza-contour.c giza-contour-trace.c \
+	giza-cursor-routines.c giza-device-has-cursor.c \
+	giza-draw-background.c giza-draw.c giza-driver-eps.c \
+	giza-driver-null.c giza-driver-cairo.c giza-driver-pdf.c \
+	giza-driver-png.c giza-driver-mp4.c giza-driver-ps.c \
+	giza-driver-svg.c giza-driver-xw.c giza-drivers.c \
+	giza-environment.c giza-error-bars.c giza-fill.c \
+	giza-format-number.c giza-function-t.c giza-function-x.c \
+	giza-function-y.c giza-get-key-press.c giza-get-surface-size.c \
+	giza-io.c giza-histogram.c giza-label.c giza-line-cap.c \
+	giza-line-style.c giza-line-width.c giza-line.c giza-move.c \
+	giza-paper.c giza-points.c giza-polygon.c giza-print-id.c \
+	giza-prompting.c giza-ptext.c giza-qtext.c giza-rectangle.c \
+	giza-render.c giza-save.c giza-set-font.c giza-stroke.c \
+	giza-subpanel.c giza-text-background.c giza-text.c giza-tick.c \
 	giza-transforms.c giza-vector.c giza-streamplot.c \
 	giza-viewport.c giza-version.c giza-warnings.c giza-window.c \
 	giza.c lex.yy.c giza-itf.c giza-arrow-style-private.h \
@@ -785,6 +789,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libgiza_la-giza-contour.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libgiza_la-giza-cursor-routines.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libgiza_la-giza-device-has-cursor.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libgiza_la-giza-device-names.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libgiza_la-giza-draw-background.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libgiza_la-giza-draw.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libgiza_la-giza-driver-cairo.Plo@am__quote@ # am--include-marker
@@ -984,6 +989,13 @@ libgiza_la-giza-colour-index.lo: giza-colour-index.c
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_JOBSERVER)$(AM_V_CC)source='giza-colour-index.c' object='libgiza_la-giza-colour-index.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_JOBSERVER@am__nodep@)$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libgiza_la_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -c -o libgiza_la-giza-colour-index.lo `test -f 'giza-colour-index.c' || echo '$(srcdir)/'`giza-colour-index.c
+
+libgiza_la-giza-device-names.lo: giza-device-names.c
+@am__fastdepCC_TRUE@	$(AM_JOBSERVER)$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libgiza_la_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -MT libgiza_la-giza-device-names.lo -MD -MP -MF $(DEPDIR)/libgiza_la-giza-device-names.Tpo -c -o libgiza_la-giza-device-names.lo `test -f 'giza-device-names.c' || echo '$(srcdir)/'`giza-device-names.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libgiza_la-giza-device-names.Tpo $(DEPDIR)/libgiza_la-giza-device-names.Plo
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_JOBSERVER)$(AM_V_CC)source='giza-device-names.c' object='libgiza_la-giza-device-names.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_JOBSERVER@am__nodep@)$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libgiza_la_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -c -o libgiza_la-giza-device-names.lo `test -f 'giza-device-names.c' || echo '$(srcdir)/'`giza-device-names.c
 
 libgiza_la-giza-colour-palette.lo: giza-colour-palette.c
 @am__fastdepCC_TRUE@	$(AM_JOBSERVER)$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libgiza_la_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -MT libgiza_la-giza-colour-palette.lo -MD -MP -MF $(DEPDIR)/libgiza_la-giza-colour-palette.Tpo -c -o libgiza_la-giza-colour-palette.lo `test -f 'giza-colour-palette.c' || echo '$(srcdir)/'`giza-colour-palette.c
@@ -1721,6 +1733,7 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-contour.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-cursor-routines.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-device-has-cursor.Plo
+	-rm -f ./$(DEPDIR)/libgiza_la-giza-device-names.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-draw-background.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-draw.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-driver-cairo.Plo
@@ -1846,6 +1859,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-contour.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-cursor-routines.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-device-has-cursor.Plo
+	-rm -f ./$(DEPDIR)/libgiza_la-giza-device-names.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-draw-background.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-draw.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-driver-cairo.Plo

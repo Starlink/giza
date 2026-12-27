@@ -5,7 +5,8 @@ LDADD = ../../src/libgiza.la
 
 CPGPLOT_LDADD = ../../src/libcpgplot.la ../../src/libgiza.la
 
-CLEANFILES = *.png *.pdf *.svg
+CLEANFILES = *.png *.pdf *.svg test-device-names-p.ps \
+	test-device-names-c.ps test-device-names.in
 
 if HAVE_OSXCOCOA
 LDADD += ../../src/libgiza-osxcocoa-main.la
@@ -15,7 +16,7 @@ endif
 auto_ctests = test-format-number test-giza-round test-glyph-fallback test-pdf test-png test-svg test-unicode test-cairo-device \
 	test-cpgpnts test-cpgconb test-cpgconf test-cpgconl test-cpgconx test-cpghi2d test-cpgscrl test-pggray \
 	test-page-semantics test-streamplot test-mirrored-window \
-	test-qtext-extent test-cpglen test-no-window-device test-contour-lines test-cpgcons
+	test-qtext-extent test-cpglen test-no-window-device test-contour-lines test-cpgcons test-device-names
 
 noinst_HEADERS = check.h
 
@@ -54,6 +55,7 @@ test_cpgcons_LDADD = $(CPGPLOT_LDADD)
 test_cpgconx_LDADD = $(CPGPLOT_LDADD)
 test_cpghi2d_LDADD = $(CPGPLOT_LDADD)
 test_cpgscrl_LDADD = $(CPGPLOT_LDADD)
+test_device_names_LDADD = $(CPGPLOT_LDADD)
 test_pggray_LDADD = $(CPGPLOT_LDADD)
 
 test_cairo_xw_LDADD = $(LDADD) $(CAIRO_LIBS) $(X11_LIBS)

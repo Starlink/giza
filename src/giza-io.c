@@ -81,13 +81,17 @@ _giza_error (const char* source, const char *message, ...)
  * NOTE: should have a default.
  * Prompts the user to enter a device
  */
-int
-_giza_prompt_for_device (void)
+void
+_giza_prompt_for_device (giza_device_spec_t *spec)
 {
   char input[GIZA_MAX_DEVSTRING + 5]; /* allow enough for prefix + 5 char extension */
   int count = 0;
-  int devType = GIZA_DEVICE_IV;
   /*int err;*/
+
+  spec->file[0] = '\0';
+  spec->kind = NULL;
+  spec->append = 0;
+  spec->extension = 0;
 
   do
     {
@@ -108,7 +112,7 @@ _giza_prompt_for_device (void)
              {
                if (last == 0)
                  {
-                   devType = _giza_default_device ();
+                   spec->kind = _giza_device_kind (_giza_default_device ());
                    break;
                  }
                else
@@ -123,12 +127,13 @@ _giza_prompt_for_device (void)
            }
           else
            {
-             char const *devTypeStr;
-             _giza_split_device_string (input, &devTypeStr);
-             devType = _giza_device_to_int (devTypeStr);
+             const int status = _giza_parse_device (input, spec);
+             /* "?" asks for the list */
+             if (status != 0 && strcmp (input, "?") != 0)
+               _giza_report_device_error ("_giza_prompt_for_device", input, status);
            }
 
-          if (devType == GIZA_DEVICE_IV)
+          if (!spec->kind)
            {
              _giza_display_devices ();
            }
@@ -146,8 +151,6 @@ _giza_prompt_for_device (void)
       count++;
     }
   while (count>0); /*(count < 3); */
-
-  return devType;
 }
 
 /**
@@ -156,12 +159,31 @@ _giza_prompt_for_device (void)
 void
 _giza_display_devices (void)
 {
-  char *deviceList;
-  _giza_init_device_list (&deviceList);
+  const int ndevices = _giza_device_count ();
+  int interactive, n;
+
   printf ("%%giza version %s built with cairo v%s\n\n",
           GIZA_VERSION_STRING,CAIRO_VERSION_STRING);
-  printf ("%s\n", deviceList);
-  _giza_free_device_list (deviceList);
+
+  for (interactive = 1; interactive >= 0; interactive--)
+    {
+      const char *heading = interactive ? "Windows on the screen:"
+                                        : "Files, and the device without output:";
+      for (n = 1; n <= ndevices; n++)
+        {
+          char type[GIZA_DEVLIST_TYPE], descr[GIZA_DEVLIST_DESCR];
+          int inter;
+
+          _giza_device_listing (n, type, descr, &inter);
+          if (inter != interactive)
+            continue;
+          if (heading)
+            printf ("%s\n", heading);
+          heading = NULL;
+          printf ("\t%-10s%s\n", type, descr);
+        }
+    }
+  printf ("A file name ending in .png, .mp4, .svg, .pdf, .ps or .eps needs no type.\n\n");
 }
 
 void

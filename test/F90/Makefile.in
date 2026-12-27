@@ -109,7 +109,8 @@ am__EXEEXT_1 = test-2D$(EXEEXT) test-fortran$(EXEEXT) \
 	test-pgconb$(EXEEXT) test-pgconf$(EXEEXT) test-pgconl$(EXEEXT) \
 	test-pgconx$(EXEEXT) test-pghi2d$(EXEEXT) test-pgscrl$(EXEEXT) \
 	test-pglen$(EXEEXT) test-pgqvp$(EXEEXT) \
-	test-pgcont-large$(EXEEXT) test-pgcons$(EXEEXT)
+	test-pgcont-large$(EXEEXT) test-pgcons$(EXEEXT) \
+	test-pgbeg$(EXEEXT)
 am__EXEEXT_2 = test-pgaxis$(EXEEXT)
 test_2D_SOURCES = test-2D.f90
 test_2D_OBJECTS = test-2D.$(OBJEXT)
@@ -124,6 +125,9 @@ test_fortran_LDADD = $(LDADD)
 test_pgaxis_SOURCES = test-pgaxis.f90
 test_pgaxis_OBJECTS = test-pgaxis.$(OBJEXT)
 test_pgaxis_LDADD = $(LDADD)
+test_pgbeg_SOURCES = test-pgbeg.f90
+test_pgbeg_OBJECTS = test-pgbeg.$(OBJEXT)
+test_pgbeg_LDADD = $(LDADD)
 test_pgconb_SOURCES = test-pgconb.f90
 test_pgconb_OBJECTS = test-pgconb.$(OBJEXT)
 test_pgconb_LDADD = $(LDADD)
@@ -164,6 +168,7 @@ test_2D_DEPENDENCIES = ../../src/libpgplot.la ../../src/libgiza.la
 test_fortran_DEPENDENCIES = ../../src/libpgplot.la \
 	../../src/libgiza.la
 test_pgaxis_DEPENDENCIES = ../../src/libpgplot.la ../../src/libgiza.la
+test_pgbeg_DEPENDENCIES = ../../src/libpgplot.la ../../src/libgiza.la
 test_pgconb_DEPENDENCIES = ../../src/libpgplot.la ../../src/libgiza.la
 test_pgconf_DEPENDENCIES = ../../src/libpgplot.la ../../src/libgiza.la
 test_pgconl_DEPENDENCIES = ../../src/libpgplot.la ../../src/libgiza.la
@@ -207,13 +212,13 @@ AM_V_FCLD = $(am__v_FCLD_@AM_V@)
 am__v_FCLD_ = $(am__v_FCLD_@AM_DEFAULT_V@)
 am__v_FCLD_0 = @echo "  FCLD    " $@;
 am__v_FCLD_1 = 
-SOURCES = test-2D.f90 test-fortran.f90 test-pgaxis.f90 test-pgconb.f90 \
-	test-pgconf.f90 test-pgconl.f90 test-pgcons.f90 \
-	test-pgcont-large.f90 test-pgconx.f90 test-pghi2d.f90 \
-	test-pglen.f90 test-pgpnts.f90 test-pgqvp.f90 test-pgscrl.f90 \
-	test-unicode.f90
-DIST_SOURCES = test-2D.f90 test-fortran.f90 test-pgaxis.f90 \
+SOURCES = test-2D.f90 test-fortran.f90 test-pgaxis.f90 test-pgbeg.f90 \
 	test-pgconb.f90 test-pgconf.f90 test-pgconl.f90 \
+	test-pgcons.f90 test-pgcont-large.f90 test-pgconx.f90 \
+	test-pghi2d.f90 test-pglen.f90 test-pgpnts.f90 test-pgqvp.f90 \
+	test-pgscrl.f90 test-unicode.f90
+DIST_SOURCES = test-2D.f90 test-fortran.f90 test-pgaxis.f90 \
+	test-pgbeg.f90 test-pgconb.f90 test-pgconf.f90 test-pgconl.f90 \
 	test-pgcons.f90 test-pgcont-large.f90 test-pgconx.f90 \
 	test-pghi2d.f90 test-pglen.f90 test-pgpnts.f90 test-pgqvp.f90 \
 	test-pgscrl.f90 test-unicode.f90
@@ -613,7 +618,7 @@ CLEANFILES = *.png *.pdf *.ps *.svg
 # Tests that run non-interactively (file-based devices only)
 auto_ftests = test-2D test-fortran test-unicode \
 	test-pgpnts test-pgconb test-pgconf test-pgconl test-pgconx test-pghi2d test-pgscrl \
-	test-pglen test-pgqvp test-pgcont-large test-pgcons
+	test-pglen test-pgqvp test-pgcont-large test-pgcons test-pgbeg
 
 
 # Tests that need an X display
@@ -669,6 +674,10 @@ test-fortran$(EXEEXT): $(test_fortran_OBJECTS) $(test_fortran_DEPENDENCIES) $(EX
 test-pgaxis$(EXEEXT): $(test_pgaxis_OBJECTS) $(test_pgaxis_DEPENDENCIES) $(EXTRA_test_pgaxis_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-pgaxis$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_FCLD)$(FCLINK) $(test_pgaxis_OBJECTS) $(test_pgaxis_LDADD) $(LIBS)
+
+test-pgbeg$(EXEEXT): $(test_pgbeg_OBJECTS) $(test_pgbeg_DEPENDENCIES) $(EXTRA_test_pgbeg_DEPENDENCIES) 
+	$(AM_JOBSERVER)@rm -f test-pgbeg$(EXEEXT)
+	$(AM_JOBSERVER)$(AM_V_FCLD)$(FCLINK) $(test_pgbeg_OBJECTS) $(test_pgbeg_LDADD) $(LIBS)
 
 test-pgconb$(EXEEXT): $(test_pgconb_OBJECTS) $(test_pgconb_DEPENDENCIES) $(EXTRA_test_pgconb_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-pgconb$(EXEEXT)
@@ -1051,6 +1060,13 @@ test-pgcont-large.log: test-pgcont-large$(EXEEXT)
 test-pgcons.log: test-pgcons$(EXEEXT)
 	@p='test-pgcons$(EXEEXT)'; \
 	b='test-pgcons'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test-pgbeg.log: test-pgbeg$(EXEEXT)
+	@p='test-pgbeg$(EXEEXT)'; \
+	b='test-pgbeg'; \
 	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
 	--log-file $$b.log --trs-file $$b.trs \
 	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \

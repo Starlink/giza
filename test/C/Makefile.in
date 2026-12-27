@@ -124,7 +124,8 @@ am__EXEEXT_2 = test-format-number$(EXEEXT) test-giza-round$(EXEEXT) \
 	test-streamplot$(EXEEXT) test-mirrored-window$(EXEEXT) \
 	test-qtext-extent$(EXEEXT) test-cpglen$(EXEEXT) \
 	test-no-window-device$(EXEEXT) test-contour-lines$(EXEEXT) \
-	test-cpgcons$(EXEEXT) $(am__EXEEXT_1)
+	test-cpgcons$(EXEEXT) test-device-names$(EXEEXT) \
+	$(am__EXEEXT_1)
 @HAVE_CAIRO_XLIB_TRUE@am__EXEEXT_3 = test-cairo-xw$(EXEEXT)
 @HAVE_X11_TRUE@am__EXEEXT_4 = test-XOpenDisplay$(EXEEXT)
 am__EXEEXT_5 = test-arrow$(EXEEXT) test-box$(EXEEXT) \
@@ -190,6 +191,8 @@ test_cpgpnts_SOURCES = test-cpgpnts.c
 test_cpgpnts_OBJECTS = test-cpgpnts.$(OBJEXT)
 test_cpgscrl_SOURCES = test-cpgscrl.c
 test_cpgscrl_OBJECTS = test-cpgscrl.$(OBJEXT)
+test_device_names_SOURCES = test-device-names.c
+test_device_names_OBJECTS = test-device-names.$(OBJEXT)
 test_environment_SOURCES = test-environment.c
 test_environment_OBJECTS = test-environment.$(OBJEXT)
 test_environment_LDADD = $(LDADD)
@@ -289,6 +292,7 @@ test_cpghi2d_DEPENDENCIES = $(CPGPLOT_LDADD)
 test_cpglen_DEPENDENCIES = $(CPGPLOT_LDADD)
 test_cpgpnts_DEPENDENCIES = $(CPGPLOT_LDADD)
 test_cpgscrl_DEPENDENCIES = $(CPGPLOT_LDADD)
+test_device_names_DEPENDENCIES = $(CPGPLOT_LDADD)
 test_environment_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_error_bars_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_format_number_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
@@ -345,8 +349,8 @@ am__depfiles_remade = ./$(DEPDIR)/test-XOpenDisplay.Po \
 	./$(DEPDIR)/test-cpgconl.Po ./$(DEPDIR)/test-cpgcons.Po \
 	./$(DEPDIR)/test-cpgconx.Po ./$(DEPDIR)/test-cpghi2d.Po \
 	./$(DEPDIR)/test-cpglen.Po ./$(DEPDIR)/test-cpgpnts.Po \
-	./$(DEPDIR)/test-cpgscrl.Po ./$(DEPDIR)/test-environment.Po \
-	./$(DEPDIR)/test-error-bars.Po \
+	./$(DEPDIR)/test-cpgscrl.Po ./$(DEPDIR)/test-device-names.Po \
+	./$(DEPDIR)/test-environment.Po ./$(DEPDIR)/test-error-bars.Po \
 	./$(DEPDIR)/test-format-number.Po \
 	./$(DEPDIR)/test-giza-round.Po ./$(DEPDIR)/test-giza-xw.Po \
 	./$(DEPDIR)/test-glyph-fallback.Po \
@@ -387,12 +391,13 @@ SOURCES = test-XOpenDisplay.c test-arrow.c test-band.c test-box.c \
 	test-circle.c test-colour-index.c test-contour.c \
 	test-contour-lines.c test-cpgconb.c test-cpgconf.c \
 	test-cpgconl.c test-cpgcons.c test-cpgconx.c test-cpghi2d.c \
-	test-cpglen.c test-cpgpnts.c test-cpgscrl.c test-environment.c \
-	test-error-bars.c test-format-number.c test-giza-round.c \
-	test-giza-xw.c test-glyph-fallback.c test-line-cap.c \
-	test-line-style.c test-mirrored-window.c \
-	test-no-window-device.c test-openclose.c test-page-semantics.c \
-	test-pdf.c test-pggray.c test-png.c test-points.c test-qtext.c \
+	test-cpglen.c test-cpgpnts.c test-cpgscrl.c \
+	test-device-names.c test-environment.c test-error-bars.c \
+	test-format-number.c test-giza-round.c test-giza-xw.c \
+	test-glyph-fallback.c test-line-cap.c test-line-style.c \
+	test-mirrored-window.c test-no-window-device.c \
+	test-openclose.c test-page-semantics.c test-pdf.c \
+	test-pggray.c test-png.c test-points.c test-qtext.c \
 	test-qtext-extent.c test-rectangle.c test-render.c \
 	test-set-line-width.c test-streamplot.c test-svg.c \
 	test-unicode.c test-vector.c test-window.c \
@@ -402,12 +407,13 @@ DIST_SOURCES = test-XOpenDisplay.c test-arrow.c test-band.c test-box.c \
 	test-circle.c test-colour-index.c test-contour.c \
 	test-contour-lines.c test-cpgconb.c test-cpgconf.c \
 	test-cpgconl.c test-cpgcons.c test-cpgconx.c test-cpghi2d.c \
-	test-cpglen.c test-cpgpnts.c test-cpgscrl.c test-environment.c \
-	test-error-bars.c test-format-number.c test-giza-round.c \
-	test-giza-xw.c test-glyph-fallback.c test-line-cap.c \
-	test-line-style.c test-mirrored-window.c \
-	test-no-window-device.c test-openclose.c test-page-semantics.c \
-	test-pdf.c test-pggray.c test-png.c test-points.c test-qtext.c \
+	test-cpglen.c test-cpgpnts.c test-cpgscrl.c \
+	test-device-names.c test-environment.c test-error-bars.c \
+	test-format-number.c test-giza-round.c test-giza-xw.c \
+	test-glyph-fallback.c test-line-cap.c test-line-style.c \
+	test-mirrored-window.c test-no-window-device.c \
+	test-openclose.c test-page-semantics.c test-pdf.c \
+	test-pggray.c test-png.c test-points.c test-qtext.c \
 	test-qtext-extent.c test-rectangle.c test-render.c \
 	test-set-line-width.c test-streamplot.c test-svg.c \
 	test-unicode.c test-vector.c test-window.c \
@@ -806,7 +812,9 @@ AM_CPPFLAGS = -I../../src -I../../include $(CAIRO_CFLAGS) $(X11_CFLAGS)
 AM_LDFLAGS = -no-install -lm
 LDADD = ../../src/libgiza.la $(am__append_1)
 CPGPLOT_LDADD = ../../src/libcpgplot.la ../../src/libgiza.la
-CLEANFILES = *.png *.pdf *.svg
+CLEANFILES = *.png *.pdf *.svg test-device-names-p.ps \
+	test-device-names-c.ps test-device-names.in
+
 
 # Tests that run non-interactively (file-based devices only)
 auto_ctests = test-format-number test-giza-round test-glyph-fallback \
@@ -815,7 +823,8 @@ auto_ctests = test-format-number test-giza-round test-glyph-fallback \
 	test-cpgconx test-cpghi2d test-cpgscrl test-pggray \
 	test-page-semantics test-streamplot test-mirrored-window \
 	test-qtext-extent test-cpglen test-no-window-device \
-	test-contour-lines test-cpgcons $(am__append_4)
+	test-contour-lines test-cpgcons test-device-names \
+	$(am__append_4)
 noinst_HEADERS = check.h
 
 # Tests that need an X display (use /xw or "?" which defaults to /xw)
@@ -834,6 +843,7 @@ test_cpgcons_LDADD = $(CPGPLOT_LDADD)
 test_cpgconx_LDADD = $(CPGPLOT_LDADD)
 test_cpghi2d_LDADD = $(CPGPLOT_LDADD)
 test_cpgscrl_LDADD = $(CPGPLOT_LDADD)
+test_device_names_LDADD = $(CPGPLOT_LDADD)
 test_pggray_LDADD = $(CPGPLOT_LDADD)
 test_cairo_xw_LDADD = $(LDADD) $(CAIRO_LIBS) $(X11_LIBS)
 test_cairo_device_LDADD = $(LDADD) $(CAIRO_LIBS)
@@ -958,6 +968,10 @@ test-cpgpnts$(EXEEXT): $(test_cpgpnts_OBJECTS) $(test_cpgpnts_DEPENDENCIES) $(EX
 test-cpgscrl$(EXEEXT): $(test_cpgscrl_OBJECTS) $(test_cpgscrl_DEPENDENCIES) $(EXTRA_test_cpgscrl_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-cpgscrl$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_cpgscrl_OBJECTS) $(test_cpgscrl_LDADD) $(LIBS)
+
+test-device-names$(EXEEXT): $(test_device_names_OBJECTS) $(test_device_names_DEPENDENCIES) $(EXTRA_test_device_names_DEPENDENCIES) 
+	$(AM_JOBSERVER)@rm -f test-device-names$(EXEEXT)
+	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_device_names_OBJECTS) $(test_device_names_LDADD) $(LIBS)
 
 test-environment$(EXEEXT): $(test_environment_OBJECTS) $(test_environment_DEPENDENCIES) $(EXTRA_test_environment_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-environment$(EXEEXT)
@@ -1093,6 +1107,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-cpglen.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-cpgpnts.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-cpgscrl.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-device-names.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-environment.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-error-bars.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-format-number.Po@am__quote@ # am--include-marker
@@ -1540,6 +1555,13 @@ test-cpgcons.log: test-cpgcons$(EXEEXT)
 	--log-file $$b.log --trs-file $$b.trs \
 	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
 	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test-device-names.log: test-device-names$(EXEEXT)
+	@p='test-device-names$(EXEEXT)'; \
+	b='test-device-names'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
 test-xw-render-shm.log: test-xw-render-shm$(EXEEXT)
 	@p='test-xw-render-shm$(EXEEXT)'; \
 	b='test-xw-render-shm'; \
@@ -1700,6 +1722,7 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/test-cpglen.Po
 	-rm -f ./$(DEPDIR)/test-cpgpnts.Po
 	-rm -f ./$(DEPDIR)/test-cpgscrl.Po
+	-rm -f ./$(DEPDIR)/test-device-names.Po
 	-rm -f ./$(DEPDIR)/test-environment.Po
 	-rm -f ./$(DEPDIR)/test-error-bars.Po
 	-rm -f ./$(DEPDIR)/test-format-number.Po
@@ -1792,6 +1815,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/test-cpglen.Po
 	-rm -f ./$(DEPDIR)/test-cpgpnts.Po
 	-rm -f ./$(DEPDIR)/test-cpgscrl.Po
+	-rm -f ./$(DEPDIR)/test-device-names.Po
 	-rm -f ./$(DEPDIR)/test-environment.Po
 	-rm -f ./$(DEPDIR)/test-error-bars.Po
 	-rm -f ./$(DEPDIR)/test-format-number.Po

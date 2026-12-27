@@ -155,11 +155,13 @@ int cpgbeg(int unit, const char *file, int nxsub, int nysub)
 
   /* The PGPLOT unit number is not used; the device comes from the file name. */
   (void) unit;
+
+  /* as pgbeg.f: close any open devices, and return 1 on success */
+  giza_close_devices();
   id = cpgopen(file);
-  if (id > 0 && (nxsub > 1 || nysub > 1)) {
-     cpgsubp(nxsub, nysub);
-  }
-  return id;
+  if (id <= 0) return id;
+  cpgsubp(nxsub, nysub);
+  return 1;
 }
 
 /***************************************************************
@@ -957,6 +959,19 @@ void cpgqcs(int units, float *xch, float *ych)
   giza_get_character_size_float(units_giza(units),xch,ych);
 }
 
+/* Copy text into a buffer of *length characters, cutting it to fit,
+ * and set *length to the length of the result */
+static void _giza_copy_listing(char *buffer, int *length, const char *text)
+{
+  if (*length <= 0)
+    {
+      *length = 0;
+      return;
+    }
+  snprintf(buffer, (size_t) *length, "%s", text);
+  *length = strlen(buffer);
+}
+
 /***************************************************************
  * cpgqdt -- inquire name of nth available device type
  * Status: IMPLEMENTED
@@ -964,47 +979,14 @@ void cpgqcs(int units, float *xch, float *ych)
 void cpgqdt(int n, char *type, int *type_length, char *descr, \
  int *descr_length, int *inter)
 {
-  static const struct { const char *type; const char *descr; int inter; } devs[] = {
-#ifdef _GIZA_HAS_XW
-    {"/xw",   "X Window (interactive)", 1},
-#endif
-#ifdef _GIZA_HAS_OSXCOCOA
-    {"/osx",  "macOS native window (interactive)", 1},
-#endif
-    {"/png",  "PNG file",               0},
-    {"/pdf",  "PDF file",               0},
-    {"/vpdf", "PDF file (portrait)",    0},
-    {"/ps",   "PostScript file",        0},
-    {"/vps",  "PostScript (portrait)",  0},
-    {"/svg",  "SVG file",               0},
-#ifdef _GIZA_HAS_EPS
-    {"/eps",  "Encapsulated PS file",   0},
-#endif
-    {"/null", "Null device",            0},
-  };
-  static const int ndevs = sizeof(devs) / sizeof(devs[0]);
+  char devtype[GIZA_DEVLIST_TYPE], devdescr[GIZA_DEVLIST_DESCR];
+  const int found = _giza_device_listing (n, devtype, devdescr, inter) == 0;
 
-  /* pgplot uses 1-based indexing; n=0 returns ndevs */
-  if (n < 1 || n > ndevs)
-    {
-      type[0] = '\0';
-      *type_length = 0;
-      descr[0] = '\0';
-      *descr_length = 0;
-      *inter = 0;
-      return;
-    }
-  int idx = n - 1;
-  /* Copy exactly strlen+1 bytes; avoids compiler optimizing a size-bounded
-   * call into strncpy with trailing zero-padding that would clobber small
-   * caller buffers. The pgplot cpgqdt API gives no buffer-size argument,
-   * so the caller is responsible for supplying an adequately sized buffer;
-   * our strings are short compile-time constants (max ~20 chars). */
-  strcpy(type, devs[idx].type);
-  *type_length = strlen(devs[idx].type);
-  strcpy(descr, devs[idx].descr);
-  *descr_length = strlen(devs[idx].descr);
-  *inter = devs[idx].inter;
+  /* As in PGPLOT's C binding, *type_length and *descr_length give the sizes
+   * of the buffers on entry and the lengths of the strings on return.
+   * Strings are cut to fit, and are empty if there is no nth device. */
+  _giza_copy_listing(type, type_length, found ? devtype : "");
+  _giza_copy_listing(descr, descr_length, devdescr);
 }
 
 /***************************************************************
@@ -1077,6 +1059,14 @@ void cpgqinf(const char *item, char *value, int *value_length)
      /* Use strftime(3) to format current time correctly in one go */
      strftime(value, last_char, "%d-%b-%Y %H:%M", localtime(&now));
    }
+  else if (strcasecmp(item, "TYPE")==0 )
+   {
+     giza_query_device("pgplot type", value, value_length);
+   }
+  else if (strcasecmp(item, "DEV/TYPE")==0 )
+   {
+     giza_query_device("pgplot dev/type", value, value_length);
+   }
   else
    {
      /* all other cases are handled by _giza_query_device() */
@@ -1123,19 +1113,7 @@ void cpgqlw(int *lw)
  ***************************************************************/
 void cpgqndt(int *n)
 {
-  /* Use cpgqdt to count: iterate until we get an empty type */
-  char type[65];
-  int tlen, dlen, inter;
-  char descr[65];
-  int count = 0;
-  int i;
-  for (i = 1; i < 100; i++)
-    {
-      cpgqdt(i, type, &tlen, descr, &dlen, &inter);
-      if (tlen == 0) break;
-      count++;
-    }
-  *n = count;
+  *n = _giza_device_count ();
 }
 
 /***************************************************************

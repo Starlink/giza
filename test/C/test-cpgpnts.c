@@ -20,7 +20,7 @@ int main()
   int i;
   for (i = 1; i <= ndt; i++) {
     char type[65], descr[65];
-    int tlen, dlen, inter;
+    int tlen = sizeof(type), dlen = sizeof(descr), inter;
     cpgqdt(i, type, &tlen, descr, &dlen, &inter);
     printf("  Device %d: type='%s' descr='%s' interactive=%d\n",
            i, type, descr, inter);

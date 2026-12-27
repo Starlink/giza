@@ -175,15 +175,19 @@ end subroutine PGBBUF
 ! Status: IMPLEMENTED
 !------------------------------------------------------------------------
 integer function PGBEG (UNIT, FILE, NXSUB, NYSUB)
+ use giza, only:giza_close_devices
  implicit none
  integer,       intent(in) :: UNIT
  character*(*), intent(in) :: FILE
  integer,       intent(in) :: NXSUB, NYSUB
  integer, external :: PGOPEN
 
+ ! as pgbeg.f: close any open devices, and return 1 on success
+ call giza_close_devices
  PGBEG = PGOPEN(FILE)
- if (PGBEG > 0 .and. (NXSUB.GT.1 .or. NYSUB.GT.1)) then
+ if (PGBEG > 0) then
     call PGSUBP(NXSUB, NYSUB)
+    PGBEG = 1
  endif
  ! UNIT is the Fortran I/O unit from the PGPLOT calling sequence.
  ! giza opens the device from FILE, so the unit number is not used.
@@ -533,10 +537,10 @@ end subroutine PGEBUF
 ! Status: IMPLEMENTED
 !------------------------------------------------------------------------
 subroutine PGEND
- use giza, only:giza_close_device
+ use giza, only:giza_close_devices
  implicit none
 
- call giza_close_device()
+ call giza_close_devices
 
 end subroutine PGEND
 
@@ -1253,45 +1257,44 @@ end subroutine PGQCS
 ! Status: IMPLEMENTED
 !------------------------------------------------------------------------
 subroutine PGQDT(N, TYPE, TLEN, DESCR, DLEN, INTER)
+ use, intrinsic :: iso_c_binding, only:c_int,c_char,c_null_char
  implicit none
  integer, intent(in) :: N
  character*(*), intent(out) :: TYPE, DESCR
  integer, intent(out) :: TLEN, DLEN, INTER
 
- ! Device table must match giza-cpgplot.c cpgqdt
- integer, parameter :: NDEVS = 9
- character(len=8),  dimension(NDEVS) :: DTYPES
- character(len=32), dimension(NDEVS) :: DDESCR
- integer,           dimension(NDEVS) :: DINTER
+ interface
+    integer(kind=c_int) function device_listing(n, type, descr, inter) &
+         bind(C, name="_giza_device_listing")
+      import :: c_int, c_char
+      integer(kind=c_int), value, intent(in) :: n
+      character(kind=c_char), dimension(*), intent(out) :: type, descr
+      integer(kind=c_int), intent(out) :: inter
+    end function device_listing
+ end interface
 
- DTYPES = (/ '/xw     ', '/png    ', '/pdf    ', '/vpdf   ', &
-             '/ps     ', '/vps    ', '/svg    ', '/eps    ', &
-             '/null   ' /)
- DDESCR = (/ 'X Window (interactive)          ', &
-             'PNG file                        ', &
-             'PDF file                        ', &
-             'PDF file (portrait)             ', &
-             'PostScript file                 ', &
-             'PostScript (portrait)           ', &
-             'SVG file                        ', &
-             'Encapsulated PS file            ', &
-             'Null device                     ' /)
- DINTER = (/ 1, 0, 0, 0, 0, 0, 0, 0, 0 /)
+ ! the sizes are GIZA_DEVLIST_TYPE and GIZA_DEVLIST_DESCR
+ character(kind=c_char) :: ctype(16), cdescr(64)
+ integer(kind=c_int) :: cinter, ierr
+ integer :: i
 
- if (N < 1 .or. N > NDEVS) then
-    TYPE = ' '
-    TLEN = 0
-    DESCR = ' '
-    DLEN = 0
-    INTER = 0
-    return
- endif
+ ierr = device_listing(int(N, c_int), ctype, cdescr, cinter)
 
- TYPE = trim(DTYPES(N))
- TLEN = len_trim(DTYPES(N))
- DESCR = trim(DDESCR(N))
- DLEN = len_trim(DDESCR(N))
- INTER = DINTER(N)
+ TYPE = ' '
+ do i = 1, min(len(TYPE), size(ctype))
+    if (ctype(i) == c_null_char) exit
+    TYPE(i:i) = ctype(i)
+ end do
+ DESCR = ' '
+ do i = 1, min(len(DESCR), size(cdescr))
+    if (cdescr(i) == c_null_char) exit
+    DESCR(i:i) = cdescr(i)
+ end do
+
+ TLEN = 0
+ if (ierr == 0) TLEN = len_trim(TYPE)
+ DLEN = len_trim(DESCR)
+ INTER = cinter
 
 end subroutine PGQDT
 
@@ -1363,9 +1366,9 @@ subroutine PGQINF (ITEM, VALUE, LENGTH)
  case('FILE','file')
     call giza_query_device('file',value)
  case('TYPE','type')
-    call giza_query_device('type',value)
+    call giza_query_device('pgplot type',value)
  case('DEV/TYPE','dev/type')
-    call giza_query_device('dev/type',value)
+    call giza_query_device('pgplot dev/type',value)
  case('HARDCOPY','hardcopy')
     call giza_query_device('hardcopy',value)
  case('TERMINAL','terminal')
@@ -1429,11 +1432,17 @@ end subroutine PGQLW
 ! Status: IMPLEMENTED
 !------------------------------------------------------------------------
 subroutine PGQNDT(N)
+ use, intrinsic :: iso_c_binding, only:c_int
  implicit none
  integer, intent(out) :: N
 
- ! Must match NDEVS in PGQDT
- N = 9
+ interface
+    integer(kind=c_int) function device_count() bind(C, name="_giza_device_count")
+      import :: c_int
+    end function device_count
+ end interface
+
+ N = device_count()
 
 end subroutine PGQNDT
 

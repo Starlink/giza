@@ -75,6 +75,7 @@ module giza
       giza_flush_device, &
       giza_change_page, &
       giza_close_device, &
+      giza_close_devices, &
       giza_close, &
       giza_get_key_press, &
       giza_wait_fd_or_click, &
@@ -801,6 +802,11 @@ private
  interface giza_close_device
     subroutine giza_close_device_c() bind(C, name="giza_close_device")
     end subroutine giza_close_device_c
+ end interface
+
+ interface giza_close_devices
+    subroutine giza_close_devices_c() bind(C, name="giza_close_devices")
+    end subroutine giza_close_devices_c
  end interface
 
  interface giza_get_key_press

@@ -31,6 +31,8 @@
 #define GIZA_MAX_DEVICES 128
 #define GIZA_MAX_DEVSTRING 256
 
+#include "giza-device-names-private.h"
+
 #define MIN(X,Y) ((X) < (Y) ? (X) : (Y))
 #define MAX(X,Y) ((X) < (Y) ? (Y) : (X))
 
@@ -84,12 +86,16 @@ typedef void (*giza_callback_t)(double *x, double *y, int *mode);
 typedef struct
 {
   int type;
+  const giza_device_kind_t *kind; /* the name it was opened by; NULL for /cairo */
+  int append;      /* /APPEND was given; file devices ignore it */
   int width;
   int height;
   double deviceUnitsPermm;
   double deviceUnitsPerPixel;
   int isInteractive;
-  char prefix[GIZA_MAX_DEVSTRING];
+  char prefix[GIZA_MAX_DEVSTRING];  /* the name that file names are made from */
+  /* the extension which gave the type, removed from prefix, or "" */
+  char extension[GIZA_MAX_EXTENSION];
   int pgNum;
   int CurrentTrans;
   double defaultBackgroundAlpha;
