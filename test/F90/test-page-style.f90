@@ -1,7 +1,7 @@
 !
 ! The style of page, set from Fortran: the names that PGOPEN gives to files,
 ! the size of the view surface, the changes that PGPAP makes, and the colors
-! that PGOPEN sets
+! that PGOPEN and PGSCRN set
 !
 program test_page_style
  use giza, only:giza_set_page_style,giza_get_page_style,giza_page_style_giza,giza_page_style_pgplot
@@ -9,6 +9,9 @@ program test_page_style
  integer :: nfail, ierr, style
 
  nfail = 0
+ call set_variable('PGPLOT_PS_COLOR', ' ')
+ call set_variable('PGPLOT_BACKGROUND', ' ')
+ call set_variable('PGPLOT_FOREGROUND', ' ')
 
  ierr = giza_set_page_style(giza_page_style_pgplot)
  call check(ierr == 0, 'set PGPLOT style')
@@ -32,6 +35,12 @@ program test_page_style
  call check_colours('page-style-d.ps/PS', (/1., 0./), (/0., 0., 0./), 0.33)
  call check_colours('test-page-style.svg/SVG', (/1., 0./), (/1., 0., 0./), 0.33)
  call check_colours('page-style-d.png/PNG', (/0., 1./), (/1., 0., 0./), 0.333)
+ call set_variable('PGPLOT_BACKGROUND', 'Black')
+ call set_variable('PGPLOT_FOREGROUND', 'WHITE')
+ call check_colours('page-style-d.ps/CPS', (/0., 1./), (/1., 0., 0./), 0.33)
+ call set_variable('PGPLOT_BACKGROUND', ' ')
+ call set_variable('PGPLOT_FOREGROUND', ' ')
+ call check_names(.true.)
 
  ierr = giza_set_page_style(giza_page_style_giza)
  call check(ierr == 0, 'set Giza style')
@@ -43,6 +52,7 @@ program test_page_style
  call check_paper(0., 1., 8., 6., 2.)
  call check_line_width(1, 1., 2)
  call check_line_width(4, 2.5, 5)
+ call check_names(.false.)
 
  ! an unknown style is refused
  ierr = giza_set_page_style(99)
@@ -191,5 +201,61 @@ contains
   call PGCLOS
 
  end subroutine check_colours
+
+ subroutine set_variable(name, value)
+  use, intrinsic :: iso_c_binding, only:c_int,c_char,c_null_char
+  character(len=*), intent(in) :: name, value
+  integer(kind=c_int) :: ierr
+  interface
+     integer(kind=c_int) function setenv(name, value, overwrite) bind(C)
+      import :: c_int, c_char
+      character(kind=c_char), dimension(*), intent(in) :: name, value
+      integer(kind=c_int), value :: overwrite
+     end function setenv
+  end interface
+
+  ierr = setenv(name//c_null_char, value//c_null_char, 1_c_int)
+  call check(ierr == 0, 'set '//name)
+
+ end subroutine set_variable
+
+ ! PGSCRN with names that are padded with blanks. PGPLOT's file of names is
+ ! used only on its pages.
+ subroutine check_names(pgplot)
+  logical, intent(in) :: pgplot
+  integer, external :: PGOPEN
+  character(len=40) :: name
+  real :: r, g, b
+  integer :: unit, ier
+
+  open(newunit=unit, file='test-page-style.txt', status='replace')
+  write(unit, '(a)') ' 51 102 204 Two Words', ' 51  51  51 red'
+  close(unit)
+  call set_variable('PGPLOT_RGB', 'test-page-style.txt')
+
+  if (PGOPEN('page-style-d.ps/CPS') <= 0) then
+     call check(.false., 'open for names')
+     return
+  endif
+  name = 'Red'
+  call PGSCRN(20, name, ier)
+  call PGQCR(20, r, g, b)
+  call check(ier == 0, 'known name')
+  call check(abs(r - merge(0.2, 1., pgplot)) < 1.e-5, 'red')
+  name = 'two words'
+  call PGSCRN(20, name, ier)
+  call check(ier == merge(0, 1, pgplot), 'name with a blank in it')
+  call PGQCR(20, r, g, b)
+  if (pgplot) call check(all(abs((/r, g, b/) - (/0.2, 0.4, 0.8/)) < 1.e-5), &
+                         'color with a blank in its name')
+  name = 'no such color'
+  call PGSCRN(20, name, ier)
+  call check(ier == 1, 'unknown name')
+  call PGCLOS
+
+  open(newunit=unit, file='test-page-style.txt')
+  close(unit, status='delete')
+
+ end subroutine check_names
 
 end program test_page_style

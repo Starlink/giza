@@ -1764,63 +1764,22 @@ end subroutine PGSCRL
 ! Status: IMPLEMENTED
 !------------------------------------------------------------------------
 subroutine PGSCRN(CI, NAME, IER)
- use giza, only:giza_set_colour_representation
+ use, intrinsic :: iso_c_binding, only:c_int,c_char,c_null_char
  implicit none
  integer,       intent(in)  :: CI
  character*(*), intent(in)  :: NAME
  integer,       intent(out) :: IER
 
- character(len=32) :: LNAME
- integer :: I
+ interface
+    integer(kind=c_int) function set_colour_by_name(ci, name) &
+         bind(C, name="_giza_set_colour_by_name")
+      import :: c_int, c_char
+      integer(kind=c_int), value, intent(in) :: ci
+      character(kind=c_char), dimension(*), intent(in) :: name
+    end function set_colour_by_name
+ end interface
 
- ! Convert to lowercase for comparison
- LNAME = ' '
- do I = 1, min(len_trim(NAME), 32)
-    LNAME(I:I) = NAME(I:I)
-    if (LNAME(I:I) >= 'A' .and. LNAME(I:I) <= 'Z') &
-       LNAME(I:I) = char(ichar(LNAME(I:I)) + 32)
- enddo
- LNAME = trim(LNAME)
-
- IER = 0
- select case(LNAME)
- case('black')
-    call giza_set_colour_representation(CI, 0.0, 0.0, 0.0)
- case('white')
-    call giza_set_colour_representation(CI, 1.0, 1.0, 1.0)
- case('red')
-    call giza_set_colour_representation(CI, 1.0, 0.0, 0.0)
- case('green')
-    call giza_set_colour_representation(CI, 0.0, 1.0, 0.0)
- case('blue')
-    call giza_set_colour_representation(CI, 0.0, 0.0, 1.0)
- case('cyan')
-    call giza_set_colour_representation(CI, 0.0, 1.0, 1.0)
- case('magenta')
-    call giza_set_colour_representation(CI, 1.0, 0.0, 1.0)
- case('yellow')
-    call giza_set_colour_representation(CI, 1.0, 1.0, 0.0)
- case('orange')
-    call giza_set_colour_representation(CI, 1.0, 0.65, 0.0)
- case('gray', 'grey')
-    call giza_set_colour_representation(CI, 0.5, 0.5, 0.5)
- case('darkgray', 'darkgrey')
-    call giza_set_colour_representation(CI, 0.33, 0.33, 0.33)
- case('lightgray', 'lightgrey')
-    call giza_set_colour_representation(CI, 0.75, 0.75, 0.75)
- case('brown')
-    call giza_set_colour_representation(CI, 0.65, 0.16, 0.16)
- case('pink')
-    call giza_set_colour_representation(CI, 1.0, 0.75, 0.80)
- case('purple')
-    call giza_set_colour_representation(CI, 0.5, 0.0, 0.5)
- case('darkgreen')
-    call giza_set_colour_representation(CI, 0.0, 0.39, 0.0)
- case('skyblue')
-    call giza_set_colour_representation(CI, 0.53, 0.81, 0.92)
- case default
-    IER = 1
- end select
+ IER = set_colour_by_name(CI, trim(NAME)//c_null_char)
 
 end subroutine PGSCRN
 

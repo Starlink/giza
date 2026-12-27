@@ -25,9 +25,16 @@
 #include "giza-colour-private.h"
 #include "giza-private.h"
 #include "giza-drivers-private.h"
+#include "giza-io-private.h"
 #include <giza.h>
+#include <ctype.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+
+/* The number of characters of a name that PGSCRN compares */
+#define PGPLOT_NAME_LENGTH 20
 
 /* The colors that psdriv.f starts with: RINIT, GINIT and BINIT, and for a
  * monochrome device SHADE */
@@ -260,10 +267,185 @@ giza_set_colour_palette (int palette)
 
 }
 
+/* Whether two names are the same in their first length characters, as Fortran
+ * compares them: without regard to blanks at the end, and here also to case */
+static int
+_giza_same_name (const char *a, const char *b, int length)
+{
+  for (; length > 0 && (*a || *b); length--)
+    {
+      const int p = *a ? tolower ((unsigned char) *a++) : ' ';
+      const int q = *b ? tolower ((unsigned char) *b++) : ' ';
+
+      if (p != q)
+        return 0;
+    }
+  return 1;
+}
+
+/* Sets a color to that of a name in a file whose lines are "R G B name", with
+ * components from 0 to 255. Returns whether the name was found. */
+static int
+_giza_set_colour_from_file (FILE *fp, int ci, const char *name, int length)
+{
+  char line[256];
+
+  while (fgets (line, sizeof (line), fp))
+    {
+      int r, g, b;
+      char entry[128];
+
+      if (line[0] == '!' || line[0] == '#')
+        continue;
+      if (sscanf (line, "%d %d %d %127[^\r\n]", &r, &g, &b, entry) == 4
+          && _giza_same_name (entry, name, length))
+        {
+          giza_set_colour_representation_float (ci, r / 255.0f, g / 255.0f, b / 255.0f);
+          return 1;
+        }
+    }
+  return 0;
+}
+
+/* The length of a text without blanks at its end */
+static int
+_giza_unpadded_length (const char *text)
+{
+  int length = (int) strlen (text);
+
+  while (length > 0 && text[length - 1] == ' ')
+    length--;
+  return length;
+}
+
+/* Opens PGPLOT's file of color names, in the first of the places where
+ * grgfil.f and pgscrn.f look for it. Returns NULL if there is none. */
+static FILE *
+_giza_open_pgplot_names (void)
+{
+  const char *file = _giza_environment ("PGPLOT_RGB");
+  const char *directory = _giza_environment ("PGPLOT_DIR");
+  const struct { const char *directory, *separator, *file; } places[] = {
+    {"", "", file},
+    {directory, "", "rgb.txt"},
+    {directory, "/", "rgb.txt"},
+    {"/usr/local/pgplot", "/", "rgb.txt"},
+    {"", "", "rgb.txt"}
+  };
+  FILE *fp = NULL;
+  size_t i;
+
+  for (i = 0; !fp && i < sizeof (places) / sizeof (places[0]); i++)
+    {
+      char path[1024];
+      int length;
+
+      if (!places[i].directory || !places[i].file)
+        continue;
+      length = snprintf (path, sizeof (path), "%.*s%s%.*s",
+                         _giza_unpadded_length (places[i].directory), places[i].directory,
+                         places[i].separator,
+                         _giza_unpadded_length (places[i].file), places[i].file);
+      if (length > 0 && length < (int) sizeof (path))
+        fp = fopen (path, "r");
+    }
+  return fp;
+}
+
+/**
+ * Sets a color to that of a name, for PGSCRN. On PGPLOT's pages the name is
+ * looked for in PGPLOT's own file first, and one that is not found gives a
+ * warning.
+ *
+ * Returns 0, or 1 if the name is not known, and then the color is unchanged.
+ */
+int
+_giza_set_colour_by_name (int ci, const char *name)
+{
+  static const struct { const char *name; float r, g, b; } colours[] = {
+    {"black",        0.0f, 0.0f, 0.0f},
+    {"white",        1.0f, 1.0f, 1.0f},
+    {"red",          1.0f, 0.0f, 0.0f},
+    {"green",        0.0f, 1.0f, 0.0f},
+    {"blue",         0.0f, 0.0f, 1.0f},
+    {"cyan",         0.0f, 1.0f, 1.0f},
+    {"magenta",      1.0f, 0.0f, 1.0f},
+    {"yellow",       1.0f, 1.0f, 0.0f},
+    {"orange",       1.0f, 0.65f, 0.0f},
+    {"darkgray",     0.33f, 0.33f, 0.33f},
+    {"darkgrey",     0.33f, 0.33f, 0.33f},
+    {"lightgray",    0.75f, 0.75f, 0.75f},
+    {"lightgrey",    0.75f, 0.75f, 0.75f},
+    {"gray",         0.5f, 0.5f, 0.5f},
+    {"grey",         0.5f, 0.5f, 0.5f},
+    {"brown",        0.65f, 0.16f, 0.16f},
+    {"pink",         1.0f, 0.75f, 0.80f},
+    {"purple",       0.5f, 0.0f, 0.5f},
+    {"darkgreen",    0.0f, 0.39f, 0.0f},
+    {"skyblue",      0.53f, 0.81f, 0.92f}
+  };
+  /* where X11 has its file of names */
+  static const char *const files[] = {
+    "/usr/share/X11/rgb.txt",
+    "/opt/X11/share/X11/rgb.txt",
+    "/etc/X11/rgb.txt",
+    "/usr/lib/X11/rgb.txt"
+  };
+  const int pgplot = Dev[id].page.units_per_inch > 0.;
+  FILE *names = pgplot ? _giza_open_pgplot_names () : NULL;
+  int found = 0;
+  size_t i;
+
+  if (names)
+    {
+      found = _giza_set_colour_from_file (names, ci, name, PGPLOT_NAME_LENGTH);
+      fclose (names);
+    }
+
+  for (i = 0; !found && i < sizeof (colours) / sizeof (colours[0]); i++)
+    if (_giza_same_name (colours[i].name, name, INT_MAX))
+      {
+        giza_set_colour_representation_float (ci, colours[i].r, colours[i].g,
+                                              colours[i].b);
+        found = 1;
+      }
+
+  for (i = 0; !found && i < sizeof (files) / sizeof (files[0]); i++)
+    {
+      FILE *fp = fopen (files[i], "r");
+
+      if (!fp)
+        continue;
+      found = _giza_set_colour_from_file (fp, ci, name, INT_MAX);
+      fclose (fp);
+    }
+
+  if (!found && pgplot)
+    {
+      _giza_warning ("PGSCRN", "No color has the name \"%.*s\"",
+                     _giza_unpadded_length (name), name);
+      if (!names)
+        _giza_warning ("PGSCRN", "The table of names, rgb.txt, was not found: "
+                       "PGPLOT_RGB can be set to its path");
+    }
+  return !found;
+}
+
+/* Sets a color to that of the name in an environment variable, if it is set */
+static void
+_giza_set_colour_from_environment (int ci, const char *variable)
+{
+  const char *name = _giza_environment (variable);
+
+  if (name)
+    _giza_set_colour_by_name (ci, name);
+}
+
 /**
  * Sets the colors that a device opened by PGOPEN or cpgopen starts with. They
  * are PGPLOT's, in black on white in a vector file, as on paper, and in white
- * on black on a screen or an image of one.
+ * on black on a screen or an image of one. As in pgopen.f, on PGPLOT's pages
+ * PGPLOT_BACKGROUND and PGPLOT_FOREGROUND can name other colors for the two.
  */
 void
 _giza_init_pgplot_colours (void)
@@ -278,5 +460,10 @@ _giza_init_pgplot_colours (void)
                                   background, background, background);
   giza_set_colour_representation (GIZA_FOREGROUND_COLOUR,
                                   foreground, foreground, foreground);
+  if (Dev[id].page.units_per_inch > 0.)
+    {
+      _giza_set_colour_from_environment (GIZA_BACKGROUND_COLOUR, "PGPLOT_BACKGROUND");
+      _giza_set_colour_from_environment (GIZA_FOREGROUND_COLOUR, "PGPLOT_FOREGROUND");
+    }
   _giza_draw_new_background ();
 }

@@ -1162,6 +1162,8 @@ check_giza_style (void)
 int
 main (void)
 {
+  unsetenv ("PGPLOT_BACKGROUND");
+  unsetenv ("PGPLOT_FOREGROUND");
   unsetenv ("PGPLOT_PS_WIDTH");
   unsetenv ("PGPLOT_PS_HEIGHT");
   unsetenv ("PGPLOT_PS_HOFFSET");

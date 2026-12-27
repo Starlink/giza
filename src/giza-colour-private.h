@@ -54,6 +54,7 @@ giza_colours_t *_giza_colours (void);
 void _giza_set_range_from_colour_table (int cimin, int cimax);
 void _giza_init_colour_index (void);
 void _giza_init_pgplot_colours (void); /* PGOPEN */
+int _giza_set_colour_by_name (int ci, const char *name); /* PGSCRN; 0 if known */
 void _giza_device_rgb (double *red, double *green, double *blue);
 int _giza_background_is_clear (void);
 void _giza_set_source (int ci);

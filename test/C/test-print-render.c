@@ -352,6 +352,8 @@ main (void)
 
   unsetenv ("GIZA_PALETTE");
   unsetenv ("PGPLOT_PS_COLOR");
+  unsetenv ("PGPLOT_BACKGROUND");
+  unsetenv ("PGPLOT_FOREGROUND");
   unsetenv ("PGPLOT_PS_WIDTH");
   unsetenv ("PGPLOT_PS_HEIGHT");
   unsetenv ("PGPLOT_PS_HOFFSET");

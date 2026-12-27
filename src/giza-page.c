@@ -92,6 +92,8 @@ static int _giza_page_style = GIZA_PAGE_STYLE_GIZA;
  *                             File names are used as given. Colors are those
  *                             of the same drivers, and /PS and /VPS turn every
  *                             color gray unless PGPLOT_PS_COLOR is set.
+ *                             PGOPEN takes colors 0 and 1 from the names in
+ *                             PGPLOT_BACKGROUND and PGPLOT_FOREGROUND.
  *
  * Return value:
  *  -0 :- the style exists
@@ -128,9 +130,11 @@ giza_get_page_style (int *style)
   *style = _giza_page_style;
 }
 
-/* The value of an environment variable, or NULL if it is not set. As in
- * grgenv.f, one that is blank is not set. */
-static const char *
+/**
+ * The value of an environment variable, or NULL if it is not set. As in
+ * grgenv.f, one that is blank is not set.
+ */
+const char *
 _giza_environment (const char *name)
 {
   const char *text = getenv (name);

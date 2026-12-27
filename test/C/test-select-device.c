@@ -321,6 +321,9 @@ main (void)
 {
   int style;
 
+  unsetenv ("PGPLOT_BACKGROUND");
+  unsetenv ("PGPLOT_FOREGROUND");
+
   for (style = GIZA_PAGE_STYLE_GIZA; style <= GIZA_PAGE_STYLE_PGPLOT; style++)
     {
       CHECK (giza_set_page_style (style) == 0);

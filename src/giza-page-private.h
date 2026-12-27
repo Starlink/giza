@@ -61,4 +61,6 @@ void _giza_finish_page_file (void);
 int _giza_page_is_drawn (void);
 void _giza_default_page_size (double *width, double *height); /* inches */
 
+const char *_giza_environment (const char *name); /* NULL if blank or not set */
+
 #endif

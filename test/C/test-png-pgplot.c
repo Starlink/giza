@@ -690,6 +690,23 @@ has_mark (const char *file, uint32_t background, uint32_t mark)
   return 0;
 }
 
+/* PGPLOT_BACKGROUND and PGPLOT_FOREGROUND, as on a screen */
+static void
+check_environment (void)
+{
+  setenv ("PGPLOT_BACKGROUND", "white", 1);
+  setenv ("PGPLOT_FOREGROUND", "Red", 1);
+  CHECK (has_mark (one_page ("v.png/PNG", "v.png"), WHITE, RED));
+  /* a page with nothing on it */
+  cpgopen ("v.png/PNG");
+  cpgclos ();
+  CHECK (is_blank ("v.png", WHITE));
+  unsetenv ("PGPLOT_BACKGROUND");
+  CHECK (has_mark (one_page ("v.png/PNG", "v.png"), BLACK, RED));
+  unsetenv ("PGPLOT_FOREGROUND");
+  CHECK (has_mark (one_page ("v.png/PNG", "v.png"), BLACK, WHITE));
+}
+
 static void
 set_black_on_white (void)
 {
@@ -1492,6 +1509,10 @@ main (void)
 {
   unsetenv ("PGPLOT_PNG_WIDTH");
   unsetenv ("PGPLOT_PNG_HEIGHT");
+  unsetenv ("PGPLOT_BACKGROUND");
+  unsetenv ("PGPLOT_FOREGROUND");
+  unsetenv ("PGPLOT_RGB");
+  unsetenv ("PGPLOT_DIR");
 
   mkdir (DIR_NAME, 0777);
   if (chdir (DIR_NAME) != 0)
@@ -1508,6 +1529,7 @@ main (void)
   check_failure ();
   check_colors ();
   check_background ();
+  check_environment ();
   check_other_device ("two.png", "two.png_2");
   check_lines ();
   check_long_line ();

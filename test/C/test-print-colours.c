@@ -1,12 +1,14 @@
 /* giza - a scientific plotting library built on cairo
  *
  * The colors of print devices with PGPLOT's page: those that psdriv.f starts
- * with, and the gray that a color becomes when it is set on /PS or /VPS.
+ * with, and the gray that a color becomes when it is set on /PS or /VPS. Also
+ * colors set by name, by a call or by PGPLOT_BACKGROUND and PGPLOT_FOREGROUND.
  */
 #include "check.h"
 
 #include <cpgplot.h>
 #include <giza.h>
+#include <fcntl.h>
 #include <math.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -284,6 +286,211 @@ test_two_devices (void)
   cpgclos ();
 }
 
+static void
+write_file (const char *path, const char *text)
+{
+  FILE *fp = fopen (path, "w");
+
+  if (!fp || fputs (text, fp) == EOF || fclose (fp) != 0)
+    {
+      perror (path);
+      exit (1);
+    }
+}
+
+/* Between these two calls what is written to stderr goes to a file, whose
+ * contents the second returns */
+static int saved_stderr;
+
+static void
+catch_warnings (void)
+{
+  const int fd = open ("warnings.txt", O_WRONLY | O_CREAT | O_TRUNC, 0666);
+
+  fflush (stderr);
+  saved_stderr = dup (2);
+  dup2 (fd, 2);
+  close (fd);
+}
+
+static char *
+caught_warnings (void)
+{
+  fflush (stderr);
+  dup2 (saved_stderr, 2);
+  close (saved_stderr);
+  return slurp ("warnings.txt");
+}
+
+/* Opens a device with values for PGPLOT_BACKGROUND and PGPLOT_FOREGROUND, or
+ * NULL, and returns how many warnings of an unknown color there are */
+static int
+open_with (const char *device, const char *background, const char *foreground)
+{
+  char *warnings;
+  int n;
+
+  if (background)
+    setenv ("PGPLOT_BACKGROUND", background, 1);
+  if (foreground)
+    setenv ("PGPLOT_FOREGROUND", foreground, 1);
+  catch_warnings ();
+  open_device (device);
+  warnings = caught_warnings ();
+  n = count (warnings, "No color has the name ");
+  if (n > 0)
+    CHECK (count (warnings, "No color has the name \"no such color\"\n") == n);
+  free (warnings);
+  unsetenv ("PGPLOT_BACKGROUND");
+  unsetenv ("PGPLOT_FOREGROUND");
+  return n;
+}
+
+/* The first two colors from the environment, as in pgopen.f */
+static void
+test_background (void)
+{
+  static const char *const colour[] = {
+    COLOUR "/CPS", "c.pdf/PDF", "c.svg/SVG", "c.png/PNG"
+  };
+  size_t i;
+
+  write_file ("names.txt", "255 105 180\tHot Pink\n 10 20 30  red\n");
+  setenv ("PGPLOT_RGB", "names.txt", 1);
+
+  for (i = 0; i < sizeof (colour) / sizeof (colour[0]); i++)
+    {
+      const double paper = i < 3 ? 1. : 0.;
+
+      CHECK (open_with (colour[i], "hot pink", "RED") == 0);
+      CHECK (is_colour (0, 1., 105. / 255., 180. / 255.));
+      CHECK (is_colour (1, 10. / 255., 20. / 255., 30. / 255.));
+      CHECK (is_colour (2, 1., 0., 0.));
+      cpgclos ();
+
+      /* they do not depend on each other, and blanks are not a name */
+      CHECK (open_with (colour[i], NULL, "blue  ") == 0);
+      CHECK (is_gray (0, paper));
+      CHECK (is_colour (1, 0., 0., 1.));
+      cpgclos ();
+      CHECK (open_with (colour[i], "  ", "") == 0);
+      CHECK (is_gray (0, paper));
+      CHECK (is_gray (1, 1. - paper));
+      cpgclos ();
+      CHECK (open_with (colour[i], "no such color", "white") == 1);
+      CHECK (is_gray (0, paper));
+      CHECK (is_gray (1, 1.));
+      cpgclos ();
+    }
+
+  CHECK (open_with (MONO "/PS", "hot pink", "no such color") == 1);
+  CHECK (is_gray (0, (0.30 * 255. + 0.59 * 105. + 0.11 * 180.) / 255.));
+  CHECK (is_gray (1, 0.));
+  cpgclos ();
+
+  /* not in Giza's own style */
+  CHECK (giza_set_page_style (GIZA_PAGE_STYLE_GIZA) == 0);
+  CHECK (open_with (COLOUR "/CPS", "red", "no such color") == 0);
+  CHECK (is_gray (0, 1.));
+  CHECK (is_gray (1, 0.));
+  cpgclos ();
+  CHECK (giza_set_page_style (GIZA_PAGE_STYLE_PGPLOT) == 0);
+  unsetenv ("PGPLOT_RGB");
+}
+
+/* Whether a name gives a color, whose red component is given out of 255, or if
+ * that is negative gives an error and leaves the color as it was */
+static int
+names_colour (const char *name, double red)
+{
+  float r, g, b;
+  int ier = -1;
+
+  cpgscr (30, 0.5f, 0.5f, 0.5f);
+  cpgscrn (30, name, &ier);
+  cpgqcr (30, &r, &g, &b);
+  if (red < 0. ? ier == 1 && r == 0.5f && g == 0.5f && b == 0.5f
+              : ier == 0 && fabs (r - red / 255.) < 1e-5)
+    return 1;
+  fprintf (stderr, "'%s' gives %g, status %d\n", name, r, ier);
+  return 0;
+}
+
+/* The files in which cpgscrn looks for a name, as in grgfil.f, and the names
+ * that it knows without one */
+static void
+test_names (void)
+{
+  char *warnings;
+
+  mkdir ("names", 0777);
+  write_file ("names/rgb.txt", "11 0 0 red\n12 0 0 only in directory\n");
+  write_file ("rgb.txt", "13 0 0 red\n14 0 0 only in here\n");
+  write_file ("names.txt",
+              "! a comment\n"
+              "\n"
+              " 15   0   0\tred\n"
+              " 16\t 0\t 0  Two  Words \n"
+              " 17   0   0 two words\n"
+              " 18   0   0 a name of more than twenty\n"
+              " 19   0   0 red\n"
+              " 20   0   0 last line");
+  open_device (COLOUR "/CPS");
+
+  setenv ("PGPLOT_RGB", "names.txt", 1);
+  setenv ("PGPLOT_DIR", "names", 1);
+  CHECK (names_colour ("red", 15));
+  CHECK (names_colour ("RED   ", 15));
+  CHECK (names_colour ("two  words", 16));
+  CHECK (names_colour ("Two Words", 17));
+  CHECK (names_colour ("last line", 20));
+  /* PGSCRN compares 20 characters */
+  CHECK (names_colour ("a name of more than twenty", 18));
+  CHECK (names_colour ("a name of more than ", 18));
+  /* a name that the file does not have */
+  CHECK (names_colour ("darkgray", 0.33 * 255.));
+  catch_warnings ();
+  names_colour ("only in directory", -1);
+  names_colour ("re", -1);
+  names_colour ("", -1);
+  warnings = caught_warnings ();
+  CHECK (count (warnings, "No color has the name \"only in directory\"\n") == 1);
+  CHECK (count (warnings, "No color has the name ") == 3);
+  CHECK (count (warnings, "gives") == 0);
+  free (warnings);
+
+  /* the directory, with or without a slash, if there is no such file */
+  setenv ("PGPLOT_RGB", "missing.txt", 1);
+  CHECK (names_colour ("red", 11));
+  unsetenv ("PGPLOT_RGB");
+  CHECK (names_colour ("only in directory", 12));
+  setenv ("PGPLOT_DIR", "names/  ", 1);
+  CHECK (names_colour ("red", 11));
+
+  /* the current directory comes after PGPLOT's own */
+  setenv ("PGPLOT_DIR", "missing", 1);
+  if (access ("/usr/local/pgplot/rgb.txt", F_OK) != 0)
+    {
+      CHECK (names_colour ("red", 13));
+      CHECK (names_colour ("only in here", 14));
+      remove ("rgb.txt");
+      CHECK (names_colour ("Purple", 0.5 * 255.));
+    }
+  remove ("rgb.txt");
+  cpgclos ();
+
+  /* Giza's own style has its own names */
+  setenv ("PGPLOT_RGB", "names.txt", 1);
+  CHECK (giza_set_page_style (GIZA_PAGE_STYLE_GIZA) == 0);
+  open_device (COLOUR "/CPS");
+  CHECK (names_colour ("RED", 255));
+  CHECK (names_colour ("last line", -1));
+  cpgclos ();
+  CHECK (giza_set_page_style (GIZA_PAGE_STYLE_PGPLOT) == 0);
+  unsetenv ("PGPLOT_RGB");
+  unsetenv ("PGPLOT_DIR");
+}
+
 /* In Giza's own style there is no monochrome device */
 static void
 test_giza_style (void)
@@ -349,6 +556,10 @@ main (void)
 {
   unsetenv ("GIZA_PALETTE");
   unsetenv ("PGPLOT_PS_COLOR");
+  unsetenv ("PGPLOT_BACKGROUND");
+  unsetenv ("PGPLOT_FOREGROUND");
+  unsetenv ("PGPLOT_RGB");
+  unsetenv ("PGPLOT_DIR");
 
   mkdir (DIR_NAME, 0777);
   if (chdir (DIR_NAME) != 0)
@@ -363,6 +574,8 @@ main (void)
   test_colour_table ();
   test_environment ();
   test_two_devices ();
+  test_background ();
+  test_names ();
   test_giza_style ();
   test_file ();
   return failures != 0;
