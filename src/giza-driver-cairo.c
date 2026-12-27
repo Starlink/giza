@@ -37,6 +37,7 @@
 #include "giza-fill-private.h"
 #include "giza-line-style-private.h"
 #include "giza-band-private.h"
+#include "giza-save-private.h"
 #include "giza-stroke-private.h"
 #include "giza-subpanel-private.h"
 #include "giza-text-background-private.h"

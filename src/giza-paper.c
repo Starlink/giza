@@ -25,6 +25,8 @@
 #include "giza-private.h"
 #include "giza-io-private.h"
 #include "giza-drivers-private.h"
+#include "giza-text-private.h"
+#include "giza-save-private.h"
 #include "giza-viewport-private.h"
 #include <giza.h>
 
@@ -41,6 +43,8 @@
 void
 giza_set_paper_size (int units, double width, double height)
 {
+  giza_kept_t kept;
+
   if (!_giza_check_device_ready ("giza_set_paper_size"))
     return;
 
@@ -57,7 +61,7 @@ giza_set_paper_size (int units, double width, double height)
 
   /* what is set on the context has to be set again on that of a new drawing */
   if (Dev[id].paint_page)
-    giza_save ();
+    _giza_get_kept (&kept);
 
   _giza_get_specified_size(width, height, units,
                            &Dev[id].width, &Dev[id].height);
@@ -80,7 +84,7 @@ giza_set_paper_size (int units, double width, double height)
     {
       /* the next page advance is to the first panel, as in pgpap.f */
       giza_set_panel (Dev[id].nx, Dev[id].ny); /* also calls set_viewport */
-      giza_restore ();
+      _giza_set_kept (&kept);
     }
   else
     {

@@ -46,6 +46,7 @@
 #include "giza-fill-private.h"
 #include "giza-line-style-private.h"
 #include "giza-band-private.h"
+#include "giza-save-private.h"
 #include "giza-stroke-private.h"
 #include "giza-subpanel-private.h"
 #include "giza-text-background-private.h"
@@ -538,6 +539,8 @@ _giza_flush_surface (void)
 void
 giza_change_page (void)
 {
+  giza_kept_t kept;
+
   if (Dev[id].deviceOpen)
     Dev[id].started = 1;
 
@@ -575,9 +578,9 @@ giza_change_page (void)
   /* OK skipped the first 'ask' */
   Dev[id].firstPage = 0;
 
-  /* save a whole bunch of settings
-    (line style, width, colour index etc.) */
-  giza_save();
+  /* the settings (line style, width, colour index etc.) are kept, and set
+   * again on the context of the new page */
+  _giza_get_kept (&kept);
 
   switch (Dev[id].type)
     {
@@ -634,8 +637,7 @@ giza_change_page (void)
   giza_set_window (Dev[id].Win.xmin, Dev[id].Win.xmax,
                    Dev[id].Win.ymin, Dev[id].Win.ymax);
 
-  /* restore the previously saved settings */
-  giza_restore();
+  _giza_set_kept (&kept);
 
   Dev[id].drawn = 1;
   Dev[id].resize = 0;

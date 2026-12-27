@@ -39,7 +39,7 @@ libgiza_la_SOURCES = giza-annotate.c giza-arrow-style.c giza-arrow.c giza-axis.c
        giza-paper.c giza-pgplot-text.c giza-pgplot-text-private.h \
        giza-points.c giza-polygon.c giza-print-id.c \
        giza-prompting.c giza-ptext.c giza-qtext.c giza-rectangle.c \
-       giza-render.c giza-save.c giza-set-font.c giza-stroke.c \
+       giza-render.c giza-save.c giza-save-private.h giza-set-font.c giza-stroke.c \
        giza-subpanel.c giza-text-background.c giza-text.c giza-tick.c \
        giza-transforms.c giza-vector.c giza-streamplot.c giza-viewport.c giza-version.c \
        giza-warnings.c giza-window.c giza.c lex.yy.c giza-itf.c \

@@ -207,7 +207,6 @@ double _giza_char_height (void);
 double _giza_char_width (void);
 int _giza_nint (double x);
 int _giza_equal (double x1, double x2);
-void _giza_init_save (void);
 void _giza_set_font (const char *font, cairo_font_slant_t slant, cairo_font_weight_t weight);
 double _giza_set_in_range (double val, double val1, double val2);
 void _giza_get_markerheight (double *mheight);

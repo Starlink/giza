@@ -26,27 +26,57 @@
 #include "giza-io-private.h"
 #include "giza-set-font-private.h"
 #include "giza-text-private.h"
+#include "giza-save-private.h"
 #include <giza.h>
+#include <string.h>
 
 #define GIZA_SAVE_MAX 30
 static int _giza_save_ncalls;
-static double lw[GIZA_SAVE_MAX];
-static double ch[GIZA_SAVE_MAX];
-static int ls[GIZA_SAVE_MAX];
-static int lc[GIZA_SAVE_MAX];
-static int fs[GIZA_SAVE_MAX];
-static int ci[GIZA_SAVE_MAX];
-static int textbgci[GIZA_SAVE_MAX];
-static int arrowfs[GIZA_SAVE_MAX];
-static double arrowangle[GIZA_SAVE_MAX];
-static double arrowcutback[GIZA_SAVE_MAX];
-static double hatch_angle[GIZA_SAVE_MAX];
-static double hatch_spacing[GIZA_SAVE_MAX];
-static double hatch_phase[GIZA_SAVE_MAX];
-static double band_lw[GIZA_SAVE_MAX];
-static int band_ls[GIZA_SAVE_MAX];
-static char font[GIZA_FONT_LEN];
-static giza_saved_font_t pgplot_font[GIZA_SAVE_MAX];
+static giza_kept_t saved[GIZA_SAVE_MAX];
+
+/**
+ * Gets the settings of the current device
+ */
+void
+_giza_get_kept (giza_kept_t *kept)
+{
+  giza_get_line_width (&kept->line_width);
+  giza_get_line_style (&kept->line_style);
+  giza_get_line_cap (&kept->line_cap);
+  giza_get_fill (&kept->fill);
+  giza_get_colour_index (&kept->colour_index);
+  giza_get_text_background (&kept->text_background);
+  giza_get_character_height (&kept->character_height);
+  giza_get_arrow_style (&kept->arrow_fill, &kept->arrow_angle, &kept->arrow_cutback);
+  /* the end of a long name is not written */
+  memset (kept->font, 0, sizeof (kept->font));
+  giza_get_font (kept->font, sizeof (kept->font));
+  _giza_save_font (&kept->pgplot_font);
+  giza_get_hatching_style (&kept->hatch_angle, &kept->hatch_spacing, &kept->hatch_phase);
+  giza_get_band_style (&kept->band_style, &kept->band_width);
+}
+
+/**
+ * Sets those of the current device, and of its cairo context
+ */
+void
+_giza_set_kept (const giza_kept_t *kept)
+{
+  giza_set_line_width (kept->line_width);
+  giza_set_line_style (kept->line_style);
+  giza_set_line_cap (kept->line_cap);
+  giza_set_fill (kept->fill);
+  giza_set_colour_index (kept->colour_index);
+  giza_set_text_background (kept->text_background);
+  giza_set_character_height (kept->character_height);
+  giza_set_arrow_style (kept->arrow_fill, kept->arrow_angle, kept->arrow_cutback);
+  if (Dev[id].page.units_per_inch > 0.)
+    _giza_restore_font (&kept->pgplot_font);
+  else
+    giza_set_font (kept->font);
+  giza_set_hatching_style (kept->hatch_angle, kept->hatch_spacing, kept->hatch_phase);
+  giza_set_band_style (kept->band_style, kept->band_width);
+}
 
 /**
  * Settings: giza_save
@@ -66,19 +96,7 @@ giza_save (void)
      _giza_warning("giza_save","max number of giza_save calls exceeded");
      return;
   }
-  int i = _giza_save_ncalls - 1;
-  giza_get_line_width(&lw[i]);
-  giza_get_line_style(&ls[i]);
-  giza_get_line_cap(&lc[i]);
-  giza_get_fill(&fs[i]);
-  giza_get_colour_index(&ci[i]);
-  giza_get_text_background(&textbgci[i]);
-  giza_get_character_height(&ch[i]);
-  giza_get_arrow_style(&arrowfs[i],&arrowangle[i],&arrowcutback[i]);
-  giza_get_font(font,20);
-  _giza_save_font(&pgplot_font[i]);
-  giza_get_hatching_style(&hatch_angle[i],&hatch_spacing[i],&hatch_phase[i]);
-  giza_get_band_style(&band_ls[i],&band_lw[i]);
+  _giza_get_kept (&saved[_giza_save_ncalls - 1]);
 }
 
 /**
@@ -100,25 +118,10 @@ giza_restore (void)
      _giza_save_ncalls = 0;
      return;
   }
-  int i = _giza_save_ncalls;
   /* the settings of a call too many were not saved */
-  if (i >= GIZA_SAVE_MAX)
+  if (_giza_save_ncalls >= GIZA_SAVE_MAX)
      return;
-  giza_set_line_width(lw[i]);
-  giza_set_line_style(ls[i]);
-  giza_set_line_cap(lc[i]);
-  giza_set_fill(fs[i]);
-  giza_set_colour_index(ci[i]);
-  giza_set_text_background(textbgci[i]);
-  giza_set_character_height(ch[i]);
-  giza_set_arrow_style(arrowfs[i],arrowangle[i],arrowcutback[i]);
-  if (Dev[id].page.units_per_inch > 0.)
-     _giza_restore_font(&pgplot_font[i]);
-  else
-     giza_set_font(font);
-  giza_set_hatching_style(hatch_angle[i],hatch_spacing[i],hatch_phase[i]);
-  giza_set_band_style(band_ls[i],band_lw[i]);
-
+  _giza_set_kept (&saved[_giza_save_ncalls]);
 }
 
 /**
