@@ -22,6 +22,11 @@ program test_page_style
  call check_paper(-1., 1., 10.5, 7.8, 2.)    ! ignored
  call check_paper(4., 0., 10.5, 7.8, 2.)
  call check_line_styles
+ call check_line_width(1, 1., 1)
+ call check_line_width(4, 4., 4)
+ call check_line_width(201, 201., 201)
+ call check_line_width(0, 1., 1)       ! invalid
+ call check_line_width(202, 1., 1)
 
  ierr = giza_set_page_style(giza_page_style_giza)
  call check(ierr == 0, 'set Giza style')
@@ -31,6 +36,8 @@ program test_page_style
  call check_page('page-style-b/VCPS', 'page-style-b.ps', 6.375, 8.5)
  call check_paper(4., 1.5, 4., 6., 2.)
  call check_paper(0., 1., 8., 6., 2.)
+ call check_line_width(1, 1., 2)
+ call check_line_width(4, 2.5, 5)
 
  ! an unknown style is refused
  ierr = giza_set_page_style(99)
@@ -133,5 +140,27 @@ contains
   call PGCLOS
 
  end subroutine check_line_styles
+
+ ! PGSLW, the width that Giza has after it, and what PGQLW returns
+ subroutine check_line_width(lw, width, returned)
+  use giza, only:giza_get_line_width
+  integer, intent(in) :: lw, returned
+  real, intent(in) :: width
+  integer, external :: PGOPEN
+  integer :: lw_out
+  real :: giza_lw
+
+  if (PGOPEN('page-style-d.ps/CPS') <= 0) then
+     call check(.false., 'open for line width')
+     return
+  endif
+  call PGSLW(lw)
+  call giza_get_line_width(giza_lw)
+  call PGQLW(lw_out)
+  call PGCLOS
+  call check(abs(giza_lw - width) < 1.e-6, 'line width')
+  call check(lw_out == returned, 'line width returned')
+
+ end subroutine check_line_width
 
 end program test_page_style

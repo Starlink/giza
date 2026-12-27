@@ -1438,13 +1438,18 @@ end subroutine PGQLS
 ! Status: IMPLEMENTED
 !------------------------------------------------------------------------
 subroutine PGQLW (LW)
- use giza, only:giza_get_line_width
+ use, intrinsic :: iso_c_binding, only:c_int
  implicit none
  integer, intent(out) :: LW
- real :: giza_lw
 
- call giza_get_line_width(giza_lw)
- LW = int(2.*giza_lw)
+ interface
+    subroutine get_line_width(lw) bind(C, name="_giza_get_fortran_line_width")
+      import :: c_int
+      integer(kind=c_int), intent(out) :: lw
+    end subroutine get_line_width
+ end interface
+
+ call get_line_width(LW)
 
 end subroutine PGQLW
 
@@ -1912,11 +1917,18 @@ end subroutine PGSLS
 ! Status: IMPLEMENTED
 !------------------------------------------------------------------------
 subroutine PGSLW (LW)
- use giza, only:giza_set_line_width
+ use, intrinsic :: iso_c_binding, only:c_int
  implicit none
  integer, intent(in) :: LW
 
- call giza_set_line_width(0.5 + 0.5*LW)
+ interface
+    subroutine set_line_width(lw) bind(C, name="_giza_set_fortran_line_width")
+      import :: c_int
+      integer(kind=c_int), value :: lw
+    end subroutine set_line_width
+ end interface
+
+ call set_line_width(LW)
 
 end subroutine PGSLW
 

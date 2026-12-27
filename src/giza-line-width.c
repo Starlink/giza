@@ -127,3 +127,52 @@ giza_get_line_width_float (float *lw)
   giza_get_line_width(&dlw);
   *lw = (float) dlw;
 }
+
+/**
+ * cpgslw. On one of PGPLOT's pages the width is from 1 to 201, and as in grslw.f
+ * any other becomes 1.
+ */
+void
+_giza_set_pgplot_line_width (int lw)
+{
+  if (!_giza_check_device_ready ("giza_set_line_width"))
+    return;
+
+  if (Dev[id].page.units_per_inch > 0. && (lw < 1 || lw > 201))
+    {
+      _giza_warning ("giza_set_line_width", "Invalid line width, using 1");
+      lw = 1;
+    }
+  giza_set_line_width (lw);
+}
+
+/**
+ * PGSLW. On one of PGPLOT's pages it does what cpgslw does. In Giza's own style
+ * lines get thicker by half as much.
+ */
+void
+_giza_set_fortran_line_width (int lw)
+{
+  if (!_giza_check_device_ready ("giza_set_line_width"))
+    return;
+
+  if (Dev[id].page.units_per_inch > 0.)
+    _giza_set_pgplot_line_width (lw);
+  else
+    giza_set_line_width (0.5 + 0.5 * lw);
+}
+
+/**
+ * PGQLW
+ */
+void
+_giza_get_fortran_line_width (int *lw)
+{
+  double width;
+
+  giza_get_line_width (&width);
+  if (id >= 0 && Dev[id].page.units_per_inch > 0.)
+    *lw = _giza_nint (width);
+  else
+    *lw = (int) (2. * width);
+}

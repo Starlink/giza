@@ -964,6 +964,31 @@ check_invalid_line_style (void)
   CHECK (read_dashes ("b.ps", dashes, &offset) > 0);
 }
 
+/* grslw.f: a line width that is not from 1 to 201 becomes 1, with one warning */
+static void
+check_invalid_line_width (void)
+{
+  static const int widths[] = { 0, -1, 202, 250 };
+  int i, value;
+
+  for (i = 0; i < 4; i++)
+    {
+      CHECK (count_warnings (cpgslw, widths[i], "Invalid line width") == 1);
+      cpgqlw (&value);
+      CHECK (value == 1);
+      CHECK (box_is (close_and_measure (), 1., 3.9975, 7., 4.0025, 0.0025));
+    }
+
+  open_inches ("b.ps/VCPS", 1.);
+  for (i = 1; i <= 201; i += 50)
+    {
+      cpgslw (i);
+      cpgqlw (&value);
+      CHECK (value == i);
+    }
+  cpgclos ();
+}
+
 /* The same on an image of 3400 by 3400 pixels, where a unit of the pattern is 3.4
  * pixels. The dashes are measured there as they are drawn. */
 static void
@@ -1165,6 +1190,7 @@ main (void)
   check_dashes ("d.ps/CPS", 7.8);
   check_dashes ("d.ps/VCPS", 10.5);
   check_invalid_line_style ();
+  check_invalid_line_width ();
   check_image_dashes ();
   check_png ();
   check_giza_style ();
