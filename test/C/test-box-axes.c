@@ -34,6 +34,7 @@ typedef struct
   double interval;
   const number_t *numbers; /* the last has no text */
   int in_double;       /* whether Giza's own functions set the window and draw the box */
+  float size;          /* of the characters, or 0 for 1 */
 } axis_t;
 
 static const char *const style_names[] = { "Giza's own", "PGPLOT's" };
@@ -45,7 +46,7 @@ static void
 open_page (int vertical, const axis_t *axis)
 {
   CHECK (cpgopen ("a.png/PNG") > 0);
-  cpgsch (1.);
+  cpgsch (axis->size > 0. ? axis->size : 1.);
   cpgsvp (0.2, 0.8, 0.2, 0.8);
   if (axis->in_double)
     giza_set_window (vertical ? -1. : axis->first, vertical ? 1. : axis->last,
@@ -430,7 +431,7 @@ check_narrow_windows (void)
     { 2459000.5, 2459001.5, 0., 0, 0.1, 24590005, 11, 24590006, 2, 5, -1 },
     { 2459000.5, 2459000.75, 0., 0, 0.01, 245900050, 26, 245900050, 5, 6, -2 },
     /* a day that starts after a tick, by less than the error of single precision */
-    { 2459000.505, 2459001.505, 0., 0, 0.1, 24590006, 10, 24590006, 2, 5, -1, 1 },
+    { 2459000.503, 2459001.503, 0., 0, 0.1, 24590006, 10, 24590006, 2, 5, -1, 1 },
     /* 45 minutes in modified Julian date */
     { 59000., 59000.03125, 0., 0, 0.002, 29500000, 16, 5900000, 1, 4, -2 },
     /* seconds from the start of a day in Unix time */
@@ -491,6 +492,78 @@ check_narrow_windows (void)
           }
 }
 
+/* The interval that PGBOX chooses is the first round number that is not below a fifth of the
+ * axis, or a smaller part if the characters are small. An axis whose ends are decimal numbers
+ * is often on the limit between two, and the errors of single precision have no effect on
+ * the choice. */
+static void
+check_automatic_interval (void)
+{
+  static const number_t fifths[] = {
+    { 0.2, "0.2" }, { 0.4, "0.4" }, { 0.6, "0.6" }, { 0.8, "0.8" }, { 1., "1" }, { 0., NULL }
+  };
+  static const struct
+  {
+    double first, last, interval;
+    int nsub, in_double;
+  } windows[] = {
+    /* a fifth is 0.2, 0.01 and 0.05, but a little more in single precision */
+    { 0.1, 1.1, 0.2, 2 },
+    { 0.04, 0.09, 0.01, 5 },
+    { -0.0005, 0.2495, 0.05, 5 },
+    /* from 1 up, a fifth that is a power of ten gives twice that, as from 0 to 5. It is a
+     * little less in single precision. */
+    { 0., 5., 2., 2 },
+    { -0.8, 4.2, 2., 2 },
+    /* a fifth is 0.02, but a little more in the calculation in double precision */
+    { 0.3, 0.4, 0.02, 2, 1 },
+    /* a little more than a fifth, and not because of errors */
+    { 0., 1.001, 0.5, 5 },
+    { 0., 1.000001, 0.5, 5, 1 },
+    { 2459000.5, 2459001.502, 0.5, 5, 1 },
+  };
+  int style, reversed, i;
+
+  for (style = 0; style < 2; style++)
+    for (reversed = 0; reversed < 2; reversed++)
+      {
+        axis_t axis = { "", reversed ? 1.1 : 0.1, reversed ? 0.1 : 1.1, 0., fifths, 0, 2. };
+
+        CHECK (giza_set_page_style (styles[style]) == 0);
+        CHECK (numbers_are_right (styles[style], &axis));
+
+        for (i = 0; i < (int) (sizeof (windows) / sizeof (windows[0])); i++)
+          {
+            const double first = windows[i].first, last = windows[i].last;
+            int what;
+
+            axis.first = reversed ? last : first;
+            axis.last = reversed ? first : last;
+            axis.in_double = windows[i].in_double;
+
+            /* grid lines are at the major ticks */
+            for (what = TICKS; what <= GRID; what++)
+              {
+                const double unit = windows[i].interval / (what == GRID ? 1 : windows[i].nsub);
+                const double slack = 0.001 * unit;
+                number_t lines[40];
+                double value = ceil ((first - slack) / unit) * unit;
+                int n = 0;
+
+                for (; value < last + slack && n < 39; value += unit, n++)
+                  {
+                    lines[n].value = value;
+                    lines[n].text = "";
+                  }
+                lines[n].text = NULL;
+                axis.numbers = lines;
+                axis.options = what == GRID ? "BTG" : "BTSI";
+                CHECK (lines_are_right (styles[style], &axis, 0, what));
+              }
+          }
+      }
+}
+
 int
 main (void)
 {
@@ -511,5 +584,6 @@ main (void)
   check_ends ();
   check_lines ();
   check_narrow_windows ();
+  check_automatic_interval ();
   return failures != 0;
 }

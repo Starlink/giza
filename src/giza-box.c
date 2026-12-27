@@ -88,6 +88,40 @@ _giza_set_box_axis (box_axis_t *axis, double min, double max,
   axis->highest = max + fmin (limit, _giza_float_error (max) + interval_error * fabs (max));
 }
 
+/**
+ * Chooses the interval between major ticks: the first round number that is not below a
+ * fraction of the length of the axis, by giza_round.
+ *
+ * An axis whose ends are decimal numbers is often on the limit between two intervals, as a
+ * fifth of the length from 0.1 to 1.1 is 0.2. In single precision that length is a little
+ * more than 1. So a length counts as on the limit if the errors of single precision in the
+ * two ends can explain the difference, which also covers those of the calculation itself.
+ * They are large in a narrow window at large values, as for the ticks above, and count up to
+ * a thousandth of the length. A window in single precision needs that much if its values are
+ * some 8000 times its width.
+ *
+ * Output:
+ *  -nsub :- the number of parts that minor ticks divide the interval into
+ */
+static double
+_giza_choose_interval (double fraction, double min, double max, int *nsub)
+{
+  const double length = max - min;
+  const double error = fmin (0.001 * length, _giza_float_error (min) + _giza_float_error (max));
+  int nsub_longer;
+  const double interval = giza_round (fraction * (length - error), nsub);
+  const double longer = giza_round (fraction * (length + error), &nsub_longer);
+
+  /* If they differ the length is on the limit between them. As in pgrnd.f the interval is
+   * then the limit itself, but from 1 up a power of ten gives twice that. */
+  if (longer > interval && longer > 1. && nsub_longer == 2)
+    {
+      *nsub = nsub_longer;
+      return longer;
+    }
+  return interval;
+}
+
 /* Whether a tick is on the axis. One that is on an end is moved to it, as nothing is drawn
  * outside the frame. */
 static int
@@ -107,8 +141,8 @@ _giza_get_multiples (const box_axis_t *axis, double interval, int *i1, int *i2)
   const double first = floor (axis->lowest / interval);
   const double last = floor (axis->highest / interval);
 
-  /* none if there are too many to count, or if the interval is zero, as giza_round makes it
-   * for a very narrow window */
+  /* none if their number, counted from zero, is more than an int holds, or if the interval
+   * is zero, as giza_round makes it for a very narrow window */
   *i1 = 1;
   *i2 = 0;
   if (first > INT_MIN && last < INT_MAX)
@@ -442,8 +476,8 @@ giza_box (const char *xopt, double xtick, int nxsub,
        xintervalMaj = 0.2;
       if (xintervalMaj < 0.05)
        xintervalMaj = 0.05;
-      xintervalMaj = xintervalMaj * (Win.xmax - Win.xmin);
-      xintervalMaj = giza_round (xintervalMaj, &nMinTicksx);
+      xintervalMaj = _giza_choose_interval (xintervalMaj, Win.xmin, Win.xmax,
+                                            &nMinTicksx);
     }
   else
     {
@@ -597,8 +631,8 @@ giza_box (const char *xopt, double xtick, int nxsub,
         ((Dev[id].VP.ymax - Dev[id].VP.ymin) * boxHeight);
       if (yintervalMaj > 0.2) yintervalMaj = 0.2;
       if (yintervalMaj < 0.05) yintervalMaj = 0.05;
-      yintervalMaj = yintervalMaj * (Win.ymax - Win.ymin);
-      yintervalMaj = giza_round (yintervalMaj, &nMinTicksy);
+      yintervalMaj = _giza_choose_interval (yintervalMaj, Win.ymin, Win.ymax,
+                                            &nMinTicksy);
     }
   else
     {
