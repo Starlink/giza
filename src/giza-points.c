@@ -964,7 +964,9 @@ _giza_char (int symbol, double x, double y)
 {
   char str[4];
 /*  cairo_text_extents_t extents; */
-  if (symbol <= 127)
+  if (symbol == 127 && Dev[id].page.units_per_inch > 0.)
+    return; /* PGPLOT has no such character */
+  else if (symbol <= 127)
     {
       str[0] = (char) symbol;
       str[1] = '\0';
@@ -985,6 +987,18 @@ _giza_drawchar (const char *str, double x, double y)
 {
   cairo_text_extents_t extents;
   cairo_text_extents (Dev[id].context, str, &extents);
+
+  /*
+   * grmker.f puts the origin of the character's grid on the point: the center of
+   * the space that the character takes, 9 units above the baseline
+   */
+  if (Dev[id].page.units_per_inch > 0.)
+    {
+      cairo_move_to (Dev[id].context, x - 0.5*extents.x_advance, y + 9.*markerHeight);
+      cairo_show_text (Dev[id].context, str);
+      return;
+    }
+
   /*
    * use information about the glyph to centre
    * the character on the x, y position

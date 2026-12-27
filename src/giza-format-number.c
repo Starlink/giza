@@ -24,7 +24,10 @@
 
 #include "giza-io-private.h"
 #include "giza-private.h"
+#include "giza-pgplot-text-private.h"
+#include "giza-tick-private.h"
 #include <giza.h>
+#include <limits.h>
 #include <math.h>
 #include <string.h>
 #include <stdio.h>
@@ -48,6 +51,10 @@
  *  -GIZA_NUMBER_FORMAT_AUTO :- giza decides
  *  -GIZA_NUMBER_FORMAT_DEC  :- don't use an exponent, unless there are more than ten signifigant figures
  *  -GIZA_NUMBER_FORMAT_EXP  :- Use an exponent
+ *
+ * An exponent is written as text that the current device draws as a superscript: as PGPLOT
+ * does, 1.2\x10\u6\d, on one with GIZA_PAGE_STYLE_PGPLOT, and otherwise 1.2\times10^{6}.
+ * If the current device is not open it is for the next one to be opened.
  */
 void
 giza_format_number (int mantissa, int power, int form, char *string, int maxchar)
@@ -149,7 +156,15 @@ giza_format_number (int mantissa, int power, int form, char *string, int maxchar
   tmp[numDigits] = '\0';
 
   /* Add in the exponent */
-  if (power != 0)
+  if (power != 0 && _giza_text_is_pgplot ())
+    {
+      /* pgnumb.f leaves out a mantissa of 1 */
+      if (strcmp (tmp, "1") == 0)
+        numDigits = 0;
+      snprintf (&tmp[numDigits], sizeof(tmp)-numDigits, "%s10\\u%i\\d",
+                numDigits > 0 ? "\\x" : "", power);
+    }
+  else if (power != 0)
     {
       snprintf (&tmp[numDigits], sizeof(tmp)-numDigits, "\\times10^{%i}", power);
     }
@@ -163,6 +178,53 @@ giza_format_number (int mantissa, int power, int form, char *string, int maxchar
   const int nprint = snprintf(string, maxchar, (minus ? "%2$c%1$s" : "%1$s"), tmp, '-');
   if( nprint==-1 || nprint>=maxchar )
       strncpy(string, "*", maxchar);
+}
+
+/**
+ * Writes the number beside the major tick of an axis that is i intervals from zero.
+ */
+void
+_giza_format_tick (int i, double interval, int form, char *string, int maxchar)
+{
+  int power;
+  double mantissa;
+
+  if (!_giza_text_is_pgplot ())
+    {
+      power = (int) floor (log10 (fabs (interval)));
+      giza_format_number (i * _giza_nint (interval / pow (10., power)), power,
+                          form, string, maxchar);
+      return;
+    }
+
+  /* pgbox.f gives the interval four more digits, so that 0.25 is written in full */
+  power = (int) log10 (fabs (interval)) - 4;
+  mantissa = (double) i * _giza_nint (interval / pow (10., power));
+  /* where that is more than an integer holds, which pgbox.f does not check, the
+   * last digits are left out */
+  while (fabs (mantissa) >= INT_MAX)
+    {
+      mantissa /= 10.;
+      ++power;
+    }
+  giza_format_number (_giza_nint (mantissa), power, form, string, maxchar);
+}
+
+/**
+ * Writes a power of ten beside a tick of a logarithmic axis.
+ */
+void
+_giza_format_log_tick (int power, int form, char *string, int maxchar)
+{
+  /* pgbox.f and pgaxlg.f write it as any other number */
+  if (_giza_text_is_pgplot ())
+    giza_format_number (1, power, form, string, maxchar);
+  else if (power == 1)
+    snprintf (string, maxchar, "10");
+  else if (power == 0)
+    snprintf (string, maxchar, "1");
+  else
+    snprintf (string, maxchar, "10^{%i}", power);
 }
 
 /**

@@ -32,6 +32,10 @@ void _giza_tick_label_style (double theta_deg, double disp, double angle,
                              double *label_angle, double *justification,
                              double *displacement);
 
+/* the number beside a tick */
+void _giza_format_tick (int i, double interval, int form, char *string, int maxchar);
+void _giza_format_log_tick (int power, int form, char *string, int maxchar);
+
 /* draw one tick mark and optional label; GIZA_TRANS_WORLD must be active */
 void _giza_draw_tick_mark (double x1, double y1, double x2, double y2,
                            double ratio, double tickl, double tickr,

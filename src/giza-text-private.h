@@ -35,13 +35,33 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* What a string is made of */
+#define GIZA_TOKEN_END         1
+#define GIZA_TOKEN_SUPER       2
+#define GIZA_TOKEN_SUB         3
+#define GIZA_TOKEN_OB          4
+#define GIZA_TOKEN_CB          5
+#define GIZA_TOKEN_RAISE       8
+#define GIZA_TOKEN_LOWER       9
+
+#define GIZA_TOKEN_FONT        110
+#define GIZA_TOKEN_HERSHEY     111
+#define GIZA_TOKEN_MARKER      112
+#define GIZA_TOKEN_GREEK       113
+
+#define GIZA_TOKEN_BACKSPACE   120
+#define GIZA_TOKEN_REMAP       121
+
+#define GIZA_TOKEN_TEXT        130
+
 void _giza_parse_string (const char *text, double *width, double *height, void(*action)(const char *, double *, double *));
 void _giza_get_text_width (double *width, char *text);
 void _giza_set_default_font (void);
 void _giza_scale_character_size (double scalefac);
 
 void _giza_action_get_size (const char *text, double *width, double *height);
-void _giza_measure_text (const char *text, double *left, double *width, double *height, double *depth);
+void _giza_measure_text (const char *text, double *left, double *right, double *width,
+                         double *height, double *depth);
 void _giza_text_box (double x, double y, double angle, double just, const char *text,
                      double xbox[4], double ybox[4], double *xstart, double *ystart);
 void _giza_action_print (const char *text, double *width, double *height);

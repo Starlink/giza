@@ -312,6 +312,12 @@ _giza_resolve_text_fallback (giza_glyph_fallback_entry_t const *entry)
   uint32_t replacement_unicode;
   const char *rest;
 
+  /* On PGPLOT's pages \. is a centered dot, and 3\.5 must not become 3.5. Most
+   * fonts have the one of Latin-1. */
+  if (Dev[id].page.units_per_inch > 0. && entry->unicode_value == 0x22c5
+      && _giza_font_has_glyph (0x00b7))
+    return "\u00b7";
+
   if (entry->fallback_text_alt == NULL)
     return entry->fallback_text;
 
@@ -427,9 +433,11 @@ _giza_apply_glyph_fallback (const char *input_text, char *output_text, size_t ou
 static double _giza_text_height = 0.;
 static double _giza_text_depth = 0.;
 
-/* The furthest that the pen goes to the left of where the text starts, which is
-   0 or negative. Only \b on PGPLOT's pages goes back so far. */
+/* The same along the baseline, from where the text starts: the ends of what is
+   drawn, with the space around each character, but without blanks. Only for
+   PGPLOT's pages, where \b can go back past the start. */
 static double _giza_text_left = 0.;
+static double _giza_text_right = 0.;
 
 static void
 _giza_add_text_extent (double height, double depth)
@@ -444,7 +452,7 @@ _giza_add_text_extent (double height, double depth)
    it back over what has been measured, so the width there is that of the furthest
    point reached. */
 static void
-_giza_measure_advance (double pen_x, double advance, double *width)
+_giza_measure_advance (double pen_x, double advance, int blank, double *width)
 {
   if (Dev[id].page.units_per_inch <= 0.)
     {
@@ -452,7 +460,11 @@ _giza_measure_advance (double pen_x, double advance, double *width)
       return;
     }
 
-  _giza_text_left = MIN (_giza_text_left, pen_x);
+  if (!blank)
+    {
+      _giza_text_left = MIN (_giza_text_left, pen_x);
+      _giza_text_right = MAX (_giza_text_right, pen_x + advance);
+    }
   *width = MAX (*width, pen_x + advance);
   cairo_rel_move_to (Dev[id].context, advance, 0.);
 }
@@ -491,7 +503,7 @@ _giza_draw_marker_at_pen (double pen_x, double pen_y,
     }
   else
     {
-      _giza_measure_advance (pen_x, 2. * dx, width);
+      _giza_measure_advance (pen_x, 2. * dx, 0, width);
       /* markers are taken to stand on the baseline (y increases downwards), but
        * on PGPLOT's pages to be as high as they are wide */
       if (Dev[id].page.units_per_inch > 0.)
@@ -557,7 +569,7 @@ void _giza_action_get_size (const char *text, double *width, double *height)
     cairo_text_extents (Dev[id].context, text_to_measure, &extents);
     _giza_check_cairo_text_status ("giza_text_extents", text_to_measure);
 
-    _giza_measure_advance (pen_x, extents.x_advance, width);
+    _giza_measure_advance (pen_x, extents.x_advance, extents.height <= 0., width);
 
     /* y increases downwards. Blanks have a width but nothing is drawn. */
     if (extents.height > 0.)
@@ -572,13 +584,16 @@ void _giza_action_get_size (const char *text, double *width, double *height)
  * Returns the advance width, and the furthest extents of what is drawn above
  * (height) and below (depth) the baseline. The depth is negative if all of it
  * is above the baseline, as for a superscript on its own, and the height is
- * negative if all of it is below. Both are zero if nothing is drawn. Left is how
- * far the text goes back from where it starts, which is zero or negative.
+ * negative if all of it is below. Both are zero if nothing is drawn. Left and
+ * right are the ends of the box around the text, from where it starts. In Giza's
+ * own style they are zero and the width. On PGPLOT's pages, as in grqtxt.f, blanks
+ * at the ends are outside it, and both are zero if nothing is drawn.
  *
  * Must be in GIZA_TRANS_IDEN with the current point at the origin.
  */
 void
-_giza_measure_text (const char *text, double *left, double *width, double *height, double *depth)
+_giza_measure_text (const char *text, double *left, double *right, double *width,
+                    double *height, double *depth)
 {
   /* fontAngle is left over from the last string drawn. Super- and subscript
      shifts depend on it, so measure with it set to zero. */
@@ -590,9 +605,16 @@ _giza_measure_text (const char *text, double *left, double *width, double *heigh
   *depth  = 0.;
   _giza_text_height = -DBL_MAX;
   _giza_text_depth  = -DBL_MAX;
-  _giza_text_left   = 0.;
+  _giza_text_left   = DBL_MAX;
+  _giza_text_right  = -DBL_MAX;
   _giza_parse_string (text, width, height, _giza_action_get_size);
-  *left = _giza_text_left;
+  *left = 0.;
+  *right = Dev[id].page.units_per_inch > 0. ? 0. : *width;
+  if (_giza_text_left <= _giza_text_right)
+    {
+      *left = _giza_text_left;
+      *right = _giza_text_right;
+    }
   if (_giza_text_height > -DBL_MAX)
     {
       *height = _giza_text_height;

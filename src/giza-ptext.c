@@ -24,12 +24,14 @@
 
 #include "giza-private.h"
 #include "giza-text-private.h"
+#include "giza-pgplot-text-private.h"
 #include "giza-text-background-private.h"
 #include "giza-transforms-private.h"
 #include "giza-stroke-private.h"
 #include "giza-drivers-private.h"
 #include <giza.h>
 #include <math.h>
+#include <stdlib.h>
 
 /**
  * Text: giza_ptext
@@ -42,6 +44,10 @@
  *  -angle :- The angle to be drawn at.
  *  -just  :- The justification.
  *  -text  :- The text to be drawn.
+ *
+ * Text can have PGPLOT's escape sequences, such as \u and \d for a superscript, and
+ * markup such as x^{2}, x_i and \alpha. On a device with GIZA_PAGE_STYLE_PGPLOT it is
+ * read as PGPLOT reads it: there is no markup, and trailing blanks are left out.
  */
 void
 giza_ptext (double x, double y, double angle, double just, const char *text)
@@ -50,6 +56,10 @@ giza_ptext (double x, double y, double angle, double just, const char *text)
     {
       return;
     }
+
+  char *trimmed = _giza_trim_pgplot_text (text);
+  if (trimmed)
+    text = trimmed;
 
   /* save the character height (can be changed during superscript/subscripting) */
   double ch;
@@ -110,6 +120,8 @@ giza_ptext (double x, double y, double angle, double just, const char *text)
 
   /* restore the original character height (and font matrix) */
   giza_set_character_height (ch);
+
+  free (trimmed);
 }
 
 /**

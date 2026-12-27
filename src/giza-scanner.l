@@ -42,6 +42,7 @@
 #include "giza-transforms-private.h"
 #include "giza-drivers-private.h"
 #include "giza-text-private.h"
+#include "giza-pgplot-text-private.h"
 #include "giza-hershey-to-utf.h"
 #include "giza.h"
 #include <string.h>
@@ -50,27 +51,7 @@
 #include <math.h>
 #include <ctype.h>
 
-
-#define GIZA_TOKEN_END         1
-#define GIZA_TOKEN_SUPER       2
-#define GIZA_TOKEN_SUB         3
-#define GIZA_TOKEN_OB          4
-#define GIZA_TOKEN_CB          5
-#define GIZA_TOKEN_RAISE       8
-#define GIZA_TOKEN_LOWER       9
-
-
-#define GIZA_TOKEN_FONT        110
-#define GIZA_TOKEN_HERSHEY     111
-#define GIZA_TOKEN_MARKER      112
-#define GIZA_TOKEN_GREEK       113
-
-#define GIZA_TOKEN_BACKSPACE   120
-#define GIZA_TOKEN_REMAP       121
-
-#define GIZA_TOKEN_TEXT        130
-
-/* the token remapper can only be included after the tokens have been defined */
+/* the token remapper uses the tokens in giza-text-private.h */
 #include "giza-token-remapper.h"
 
 /* Map single character to greek letter according to PGPLOT grsyds.f */
@@ -186,6 +167,7 @@ typedef struct _ob_state_type {
 
 /**
  * Performs action on each chunk of text. If calculating size height and width get set to height and width of the text.
+ * On PGPLOT's pages the text is read by the rules in giza-pgplot-text.c, and otherwise by the scanner.
  */
     void
 _giza_parse_string (const char *text, double *width, double *height, void (*action)(const char *, double *, double *))
@@ -199,7 +181,9 @@ _giza_parse_string (const char *text, double *width, double *height, void (*acti
   if( lenstr==0 )
       return;
 
-  yyscan_t             scanner;
+  const int            pgplot = _giza_text_is_pgplot();
+  giza_pgplot_reader_t reader = { text, "" };
+  yyscan_t             scanner = NULL;
   int                  stop      = 0, token, oldTrans;
   int                  insuper   = 0, insub = 0;
   int                  ob        = 0; /* count open/close bracket */
@@ -230,8 +214,10 @@ _giza_parse_string (const char *text, double *width, double *height, void (*acti
   _giza_set_trans (GIZA_TRANS_IDEN);
 
   /* initialise the scanner */
-  yylex_init (&scanner);
-  yy_scan_string (text, scanner);
+  if( !pgplot ) {
+      yylex_init (&scanner);
+      yy_scan_string (text, scanner);
+  }
 
   while(!stop)
   {
@@ -239,9 +225,9 @@ _giza_parse_string (const char *text, double *width, double *height, void (*acti
          until the code below actually draws a symbol and increments nGlyph */
       cairo_get_current_point(Dev[id].context, &positions[nGlyph].x, &positions[nGlyph].y);
 
-      /* Get current token from the scanner */
-      token      = yylex(scanner);
-      token_txt  = yyget_text(scanner);
+      /* Get current token from the scanner, or by PGPLOT's rules */
+      token      = pgplot ? _giza_next_pgplot_token(&reader) : yylex(scanner);
+      token_txt  = pgplot ? reader.text : yyget_text(scanner);
 
       /* If we found a special character sequence (e.g. "\Sun") this may be remapped to an actual symbol */
       if( token==GIZA_TOKEN_REMAP ) {
@@ -288,10 +274,16 @@ _giza_parse_string (const char *text, double *width, double *height, void (*acti
               break;
 
           /* Handle a Hershey symbol by replacing with its utf version (if any)
-             It's already verified by the lexer that the token is a valid Hershey number */
+             It's already verified by the lexer that the token is a valid Hershey number.
+             On PGPLOT's pages it can be any number, and nothing is drawn if there is no such symbol */
           case GIZA_TOKEN_HERSHEY:
               {
-                  action( _giza_lookup_hershey(atoi(token_txt))->utf, width, height );
+                  giza_hershey_to_utf_entry const* symbol = _giza_lookup_hershey(atoi(token_txt));
+                  if( symbol==NULL ) {
+                      _giza_warning("giza_parse_string", "no character for Hershey symbol %s", token_txt);
+                      break;
+                  }
+                  action( symbol->utf, width, height );
                   /* added new character to end of string so 'top of stack'
                      for backing up is now restored to new end of string */
                   bckSpace = nGlyph;
@@ -360,7 +352,7 @@ _giza_parse_string (const char *text, double *width, double *height, void (*acti
              On PGPLOT's pages it goes back by the width of the last glyph and
              stays at the present height, however often it is used */
           case GIZA_TOKEN_BACKSPACE:
-              if( Dev[id].page.units_per_inch>0. ) {
+              if( pgplot ) {
                   _giza_backspace(advance);
                   break;
               }
@@ -371,7 +363,11 @@ _giza_parse_string (const char *text, double *width, double *height, void (*acti
 
           /* Handle change of font! The lexer already verified it's a /valid/ font specifier */
           case GIZA_TOKEN_FONT:
-              if ( ifont<MAX_NFONT-1 )
+              if ( pgplot && ifont>=0 )
+              {
+                  /* there are no brackets, so the only font to go back to is the first */
+              }
+              else if ( ifont<MAX_NFONT-1 )
               {
                   /* new font change state */
                   ifont++;
@@ -404,7 +400,7 @@ _giza_parse_string (const char *text, double *width, double *height, void (*acti
               break;
 
           /* Draw marker \mnn. The lexer already verified a valid marker number,
-             i.e. 1 <= nn <= 31 */
+             i.e. 1 <= nn <= 31, and on PGPLOT's pages 0 <= nn <= 31 */
           case GIZA_TOKEN_MARKER:
               {
                   int const number = atoi( token_txt );
@@ -439,7 +435,7 @@ _giza_parse_string (const char *text, double *width, double *height, void (*acti
               stop = 1;
               break;
       }
-      if( Dev[id].page.units_per_inch>0. &&
+      if( pgplot &&
           (token==GIZA_TOKEN_TEXT || token==GIZA_TOKEN_GREEK || token==GIZA_TOKEN_HERSHEY || token==GIZA_TOKEN_MARKER) )
           advance = _giza_get_advance(positions[nGlyph].x, positions[nGlyph].y);
 
@@ -458,7 +454,8 @@ _giza_parse_string (const char *text, double *width, double *height, void (*acti
       /* Move on to next 'glyph' position */
       nGlyph++;
   }
-  yylex_destroy (scanner);
+  if( !pgplot )
+      yylex_destroy (scanner);
   free(positions);
 
   _giza_set_trans (oldTrans);

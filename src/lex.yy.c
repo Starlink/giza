@@ -531,6 +531,7 @@ goto find_rule; \
 #include "giza-transforms-private.h"
 #include "giza-drivers-private.h"
 #include "giza-text-private.h"
+#include "giza-pgplot-text-private.h"
 #include "giza-hershey-to-utf.h"
 #include "giza.h"
 #include <string.h>
@@ -539,27 +540,7 @@ goto find_rule; \
 #include <math.h>
 #include <ctype.h>
 
-
-#define GIZA_TOKEN_END         1
-#define GIZA_TOKEN_SUPER       2
-#define GIZA_TOKEN_SUB         3
-#define GIZA_TOKEN_OB          4
-#define GIZA_TOKEN_CB          5
-#define GIZA_TOKEN_RAISE       8
-#define GIZA_TOKEN_LOWER       9
-
-
-#define GIZA_TOKEN_FONT        110
-#define GIZA_TOKEN_HERSHEY     111
-#define GIZA_TOKEN_MARKER      112
-#define GIZA_TOKEN_GREEK       113
-
-#define GIZA_TOKEN_BACKSPACE   120
-#define GIZA_TOKEN_REMAP       121
-
-#define GIZA_TOKEN_TEXT        130
-
-/* the token remapper can only be included after the tokens have been defined */
+/* the token remapper uses the tokens in giza-text-private.h */
 #include "giza-token-remapper.h"
 
 /* Map single character to greek letter according to PGPLOT grsyds.f */
@@ -585,9 +566,9 @@ static giza_remapped_token_entry const*  _giza_remap_token(char const* special);
    rule so codepoints are passed intact to Cairo. Invalid lead bytes and
    overlong encodings are rejected and fall through to single-byte handling. */
 
-#line 588 "lex.yy.c"
+#line 569 "lex.yy.c"
 
-#line 590 "lex.yy.c"
+#line 571 "lex.yy.c"
 
 #define INITIAL 0
 #define FONT 1
@@ -866,10 +847,10 @@ YY_DECL
 		}
 
 	{
-#line 104 "giza-scanner.l"
+#line 85 "giza-scanner.l"
 
 
-#line 872 "lex.yy.c"
+#line 853 "lex.yy.c"
 
 	while ( /*CONSTCOND*/1 )		/* loops until end-of-file is reached */
 		{
@@ -934,148 +915,148 @@ do_action:	/* This label is used only to access EOF actions. */
 	{ /* beginning of action switch */
 case 1:
 YY_RULE_SETUP
-#line 106 "giza-scanner.l"
+#line 87 "giza-scanner.l"
 { return GIZA_TOKEN_RAISE; }
 	YY_BREAK
 case 2:
 YY_RULE_SETUP
-#line 107 "giza-scanner.l"
+#line 88 "giza-scanner.l"
 { return GIZA_TOKEN_LOWER; }
 	YY_BREAK
 case 3:
 YY_RULE_SETUP
-#line 108 "giza-scanner.l"
+#line 89 "giza-scanner.l"
 { return GIZA_TOKEN_BACKSPACE; }
 	YY_BREAK
 case 4:
 YY_RULE_SETUP
-#line 110 "giza-scanner.l"
+#line 91 "giza-scanner.l"
 { BEGIN(FONT); }
 	YY_BREAK
 case 5:
 YY_RULE_SETUP
-#line 111 "giza-scanner.l"
+#line 92 "giza-scanner.l"
 { BEGIN(INITIAL); return GIZA_TOKEN_FONT; };
 	YY_BREAK
 case 6:
 YY_RULE_SETUP
-#line 112 "giza-scanner.l"
+#line 93 "giza-scanner.l"
 { BEGIN(INITIAL); _giza_warning("giza_parse_string", "invalid font specifier '%c'", *yytext); return GIZA_TOKEN_TEXT; }
 	YY_BREAK
 case 7:
 YY_RULE_SETUP
-#line 114 "giza-scanner.l"
+#line 95 "giza-scanner.l"
 { BEGIN(HERSHEY); }
 	YY_BREAK
 case 8:
 YY_RULE_SETUP
-#line 115 "giza-scanner.l"
+#line 96 "giza-scanner.l"
 { if( _giza_lookup_hershey(atoi(yytext)) ) { BEGIN(INITIAL); return GIZA_TOKEN_HERSHEY; } REJECT; }
 	YY_BREAK
 case 9:
 /* rule 9 can match eol */
 YY_RULE_SETUP
-#line 116 "giza-scanner.l"
+#line 97 "giza-scanner.l"
 { BEGIN(INITIAL); _giza_warning("giza_parse_string", "invalid Hershey code '%s'", yytext); return GIZA_TOKEN_TEXT; }
 	YY_BREAK
 case 10:
 YY_RULE_SETUP
-#line 118 "giza-scanner.l"
+#line 99 "giza-scanner.l"
 { BEGIN(MARKER); }
 	YY_BREAK
 case 11:
 YY_RULE_SETUP
-#line 119 "giza-scanner.l"
+#line 100 "giza-scanner.l"
 { const int marker = atoi(yytext); if( marker>=1 && marker<=31 ) { BEGIN(INITIAL); return GIZA_TOKEN_MARKER; } REJECT; }
 	YY_BREAK
 case 12:
 YY_RULE_SETUP
-#line 120 "giza-scanner.l"
+#line 101 "giza-scanner.l"
 { BEGIN(INITIAL); _giza_warning("giza_parse_string", "invalid marker '%s'", yytext); return GIZA_TOKEN_TEXT; }
 	YY_BREAK
 case 13:
 YY_RULE_SETUP
-#line 122 "giza-scanner.l"
+#line 103 "giza-scanner.l"
 { BEGIN(GREEK); }
 	YY_BREAK
 case 14:
 YY_RULE_SETUP
-#line 123 "giza-scanner.l"
+#line 104 "giza-scanner.l"
 { BEGIN(INITIAL); return GIZA_TOKEN_GREEK; }
 	YY_BREAK
 case 15:
 YY_RULE_SETUP
-#line 124 "giza-scanner.l"
+#line 105 "giza-scanner.l"
 { BEGIN(INITIAL); _giza_warning("giza_parse_string", "invalid greek letter '%c'", *yytext); return GIZA_TOKEN_TEXT; }
 	YY_BREAK
 case 16:
 YY_RULE_SETUP
-#line 126 "giza-scanner.l"
+#line 107 "giza-scanner.l"
 { if( _giza_remap_token(yytext) ) { return GIZA_TOKEN_REMAP; } REJECT; }
 	YY_BREAK
 case 17:
 YY_RULE_SETUP
-#line 128 "giza-scanner.l"
+#line 109 "giza-scanner.l"
 { return GIZA_TOKEN_SUPER; }
 	YY_BREAK
 case 18:
 YY_RULE_SETUP
-#line 129 "giza-scanner.l"
+#line 110 "giza-scanner.l"
 { return GIZA_TOKEN_SUB; }
 	YY_BREAK
 case 19:
 YY_RULE_SETUP
-#line 130 "giza-scanner.l"
+#line 111 "giza-scanner.l"
 { return GIZA_TOKEN_OB; }
 	YY_BREAK
 case 20:
 YY_RULE_SETUP
-#line 131 "giza-scanner.l"
+#line 112 "giza-scanner.l"
 { return GIZA_TOKEN_CB; }
 	YY_BREAK
 case 21:
 YY_RULE_SETUP
-#line 133 "giza-scanner.l"
+#line 114 "giza-scanner.l"
 { return GIZA_TOKEN_TEXT; }
 	YY_BREAK
 case 22:
 YY_RULE_SETUP
-#line 134 "giza-scanner.l"
+#line 115 "giza-scanner.l"
 { return GIZA_TOKEN_TEXT; }
 	YY_BREAK
 case 23:
 YY_RULE_SETUP
-#line 135 "giza-scanner.l"
+#line 116 "giza-scanner.l"
 { return GIZA_TOKEN_TEXT; }
 	YY_BREAK
 case 24:
 YY_RULE_SETUP
-#line 136 "giza-scanner.l"
+#line 117 "giza-scanner.l"
 { return GIZA_TOKEN_TEXT; }
 	YY_BREAK
 case 25:
 YY_RULE_SETUP
-#line 137 "giza-scanner.l"
+#line 118 "giza-scanner.l"
 { return GIZA_TOKEN_TEXT; }
 	YY_BREAK
 case 26:
 YY_RULE_SETUP
-#line 138 "giza-scanner.l"
+#line 119 "giza-scanner.l"
 { return GIZA_TOKEN_TEXT; }
 	YY_BREAK
 case 27:
 YY_RULE_SETUP
-#line 139 "giza-scanner.l"
+#line 120 "giza-scanner.l"
 { return GIZA_TOKEN_TEXT; }
 	YY_BREAK
 case 28:
 YY_RULE_SETUP
-#line 140 "giza-scanner.l"
+#line 121 "giza-scanner.l"
 { return GIZA_TOKEN_TEXT; }
 	YY_BREAK
 case 29:
 YY_RULE_SETUP
-#line 142 "giza-scanner.l"
+#line 123 "giza-scanner.l"
 { return _giza_remap_token(yytext) ? GIZA_TOKEN_REMAP : GIZA_TOKEN_TEXT; /* single character escape sequence or ordinary escaped character meaning */ }
 	YY_BREAK
 case YY_STATE_EOF(INITIAL):
@@ -1083,15 +1064,15 @@ case YY_STATE_EOF(FONT):
 case YY_STATE_EOF(HERSHEY):
 case YY_STATE_EOF(MARKER):
 case YY_STATE_EOF(GREEK):
-#line 144 "giza-scanner.l"
+#line 125 "giza-scanner.l"
 { return GIZA_TOKEN_END; }
 	YY_BREAK
 case 30:
 YY_RULE_SETUP
-#line 146 "giza-scanner.l"
+#line 127 "giza-scanner.l"
 ECHO;
 	YY_BREAK
-#line 1094 "lex.yy.c"
+#line 1075 "lex.yy.c"
 
 	case YY_END_OF_BUFFER:
 		{
@@ -2195,7 +2176,7 @@ void yyfree (void * ptr , yyscan_t yyscanner)
 
 #define YYTABLES_NAME "yytables"
 
-#line 146 "giza-scanner.l"
+#line 127 "giza-scanner.l"
 
 
 
@@ -2239,6 +2220,7 @@ typedef struct _ob_state_type {
 
 /**
  * Performs action on each chunk of text. If calculating size height and width get set to height and width of the text.
+ * On PGPLOT's pages the text is read by the rules in giza-pgplot-text.c, and otherwise by the scanner.
  */
     void
 _giza_parse_string (const char *text, double *width, double *height, void (*action)(const char *, double *, double *))
@@ -2252,7 +2234,9 @@ _giza_parse_string (const char *text, double *width, double *height, void (*acti
   if( lenstr==0 )
       return;
 
-  yyscan_t             scanner;
+  const int            pgplot = _giza_text_is_pgplot();
+  giza_pgplot_reader_t reader = { text, "" };
+  yyscan_t             scanner = NULL;
   int                  stop      = 0, token, oldTrans;
   int                  insuper   = 0, insub = 0;
   int                  ob        = 0; /* count open/close bracket */
@@ -2283,8 +2267,10 @@ _giza_parse_string (const char *text, double *width, double *height, void (*acti
   _giza_set_trans (GIZA_TRANS_IDEN);
 
   /* initialise the scanner */
-  yylex_init (&scanner);
-  yy_scan_string (text, scanner);
+  if( !pgplot ) {
+      yylex_init (&scanner);
+      yy_scan_string (text, scanner);
+  }
 
   while(!stop)
   {
@@ -2292,9 +2278,9 @@ _giza_parse_string (const char *text, double *width, double *height, void (*acti
          until the code below actually draws a symbol and increments nGlyph */
       cairo_get_current_point(Dev[id].context, &positions[nGlyph].x, &positions[nGlyph].y);
 
-      /* Get current token from the scanner */
-      token      = yylex(scanner);
-      token_txt  = yyget_text(scanner);
+      /* Get current token from the scanner, or by PGPLOT's rules */
+      token      = pgplot ? _giza_next_pgplot_token(&reader) : yylex(scanner);
+      token_txt  = pgplot ? reader.text : yyget_text(scanner);
 
       /* If we found a special character sequence (e.g. "\Sun") this may be remapped to an actual symbol */
       if( token==GIZA_TOKEN_REMAP ) {
@@ -2341,10 +2327,16 @@ _giza_parse_string (const char *text, double *width, double *height, void (*acti
               break;
 
           /* Handle a Hershey symbol by replacing with its utf version (if any)
-             It's already verified by the lexer that the token is a valid Hershey number */
+             It's already verified by the lexer that the token is a valid Hershey number.
+             On PGPLOT's pages it can be any number, and nothing is drawn if there is no such symbol */
           case GIZA_TOKEN_HERSHEY:
               {
-                  action( _giza_lookup_hershey(atoi(token_txt))->utf, width, height );
+                  giza_hershey_to_utf_entry const* symbol = _giza_lookup_hershey(atoi(token_txt));
+                  if( symbol==NULL ) {
+                      _giza_warning("giza_parse_string", "no character for Hershey symbol %s", token_txt);
+                      break;
+                  }
+                  action( symbol->utf, width, height );
                   /* added new character to end of string so 'top of stack'
                      for backing up is now restored to new end of string */
                   bckSpace = nGlyph;
@@ -2413,7 +2405,7 @@ _giza_parse_string (const char *text, double *width, double *height, void (*acti
              On PGPLOT's pages it goes back by the width of the last glyph and
              stays at the present height, however often it is used */
           case GIZA_TOKEN_BACKSPACE:
-              if( Dev[id].page.units_per_inch>0. ) {
+              if( pgplot ) {
                   _giza_backspace(advance);
                   break;
               }
@@ -2424,7 +2416,11 @@ _giza_parse_string (const char *text, double *width, double *height, void (*acti
 
           /* Handle change of font! The lexer already verified it's a /valid/ font specifier */
           case GIZA_TOKEN_FONT:
-              if ( ifont<MAX_NFONT-1 )
+              if ( pgplot && ifont>=0 )
+              {
+                  /* there are no brackets, so the only font to go back to is the first */
+              }
+              else if ( ifont<MAX_NFONT-1 )
               {
                   /* new font change state */
                   ifont++;
@@ -2457,7 +2453,7 @@ _giza_parse_string (const char *text, double *width, double *height, void (*acti
               break;
 
           /* Draw marker \mnn. The lexer already verified a valid marker number,
-             i.e. 1 <= nn <= 31 */
+             i.e. 1 <= nn <= 31, and on PGPLOT's pages 0 <= nn <= 31 */
           case GIZA_TOKEN_MARKER:
               {
                   int const number = atoi( token_txt );
@@ -2492,7 +2488,7 @@ _giza_parse_string (const char *text, double *width, double *height, void (*acti
               stop = 1;
               break;
       }
-      if( Dev[id].page.units_per_inch>0. &&
+      if( pgplot &&
           (token==GIZA_TOKEN_TEXT || token==GIZA_TOKEN_GREEK || token==GIZA_TOKEN_HERSHEY || token==GIZA_TOKEN_MARKER) )
           advance = _giza_get_advance(positions[nGlyph].x, positions[nGlyph].y);
 
@@ -2511,7 +2507,8 @@ _giza_parse_string (const char *text, double *width, double *height, void (*acti
       /* Move on to next 'glyph' position */
       nGlyph++;
   }
-  yylex_destroy (scanner);
+  if( !pgplot )
+      yylex_destroy (scanner);
   free(positions);
 
   _giza_set_trans (oldTrans);

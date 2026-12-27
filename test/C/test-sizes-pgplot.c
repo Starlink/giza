@@ -304,21 +304,21 @@ check_scripts (void)
 static void
 check_text_length (void)
 {
-  /* What is before a letter, how far that moves it in blanks, and how far the
-   * string goes to the left of its start. In grtext.f \b goes back by the width
-   * of the last character, at the size of the next, each time. */
-  static const struct { const char *before; double blanks, left; } shifts[] = {
-    { "", 0., 0. },
-    { "  ", 2., 0. },
-    { "\\u \\d", 0.75, 0. },
-    { "\\d \\u", 0.75, 0. },
-    { "\\u \\u \\d\\d", 1.3125, 0. },
-    { " \\b", 0., 0. },
-    { "   \\b\\b", 1., 0. },
-    { "H\\b", 0., 0. },
-    { " \\u\\b\\d", 0.25, 0. },
-    { "\\u \\d\\b", -0.25, -0.25 },
-    { "\\b", 0., 0. }
+  /* What is before a letter, and how far that moves it in blanks. The box of the
+   * string starts at the letter. In grtext.f \b goes back by the width of the last
+   * character, at the size of the next, each time. */
+  static const struct { const char *before; double blanks; } shifts[] = {
+    { "", 0. },
+    { "  ", 2. },
+    { "\\u \\d", 0.75 },
+    { "\\d \\u", 0.75 },
+    { "\\u \\u \\d\\d", 1.3125 },
+    { " \\b", 0. },
+    { "   \\b\\b", 1. },
+    { "H\\b", 0. },
+    { " \\u\\b\\d", 0.25 },
+    { "\\u \\d\\b", -0.25 },
+    { "\\b", 0. }
   };
   static const char *strings[] = {
     "IH", "\\uH", "I\\u\\uH", "I\\dH\\u", "\\u\\fsI\\d\\frH", "\\uH\\d\\bH", "IH\\b"
@@ -348,7 +348,7 @@ check_text_length (void)
 
           good = near (box.x2 - plain.x2, shifts[i].blanks * blank, POINT)
             & near (length - letter, shifts[i].blanks * blank, 0.001)
-            & near (xbox[0], TEXT_X + shifts[i].left * blank, 0.001)
+            & near (xbox[0], TEXT_X + shifts[i].blanks * blank, 0.001)
             & near (xbox[3], TEXT_X + length, 0.001);
           if (!good)
             {

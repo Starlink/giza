@@ -25,9 +25,11 @@
 #include "giza-private.h"
 #include "giza-io-private.h"
 #include "giza-text-private.h"
+#include "giza-pgplot-text-private.h"
 #include "giza-transforms-private.h"
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <giza.h>
 
 /**
@@ -36,6 +38,8 @@
  * Synopsis: Returns the co-ordinates of a box bounding the given string if printed by giza_ptext.
  * The box follows the vertical extent of what is drawn: it includes descenders and subscripts,
  * and does not reach the baseline if all of the text is above it (e.g. a superscript on its own).
+ * On a device with GIZA_PAGE_STYLE_PGPLOT blanks at the ends are outside it, and those after the
+ * text have no effect on the justification.
  *
  * Input:
  *  -x     :- The x-coord of the text in world-coords
@@ -56,7 +60,9 @@ giza_qtext (double x, double y, double angle, double just, const char *text, dou
       return;
     }
 
-  _giza_text_box (x, y, angle, just, text, xbox, ybox, &xstart, &ystart);
+  char *trimmed = _giza_trim_pgplot_text (text);
+  _giza_text_box (x, y, angle, just, trimmed ? trimmed : text, xbox, ybox, &xstart, &ystart);
+  free (trimmed);
 }
 
 /**
@@ -90,20 +96,20 @@ _giza_text_box (double x, double y, double angle, double just, const char *text,
   /*cairo_matrix_rotate (&mat, theta); */
   /*cairo_set_font_matrix (Dev[id].context, &mat); */
 
-  double left, width, height, depth;
+  double left, right, width, height, depth;
   _giza_set_trans (GIZA_TRANS_IDEN);
   cairo_move_to (Dev[id].context, 0., 0.);
-  _giza_measure_text (text, &left, &width, &height, &depth);
+  _giza_measure_text (text, &left, &right, &width, &height, &depth);
 
   double cosangle = cos(angle * GIZA_DEG_TO_RAD);
   double sinangle = sin(angle * GIZA_DEG_TO_RAD);
 
-  /* start and end of the baseline */
+  /* start of the baseline, and its end at the right side of the box */
   double xend, yend;
   *xstart = x - width * just * cosangle;
   *ystart = y + width * just * sinangle;
-  xend = x + width * (1 - just) * cosangle;
-  yend = y - width * (1 - just) * sinangle;
+  xend = x + width * (1 - just) * cosangle + (right - width) * cosangle;
+  yend = y - width * (1 - just) * sinangle - (right - width) * sinangle;
 
   /* lower corners are below the baseline by depth, upper ones above by height
      (either can be negative) */
@@ -195,8 +201,8 @@ giza_qtextlen (int units, const char *text, double *xlen, double *ylen)
 
   _giza_set_trans (GIZA_TRANS_IDEN);
   cairo_move_to (Dev[id].context, 0., 0.);
-  double left, length, height, depth;
-  _giza_measure_text (text, &left, &length, &height, &depth);
+  double left, right, length, height, depth;
+  _giza_measure_text (text, &left, &right, &length, &height, &depth);
   *xlen = length;
   *ylen = length;
 

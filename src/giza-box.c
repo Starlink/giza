@@ -31,6 +31,7 @@
 #include "giza-drivers-private.h"
 #include "giza-axis-private.h"
 #include "giza-tick-private.h"
+#include "giza-pgplot-text-private.h"
 #include "giza.h"
 #include <math.h>
 #include <stdio.h>
@@ -104,12 +105,11 @@ giza_box (const char *xopt, double xtick, int nxsub,
 
   double xintervalMaj, xintervalMin, xval, xratio;
   double yintervalMaj, yintervalMin, yval, yratio;
-  int nv, np;
   int nMinTicksx, major;
   int nMinTicksy;
   double majTickL, subTickL, currentTickL;
   char tmp[100];
-  int i, i1, i2, j, jmax, jtmp;
+  int i, i1, i2, j, jmax;
   double win_cx, win_cy, theta_deg;
   double xtick_x_bottom, xtick_y_bottom, xtick_x_top, xtick_y_top;
   double ytick_x_left, ytick_y_left, ytick_x_right, ytick_y_right;
@@ -437,8 +437,6 @@ giza_box (const char *xopt, double xtick, int nxsub,
   if (xdraw_labels)
     {
       _giza_tick_intervals (Win.xmin, Win.xmax, xintervalMaj, &i1, &i2);
-      np = (int) floor (log10 (fabs (xintervalMaj)));
-      nv = _giza_nint (xintervalMaj/pow (10., np));
 
       for (i = i1; i <= i2; i++)
        {
@@ -449,18 +447,11 @@ giza_box (const char *xopt, double xtick, int nxsub,
             continue;
           if (xdraw_log)
             {
-              jtmp = _giza_nint(xval);
-              if (jtmp == 1) {
-                 snprintf (tmp, sizeof(tmp), "10");
-              } else if (jtmp == 0) {
-                 snprintf (tmp, sizeof(tmp), "1");
-              } else {
-                 snprintf (tmp, sizeof(tmp), "10^{%i}", jtmp);
-              }
+              _giza_format_log_tick (_giza_nint (xval), xnumber_format, tmp, sizeof(tmp));
             }
           else
             {
-              giza_format_number (i*nv, np, xnumber_format, tmp, sizeof(tmp));
+              _giza_format_tick (i, xintervalMaj, xnumber_format, tmp, sizeof(tmp));
             }
 
           if (xlabel_unconventional)
@@ -471,8 +462,9 @@ giza_box (const char *xopt, double xtick, int nxsub,
       _giza_stroke ();
     }
 
-  /* extra labels for log axis */
-  if (xdraw_labels && xdraw_log && (Win.xmax - Win.xmin < 2.))
+  /* extra labels for log axis, which pgbox.f has only with option S */
+  if (xdraw_labels && xdraw_log && (Win.xmax - Win.xmin < 2.)
+      && (xdraw_minticks || !_giza_text_is_pgplot ()))
     {
       _giza_tick_intervals (Win.xmin, Win.xmax, xintervalMin, &i1, &i2);
       for (i = i1 - 1; i <= i2; i++)
@@ -592,8 +584,6 @@ giza_box (const char *xopt, double xtick, int nxsub,
   if (ydraw_labels)
     {
       _giza_tick_intervals (Win.ymin, Win.ymax, yintervalMaj, &i1, &i2);
-      np = (int) floor (log10 (fabs (yintervalMaj)));
-      nv = _giza_nint (yintervalMaj/pow (10., np));
 
       for (i = i1; i <= i2; i++)
        {
@@ -604,18 +594,11 @@ giza_box (const char *xopt, double xtick, int nxsub,
             continue;
           if (ydraw_log)
             {
-              jtmp = _giza_nint(yval);
-              if (jtmp == 1) {
-                 snprintf (tmp, sizeof(tmp), "10");
-              } else if (jtmp == 0) {
-                 snprintf (tmp, sizeof(tmp), "1");
-              } else {
-                 snprintf (tmp, sizeof(tmp), "10^{%i}", jtmp);
-              }
+              _giza_format_log_tick (_giza_nint (yval), ynumber_format, tmp, sizeof(tmp));
             }
           else
             {
-              giza_format_number (i*nv, np, ynumber_format, tmp, sizeof(tmp));
+              _giza_format_tick (i, yintervalMaj, ynumber_format, tmp, sizeof(tmp));
             }
 
           if (ylabel_unconventional)
@@ -636,7 +619,8 @@ giza_box (const char *xopt, double xtick, int nxsub,
     }
 
   /* extra labels for log axis */
-  if (ydraw_labels && ydraw_log && (Win.ymax - Win.ymin < 2.))
+  if (ydraw_labels && ydraw_log && (Win.ymax - Win.ymin < 2.)
+      && (ydraw_minticks || !_giza_text_is_pgplot ()))
     {
       _giza_tick_intervals (Win.ymin, Win.ymax, yintervalMin, &i1, &i2);
       for (i = i1 - 1; i <= i2; i++)

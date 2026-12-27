@@ -31,6 +31,7 @@
 #include "giza-drivers-private.h"
 #include "giza-axis-private.h"
 #include "giza-tick-private.h"
+#include "giza-pgplot-text-private.h"
 #include <giza.h>
 #include <math.h>
 #include <stdio.h>
@@ -158,12 +159,11 @@ giza_axis (const char *opt, double x1, double y1, double x2, double y2,
   int number_format = Dev[id].number_format;
 
   double intervalMaj, intervalMin, val, ratio;
-  int nv, np;
   int nMinTicks;
   double tick_sign;
   double theta_deg, tick_perp_x, tick_perp_y;
   char tmp[100];
-  int i, i1, i2, j, jtmp;
+  int i, i1, i2, j;
 
   /* set x-options */
   for (i = 0; opt[i]; i++)
@@ -271,8 +271,6 @@ giza_axis (const char *opt, double x1, double y1, double x2, double y2,
       if (draw_labels)
         {
           _giza_tick_intervals (v1, v2, intervalMaj, &i1, &i2);
-          np = (int) floor (log10 (fabs (intervalMaj)));
-          nv = _giza_nint (intervalMaj/pow (10., np));
 
           for (i = i1; i <= i2; i++)
             {
@@ -283,18 +281,11 @@ giza_axis (const char *opt, double x1, double y1, double x2, double y2,
                 continue;
               if (draw_log)
                 {
-                  jtmp = _giza_nint(val);
-                  if (jtmp == 1) {
-                     snprintf (tmp, sizeof(tmp), "10");
-                  } else if (jtmp == 0) {
-                     snprintf (tmp, sizeof(tmp), "1");
-                  } else {
-                     snprintf (tmp, sizeof(tmp), "10^{%i}", jtmp);
-                  }
+                  _giza_format_log_tick (_giza_nint (val), number_format, tmp, sizeof(tmp));
                 }
               else
                 {
-                  giza_format_number (i*nv, np, number_format, tmp, sizeof(tmp));
+                  _giza_format_tick (i, intervalMaj, number_format, tmp, sizeof(tmp));
                 }
 
               _giza_draw_tick_mark (x1, y1, x2, y2, ratio, 0., 0., disp, angle, tmp,
@@ -304,8 +295,9 @@ giza_axis (const char *opt, double x1, double y1, double x2, double y2,
           _giza_stroke ();
         }
 
-      /* extra labels for log axis */
-      if (draw_labels && draw_log && (v2 - v1 < 2.))
+      /* extra labels for log axis: pgaxlg.f counts the powers of ten on it */
+      if (draw_labels && draw_log
+          && (_giza_text_is_pgplot () ? floor (v2) - ceil (v1) <= 2. : v2 - v1 < 2.))
         {
           _giza_tick_intervals (v1, v2, intervalMin, &i1, &i2);
           for (i = i1 - 1; i <= i2; i++)
