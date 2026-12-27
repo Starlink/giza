@@ -122,10 +122,11 @@ am__EXEEXT_2 = test-format-number$(EXEEXT) test-giza-round$(EXEEXT) \
 	test-cpghi2d$(EXEEXT) test-cpgscrl$(EXEEXT) \
 	test-pggray$(EXEEXT) test-page-semantics$(EXEEXT) \
 	test-streamplot$(EXEEXT) test-mirrored-window$(EXEEXT) \
-	test-qtext-extent$(EXEEXT) test-cpglen$(EXEEXT) \
-	test-no-window-device$(EXEEXT) test-contour-lines$(EXEEXT) \
-	test-cpgcons$(EXEEXT) test-device-names$(EXEEXT) \
-	test-page-pgplot$(EXEEXT) $(am__EXEEXT_1)
+	test-viewport-clip$(EXEEXT) test-qtext-extent$(EXEEXT) \
+	test-cpglen$(EXEEXT) test-no-window-device$(EXEEXT) \
+	test-contour-lines$(EXEEXT) test-cpgcons$(EXEEXT) \
+	test-device-names$(EXEEXT) test-page-pgplot$(EXEEXT) \
+	$(am__EXEEXT_1)
 @HAVE_CAIRO_XLIB_TRUE@am__EXEEXT_3 = test-cairo-xw$(EXEEXT)
 @HAVE_X11_TRUE@am__EXEEXT_4 = test-XOpenDisplay$(EXEEXT)
 am__EXEEXT_5 = test-arrow$(EXEEXT) test-box$(EXEEXT) \
@@ -267,6 +268,8 @@ test_unicode_LDADD = $(LDADD)
 test_vector_SOURCES = test-vector.c
 test_vector_OBJECTS = test-vector.$(OBJEXT)
 test_vector_LDADD = $(LDADD)
+test_viewport_clip_SOURCES = test-viewport-clip.c
+test_viewport_clip_OBJECTS = test-viewport-clip.$(OBJEXT)
 test_window_SOURCES = test-window.c
 test_window_OBJECTS = test-window.$(OBJEXT)
 test_window_LDADD = $(LDADD)
@@ -325,6 +328,7 @@ test_streamplot_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_svg_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_unicode_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_vector_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
+test_viewport_clip_DEPENDENCIES = $(LDADD) $(am__DEPENDENCIES_1)
 test_window_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_xw_render_shm_DEPENDENCIES = $(LDADD) $(am__DEPENDENCIES_1)
 AM_V_P = $(am__v_P_@AM_V@)
@@ -368,7 +372,8 @@ am__depfiles_remade = ./$(DEPDIR)/test-XOpenDisplay.Po \
 	./$(DEPDIR)/test-render.Po ./$(DEPDIR)/test-set-line-width.Po \
 	./$(DEPDIR)/test-streamplot.Po ./$(DEPDIR)/test-svg.Po \
 	./$(DEPDIR)/test-unicode.Po ./$(DEPDIR)/test-vector.Po \
-	./$(DEPDIR)/test-window.Po ./$(DEPDIR)/test-xw-render-shm.Po
+	./$(DEPDIR)/test-viewport-clip.Po ./$(DEPDIR)/test-window.Po \
+	./$(DEPDIR)/test-xw-render-shm.Po
 am__mv = mv -f
 AM_JOBSERVER_no =
 COMPILE = $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) \
@@ -403,8 +408,8 @@ SOURCES = test-XOpenDisplay.c test-arrow.c test-band.c test-box.c \
 	test-pdf.c test-pggray.c test-png.c test-points.c test-qtext.c \
 	test-qtext-extent.c test-rectangle.c test-render.c \
 	test-set-line-width.c test-streamplot.c test-svg.c \
-	test-unicode.c test-vector.c test-window.c \
-	test-xw-render-shm.c
+	test-unicode.c test-vector.c test-viewport-clip.c \
+	test-window.c test-xw-render-shm.c
 DIST_SOURCES = test-XOpenDisplay.c test-arrow.c test-band.c test-box.c \
 	test-cairo-device.c test-cairo-xw.c test-change-page.c \
 	test-circle.c test-colour-index.c test-contour.c \
@@ -419,8 +424,8 @@ DIST_SOURCES = test-XOpenDisplay.c test-arrow.c test-band.c test-box.c \
 	test-pdf.c test-pggray.c test-png.c test-points.c test-qtext.c \
 	test-qtext-extent.c test-rectangle.c test-render.c \
 	test-set-line-width.c test-streamplot.c test-svg.c \
-	test-unicode.c test-vector.c test-window.c \
-	test-xw-render-shm.c
+	test-unicode.c test-vector.c test-viewport-clip.c \
+	test-window.c test-xw-render-shm.c
 am__can_run_installinfo = \
   case $$AM_UPDATE_INFO_DIR in \
     n|no|NO) false;; \
@@ -825,9 +830,9 @@ auto_ctests = test-format-number test-giza-round test-glyph-fallback \
 	test-cpgpnts test-cpgconb test-cpgconf test-cpgconl \
 	test-cpgconx test-cpghi2d test-cpgscrl test-pggray \
 	test-page-semantics test-streamplot test-mirrored-window \
-	test-qtext-extent test-cpglen test-no-window-device \
-	test-contour-lines test-cpgcons test-device-names \
-	test-page-pgplot $(am__append_4)
+	test-viewport-clip test-qtext-extent test-cpglen \
+	test-no-window-device test-contour-lines test-cpgcons \
+	test-device-names test-page-pgplot $(am__append_4)
 noinst_HEADERS = check.h
 
 # Tests that need an X display (use /xw or "?" which defaults to /xw)
@@ -853,6 +858,7 @@ test_cairo_xw_LDADD = $(LDADD) $(CAIRO_LIBS) $(X11_LIBS)
 test_cairo_device_LDADD = $(LDADD) $(CAIRO_LIBS)
 test_mirrored_window_LDADD = $(LDADD) $(CAIRO_LIBS)
 test_qtext_extent_LDADD = $(LDADD) $(CAIRO_LIBS)
+test_viewport_clip_LDADD = $(LDADD) $(CAIRO_LIBS)
 test_XOpenDisplay_LDADD = $(LDADD) $(X11_LIBS)
 test_xw_render_shm_LDADD = $(LDADD) $(X11_LIBS)
 all: all-am
@@ -1081,6 +1087,10 @@ test-vector$(EXEEXT): $(test_vector_OBJECTS) $(test_vector_DEPENDENCIES) $(EXTRA
 	$(AM_JOBSERVER)@rm -f test-vector$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_vector_OBJECTS) $(test_vector_LDADD) $(LIBS)
 
+test-viewport-clip$(EXEEXT): $(test_viewport_clip_OBJECTS) $(test_viewport_clip_DEPENDENCIES) $(EXTRA_test_viewport_clip_DEPENDENCIES) 
+	$(AM_JOBSERVER)@rm -f test-viewport-clip$(EXEEXT)
+	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_viewport_clip_OBJECTS) $(test_viewport_clip_LDADD) $(LIBS)
+
 test-window$(EXEEXT): $(test_window_OBJECTS) $(test_window_DEPENDENCIES) $(EXTRA_test_window_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-window$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_window_OBJECTS) $(test_window_LDADD) $(LIBS)
@@ -1142,6 +1152,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-svg.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-unicode.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-vector.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-viewport-clip.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-window.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-xw-render-shm.Po@am__quote@ # am--include-marker
 
@@ -1529,6 +1540,13 @@ test-mirrored-window.log: test-mirrored-window$(EXEEXT)
 	--log-file $$b.log --trs-file $$b.trs \
 	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
 	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test-viewport-clip.log: test-viewport-clip$(EXEEXT)
+	@p='test-viewport-clip$(EXEEXT)'; \
+	b='test-viewport-clip'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
 test-qtext-extent.log: test-qtext-extent$(EXEEXT)
 	@p='test-qtext-extent$(EXEEXT)'; \
 	b='test-qtext-extent'; \
@@ -1765,6 +1783,7 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/test-svg.Po
 	-rm -f ./$(DEPDIR)/test-unicode.Po
 	-rm -f ./$(DEPDIR)/test-vector.Po
+	-rm -f ./$(DEPDIR)/test-viewport-clip.Po
 	-rm -f ./$(DEPDIR)/test-window.Po
 	-rm -f ./$(DEPDIR)/test-xw-render-shm.Po
 	-rm -f Makefile
@@ -1859,6 +1878,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/test-svg.Po
 	-rm -f ./$(DEPDIR)/test-unicode.Po
 	-rm -f ./$(DEPDIR)/test-vector.Po
+	-rm -f ./$(DEPDIR)/test-viewport-clip.Po
 	-rm -f ./$(DEPDIR)/test-window.Po
 	-rm -f ./$(DEPDIR)/test-xw-render-shm.Po
 	-rm -f Makefile

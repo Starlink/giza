@@ -110,12 +110,15 @@ giza_set_viewport (double xleft, double xright, double ybottom, double ytop)
   double xfac = Dev[id].panelwidth/Dev[id].width;
   double yfac = Dev[id].panelheight/Dev[id].height;
   
-  cairo_rectangle (Dev[id].context, xmin*xfac + x0, ymin*yfac + y0, (xmax - xmin)*xfac, (ymax - ymin)*yfac);
+  cairo_new_path (Dev[id].context);
 
   int clip;
   giza_get_clipping(&clip);
   if (clip)
-    cairo_clip (Dev[id].context);
+    {
+      cairo_rectangle (Dev[id].context, xmin*xfac + x0, ymin*yfac + y0, (xmax - xmin)*xfac, (ymax - ymin)*yfac);
+      cairo_clip (Dev[id].context);
+    }
 
   giza_set_window(Dev[id].Win.xmin,Dev[id].Win.xmax,
                   Dev[id].Win.ymin,Dev[id].Win.ymax);
