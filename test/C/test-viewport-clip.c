@@ -3,6 +3,9 @@
  * The viewport with clipping on and off. Setting it leaves nothing in the
  * current path: with clipping off its outline would be drawn with the next
  * line, and would be added to the region of the next viewport to clip.
+ *
+ * When the size of the paper changes, the viewport is the same part of the new size,
+ * for the lines and for where they are clipped, without another call that sets it.
  */
 #include "check.h"
 
@@ -39,10 +42,14 @@ ink_box (cairo_surface_t *surface)
   return box;
 }
 
+/* What changes the size after the viewport was set */
+enum { NOTHING, PAPER };
+
 /* Draw a horizontal line across the middle of the surface, after setting a
- * viewport of the middle half of it. Returns the box around what is drawn. */
+ * viewport of the middle half of it. Returns the box around what is drawn.
+ * The size can be changed to a new one before the line is drawn. */
 static box_t
-line_box (int clip)
+line_box (int clip, int change, int new_size)
 {
   cairo_surface_t *surface = cairo_image_surface_create (CAIRO_FORMAT_ARGB32, SIZE, SIZE);
   cairo_t *context = cairo_create (surface);
@@ -59,6 +66,8 @@ line_box (int clip)
   giza_set_clipping (clip);
   giza_set_viewport (0.25, 0.75, 0.25, 0.75);
   giza_set_window (0., 1., 0., 1.);
+  if (change == PAPER)
+    giza_set_paper_size (GIZA_UNITS_PIXELS, new_size, new_size);
   giza_line (2, (double[]) { -0.25, 1.25 }, (double[]) { 0.5, 0.5 });
 
   giza_release_cairo_context ();
@@ -69,17 +78,42 @@ line_box (int clip)
   return box;
 }
 
+/* The line after a change of the size, on a surface that is not changed */
+static void
+check_change (int change, int new_size)
+{
+  int clip;
+
+  for (clip = 0; clip < 2; clip++)
+    {
+      const box_t box = line_box (clip, change, new_size);
+      const int x1 = clip ? new_size / 4 : new_size / 8, x2 = new_size - x1;
+
+      if (abs (box.x1 - x1) > 3 || abs (box.x2 - x2) > 3
+          || abs (box.y1 - new_size / 2) > 3 || abs (box.y2 - new_size / 2) > 3)
+        {
+          fprintf (stderr, "paper of %d, clipping %s: the line is in columns %d to %d and"
+                   " rows %d to %d, instead of %d to %d in row %d\n",
+                   new_size, clip ? "on" : "off", box.x1, box.x2, box.y1, box.y2, x1, x2,
+                   new_size / 2);
+          failures++;
+        }
+    }
+}
+
 int
 main (void)
 {
-  box_t box = line_box (1);
+  box_t box = line_box (1, NOTHING, SIZE);
 
   CHECK (box.y1 >= SIZE / 2 - 3 && box.y2 <= SIZE / 2 + 3 && box.y1 <= box.y2);
   CHECK (abs (box.x1 - SIZE / 4) <= 1 && abs (box.x2 - 3 * SIZE / 4) <= 1);
 
-  box = line_box (0);
+  box = line_box (0, NOTHING, SIZE);
   CHECK (box.y1 >= SIZE / 2 - 3 && box.y2 <= SIZE / 2 + 3 && box.y1 <= box.y2);
   CHECK (abs (box.x1 - SIZE / 8) <= 3 && abs (box.x2 - 7 * SIZE / 8) <= 3);
 
+  check_change (PAPER, 160);
+  check_change (PAPER, 120);
   return failures;
 }

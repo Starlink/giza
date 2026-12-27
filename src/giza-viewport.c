@@ -49,6 +49,41 @@ _giza_viewport_rectangle (double *x, double *y, double *width, double *height)
 }
 
 /**
+ * Clips to the viewport as it is stored, and places the window in it. That is needed
+ * whenever the place of the viewport on the surface has changed.
+ */
+void
+_giza_apply_viewport (void)
+{
+  /* defer cairo clipping until an external context is bound */
+  if (Dev[id].type == GIZA_DEVICE_CAIRO && Dev[id].context == NULL)
+    {
+      giza_set_window (Dev[id].Win.xmin, Dev[id].Win.xmax,
+                       Dev[id].Win.ymin, Dev[id].Win.ymax);
+      return;
+    }
+
+  _giza_set_trans (GIZA_TRANS_NORM);
+  cairo_reset_clip (Dev[id].context);
+
+  cairo_new_path (Dev[id].context);
+
+  int clip;
+  giza_get_clipping(&clip);
+  if (clip)
+    {
+      double x, y, width, height;
+
+      _giza_viewport_rectangle (&x, &y, &width, &height);
+      cairo_rectangle (Dev[id].context, x, y, width, height);
+      cairo_clip (Dev[id].context);
+    }
+
+  giza_set_window(Dev[id].Win.xmin,Dev[id].Win.xmax,
+                  Dev[id].Win.ymin,Dev[id].Win.ymax);
+}
+
+/**
  * Settings: giza_set_viewport
  *
  * Synopsis: Changes the size and position of the viewport, all arguments are in
@@ -110,33 +145,7 @@ giza_set_viewport (double xleft, double xright, double ybottom, double ytop)
 
     }
 
-  /* defer cairo clipping until an external context is bound */
-  if (Dev[id].type == GIZA_DEVICE_CAIRO && Dev[id].context == NULL)
-    {
-      giza_set_window (Dev[id].Win.xmin, Dev[id].Win.xmax,
-                       Dev[id].Win.ymin, Dev[id].Win.ymax);
-      return;
-    }
-
-  _giza_set_trans (GIZA_TRANS_NORM);
-  cairo_reset_clip (Dev[id].context);
-
-  cairo_new_path (Dev[id].context);
-
-  int clip;
-  giza_get_clipping(&clip);
-  if (clip)
-    {
-      double x, y, width, height;
-
-      _giza_viewport_rectangle (&x, &y, &width, &height);
-      cairo_rectangle (Dev[id].context, x, y, width, height);
-      cairo_clip (Dev[id].context);
-    }
-
-  giza_set_window(Dev[id].Win.xmin,Dev[id].Win.xmax,
-                  Dev[id].Win.ymin,Dev[id].Win.ymax);
-
+  _giza_apply_viewport ();
 }
 
 /**

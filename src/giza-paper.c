@@ -25,6 +25,7 @@
 #include "giza-private.h"
 #include "giza-io-private.h"
 #include "giza-drivers-private.h"
+#include "giza-viewport-private.h"
 #include <giza.h>
 
 /**
@@ -80,6 +81,12 @@ giza_set_paper_size (int units, double width, double height)
       /* the next page advance is to the first panel, as in pgpap.f */
       giza_set_panel (Dev[id].nx, Dev[id].ny); /* also calls set_viewport */
       giza_restore ();
+    }
+  else
+    {
+      /* characters, clipping and the world coordinates follow the size of the panel */
+      giza_set_character_height (Dev[id].ch);
+      _giza_apply_viewport ();
     }
 }
 /**

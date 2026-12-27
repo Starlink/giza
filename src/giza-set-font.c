@@ -292,7 +292,9 @@ _giza_select_font (const char *font, cairo_font_slant_t slant, cairo_font_weight
    giza_get_character_height (&oldCh);
    giza_set_character_height (oldCh);
 
-   if( Dev[id].page.units_per_inch<=0. )
+   /* The matrix before the first font is Cairo's own, which is not the size of any text,
+    * so that of the character height stays */
+   if( !firstFont && Dev[id].page.units_per_inch<=0. )
      {
        /* restore font matrix */
        cairo_set_font_matrix (Dev[id].context, &mat);

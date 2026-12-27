@@ -11,7 +11,7 @@ CLEANFILES = *.png *.pdf *.svg test-device-names-p.ps \
 clean-local:
 	-rm -rf test-page-pgplot.dir test-png-pgplot.dir test-sizes-pgplot.dir \
 		test-text-pgplot.dir test-print-colours.dir test-print-render.dir \
-		test-ps-font.dir test-box-axes.dir
+		test-ps-font.dir test-box-axes.dir test-first-text.dir
 
 if HAVE_OSXCOCOA
 LDADD += ../../src/libgiza-osxcocoa-main.la
@@ -24,7 +24,7 @@ auto_ctests = test-format-number test-giza-round test-glyph-fallback test-pdf te
 	test-qtext-extent test-cpglen test-no-window-device test-contour-lines test-cpgcons test-device-names \
 	test-page-pgplot test-select-device test-png-pgplot test-sizes-pgplot test-text-pgplot \
 	test-print-colours test-print-render test-ps-font test-box-axes test-cpgbin \
-	test-colour-limits
+	test-first-text test-colour-limits
 
 noinst_HEADERS = check.h
 
@@ -66,6 +66,7 @@ test_cpgconx_LDADD = $(CPGPLOT_LDADD)
 test_cpghi2d_LDADD = $(CPGPLOT_LDADD)
 test_cpgscrl_LDADD = $(CPGPLOT_LDADD)
 test_device_names_LDADD = $(CPGPLOT_LDADD)
+test_first_text_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_colour_limits_LDADD = $(LDADD) $(CAIRO_LIBS)
 test_page_pgplot_LDADD = $(CPGPLOT_LDADD)
 test_pggray_LDADD = $(CPGPLOT_LDADD)

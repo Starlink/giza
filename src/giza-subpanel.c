@@ -71,12 +71,14 @@ giza_subpanel (int nx, int ny)
   Dev[id].ix = nx;
   Dev[id].iy = ny;
 
-  /* characters follow the size of the panel, as in pgsubp.f */
-  if (Dev[id].page.units_per_inch > 0.)
-    giza_set_character_height (Dev[id].ch);
-
   /* set viewport */
   giza_set_viewport(vpxmin,vpxmax,vpymin,vpymax);
+
+  /* Characters follow the size of the panel, as in pgsubp.f. That comes after the viewport,
+   * for which a window can take a new size and have a new cairo context. Without a context
+   * there is nothing to set yet. */
+  if (Dev[id].context)
+    giza_set_character_height (Dev[id].ch);
 }
 
 /**
