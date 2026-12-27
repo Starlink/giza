@@ -1,7 +1,8 @@
 /* giza - a scientific plotting library built on cairo
  *
  * PGQINF ('WRITE ERROR', ...), which says after a device is closed whether a
- * file could not be written. The calls that write it return nothing.
+ * file could not be written. The calls that write it return nothing. An older
+ * file is kept if there cannot be a new one.
  */
 #include "check.h"
 
@@ -17,6 +18,9 @@
 /* The size in bytes of the largest file that can be written while there is a
  * limit, which is less than that of the plot in any format */
 #define LIMIT 1000
+
+/* What is in a file that is there before a device is opened */
+#define OLD_TEXT "an older plot\n"
 
 /* The number of lines in the plot */
 #define NLINES 500
@@ -199,6 +203,47 @@ check_two_devices (const device_t *pages, const device_t *other)
   cpgclos ();
 }
 
+/* Cairo needs a temporary file for a PostScript plot. Without one there is no
+ * new plot, and the file with an older one is not touched. */
+static void
+check_no_temporary_file (void)
+{
+  const device_t *device = &devices[0];
+  const char *directory = getenv ("TMPDIR");
+  char *saved = directory ? strdup (directory) : NULL;
+  char *text;
+  FILE *file = fopen (device->name, "w");
+
+  CHECK (file && fputs (OLD_TEXT, file) >= 0 && fclose (file) == 0);
+
+  setenv ("TMPDIR", "missing", 1);
+  file = tmpfile ();
+  if (file)
+    /* the system does not use the variable, so there is nothing to check */
+    fclose (file);
+  else
+    {
+      catch_messages ();
+      CHECK (open_device (device) > 0);
+      draw_lines ();
+      cpgclos ();
+      text = caught_messages ();
+      CHECK (count (text, device->name) == 1 && count (text, "\n") == 1);
+      free (text);
+
+      CHECK (has_error ("WRITE ERROR", device->name));
+      text = slurp (device->name);
+      CHECK (text && strcmp (text, OLD_TEXT) == 0);
+      free (text);
+    }
+
+  if (saved)
+    setenv ("TMPDIR", saved, 1);
+  else
+    unsetenv ("TMPDIR");
+  free (saved);
+}
+
 int
 main (void)
 {
@@ -221,5 +266,6 @@ main (void)
       check_two_pages (&devices[i]);
     }
   check_two_devices (&devices[2], &devices[1]);
+  check_no_temporary_file ();
   return failures > 0;
 }

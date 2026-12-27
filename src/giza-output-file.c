@@ -332,7 +332,9 @@ _giza_rename_output (const char *old_name, const char *name)
 
 /**
  * Finishes and destroys a surface that _giza_create_output_surface has made, and
- * writes its file if asked to
+ * writes its file if asked to. If there already is an error, which for
+ * PostScript is so if cairo cannot create its temporary file, a file that is
+ * there stays as it is.
  */
 void
 _giza_finish_output (cairo_surface_t *surface, int is_written)
@@ -340,7 +342,8 @@ _giza_finish_output (cairo_surface_t *surface, int is_written)
   giza_output_t *output = Dev[id].output;
   cairo_status_t status;
 
-  if (is_written && !output->error)
+  if (is_written && !output->error
+      && cairo_surface_status (surface) == CAIRO_STATUS_SUCCESS)
     _giza_start_output (output);
 
   cairo_surface_finish (surface);
