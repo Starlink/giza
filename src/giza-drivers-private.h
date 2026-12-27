@@ -52,5 +52,6 @@ void _giza_get_specified_size(double paperwidth, double paperheight, int paperun
 void _giza_set_paper_shape (float width, float aspect); /* PGPAP */
 int _giza_complete_device_open (int draw_background);
 void _giza_draw_new_background (void);
+void _giza_flush_surface (void);
 void _giza_prepare_interactive_draw (void);
 void _giza_init_all_devices_once (void);

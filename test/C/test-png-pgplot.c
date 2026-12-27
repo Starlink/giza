@@ -256,6 +256,7 @@ check_size (void)
   /* still 85 dots to the inch */
   CHECK (near ((x2 - x1) / (u2 - u1), 85., 1.e-3));
   CHECK (near ((y2 - y1) / (v2 - v1), 85., 1.e-3));
+  cpgeras ();
   cpgclos ();
   CHECK (has_size ("a.png", 400, 300));
   CHECK (has_size (one_page ("a.png/TPNG", "a.png"), 400, 300));
@@ -372,10 +373,13 @@ check_names (void)
     unload (two);
   }
 
-  /* except that there is always one */
+  /* except for the first, if there is no file yet */
+  unlink ("e.png");
   CHECK (cpgopen ("e.png/PNG") > 0);
+  cpgpage ();
   cpgclos ();
   CHECK (is_blank ("e.png", BLACK));
+  unlink ("e.png");
   CHECK (cpgopen ("e.png/TPNG") > 0);
   cpgpage ();
   cpgclos ();
@@ -699,6 +703,7 @@ check_environment (void)
   CHECK (has_mark (one_page ("v.png/PNG", "v.png"), WHITE, RED));
   /* a page with nothing on it */
   cpgopen ("v.png/PNG");
+  cpgeras ();
   cpgclos ();
   CHECK (is_blank ("v.png", WHITE));
   unsetenv ("PGPLOT_BACKGROUND");

@@ -460,8 +460,9 @@ check_pages (void)
   cpgclos ();
   CHECK (count_in ("p.ps", "%%Pages: 2") == 1);
 
-  /* nothing drawn */
+  /* a page on which nothing is drawn */
   open_new ("empty.ps/CPS");
+  cpgpage ();
   cpgclos ();
   CHECK (count_in ("empty.ps", "%%Pages: 1") == 1);
   CHECK (count_in ("empty.ps", "%%BoundingBox: 0 0 0 0") == 1);
@@ -472,6 +473,7 @@ check_pages (void)
   CHECK (count_in ("empty.pdf", "%%EOF") == 1);
 
   open_new ("empty.svg/SVG");
+  cpgpage ();
   cpgclos ();
   CHECK (count_in ("empty.svg", "</svg>") == 1);
 
@@ -544,6 +546,7 @@ check_names (void)
   CHECK (cpgopen ("x.pdf") > 0);
   cpgqinf ("FILE", name, &length);
   CHECK (strcmp (name, "x.pdf") == 0);
+  cpgpage ();
   cpgclos ();
   CHECK (exists ("x.pdf"));
 

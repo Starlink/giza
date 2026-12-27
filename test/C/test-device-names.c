@@ -313,12 +313,14 @@ check_files (void)
   length = sizeof (value);
   giza_query_device ("type", value, &length);
   CHECK (strcmp (value, "/pdf") == 0);
+  giza_change_page ();
   giza_close_device ();
 
   CHECK (giza_open_device ("\"" DIR_NAME "/quoted.ps\"/vcps/append", "unused") > 0);
   check_type ("VCPS");
   CHECK (Dev[id].append == 1);
   CHECK (Dev[id].type == GIZA_DEVICE_VPS);
+  giza_change_page ();
   giza_close_device ();
 
   for (i = 0; i < sizeof (written) / sizeof (written[0]); i++)
@@ -335,6 +337,7 @@ check_files (void)
   length = sizeof (value);
   giza_query_device ("type", value, &length);
   CHECK (strcmp (value, "/vsvg") == 0);
+  giza_change_page ();
   giza_close_device ();
   CHECK (exists ("test-device-names-v.svg"));
 
@@ -348,6 +351,7 @@ check_files (void)
 
   /* an extension on its own takes the default name */
   CHECK (giza_open_device (".svg", "test-device-names-default") > 0);
+  giza_change_page ();
   giza_close_device ();
   CHECK (exists ("test-device-names-default.svg"));
 
@@ -369,6 +373,7 @@ check_long_file (void)
   CHECK (giza_open_device (name, "unused") > 0);
   giza_query_device ("file", value, &length);
   CHECK (strcmp (value, name) == 0);
+  giza_change_page ();
   giza_close_device ();
   CHECK (exists (name));
   remove (name);
@@ -491,6 +496,7 @@ check_prompt (void)
   CHECK (freopen ("test-device-names.in", "r", stdin) != NULL);
   CHECK (giza_open_device ("?", "unused") > 0);
   check_type ("CPS");
+  giza_change_page ();
   giza_close_device ();
   CHECK (exists ("test-device-names-p.ps"));
   remove ("test-device-names.in");

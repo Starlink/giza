@@ -23,6 +23,7 @@
  */
 
 #include "giza-private.h"
+#include "giza-drivers-private.h"
 #include "giza-io-private.h"
 #include <giza.h>
 
@@ -52,7 +53,8 @@ giza_end_buffer (void)
 {
   if(!_giza_check_device_ready ("giza_end_buffer")) return;
   Dev[id].buf = 0;
-  giza_flush_device ();
+  Dev[id].drawn = 1;
+  _giza_flush_surface ();
 }
 
 /**

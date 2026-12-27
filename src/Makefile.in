@@ -170,6 +170,7 @@ am__libgiza_la_SOURCES_DIST = giza-annotate.c giza-arrow-style.c \
 	giza-character-size.c giza-circle.c giza-clipping.c \
 	giza-colour-bar.c giza-colour-index.c giza-device-names.c \
 	giza-device-names-private.h giza-page.c giza-page-private.h \
+	giza-output-file.c giza-output-file-private.h \
 	giza-colour-palette.c giza-colour-table.c giza-contour.c \
 	giza-contour-trace.c giza-cursor-routines.c \
 	giza-device-has-cursor.c giza-draw-background.c giza-draw.c \
@@ -219,6 +220,7 @@ am_libgiza_la_OBJECTS = libgiza_la-giza-annotate.lo \
 	libgiza_la-giza-clipping.lo libgiza_la-giza-colour-bar.lo \
 	libgiza_la-giza-colour-index.lo \
 	libgiza_la-giza-device-names.lo libgiza_la-giza-page.lo \
+	libgiza_la-giza-output-file.lo \
 	libgiza_la-giza-colour-palette.lo \
 	libgiza_la-giza-colour-table.lo libgiza_la-giza-contour.lo \
 	libgiza_la-giza-contour-trace.lo \
@@ -334,6 +336,7 @@ am__depfiles_remade = ./$(DEPDIR)/libcpgplot_la-giza-cpgplot.Plo \
 	./$(DEPDIR)/libgiza_la-giza-line-width.Plo \
 	./$(DEPDIR)/libgiza_la-giza-line.Plo \
 	./$(DEPDIR)/libgiza_la-giza-move.Plo \
+	./$(DEPDIR)/libgiza_la-giza-output-file.Plo \
 	./$(DEPDIR)/libgiza_la-giza-page.Plo \
 	./$(DEPDIR)/libgiza_la-giza-paper.Plo \
 	./$(DEPDIR)/libgiza_la-giza-pgplot-text.Plo \
@@ -630,6 +633,7 @@ libgiza_la_SOURCES = giza-annotate.c giza-arrow-style.c giza-arrow.c \
 	giza-circle.c giza-clipping.c giza-colour-bar.c \
 	giza-colour-index.c giza-device-names.c \
 	giza-device-names-private.h giza-page.c giza-page-private.h \
+	giza-output-file.c giza-output-file-private.h \
 	giza-colour-palette.c giza-colour-table.c giza-contour.c \
 	giza-contour-trace.c giza-cursor-routines.c \
 	giza-device-has-cursor.c giza-draw-background.c giza-draw.c \
@@ -828,6 +832,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libgiza_la-giza-line-width.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libgiza_la-giza-line.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libgiza_la-giza-move.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libgiza_la-giza-output-file.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libgiza_la-giza-page.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libgiza_la-giza-paper.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libgiza_la-giza-pgplot-text.Plo@am__quote@ # am--include-marker
@@ -1011,6 +1016,13 @@ libgiza_la-giza-page.lo: giza-page.c
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_JOBSERVER)$(AM_V_CC)source='giza-page.c' object='libgiza_la-giza-page.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_JOBSERVER@am__nodep@)$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libgiza_la_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -c -o libgiza_la-giza-page.lo `test -f 'giza-page.c' || echo '$(srcdir)/'`giza-page.c
+
+libgiza_la-giza-output-file.lo: giza-output-file.c
+@am__fastdepCC_TRUE@	$(AM_JOBSERVER)$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libgiza_la_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -MT libgiza_la-giza-output-file.lo -MD -MP -MF $(DEPDIR)/libgiza_la-giza-output-file.Tpo -c -o libgiza_la-giza-output-file.lo `test -f 'giza-output-file.c' || echo '$(srcdir)/'`giza-output-file.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libgiza_la-giza-output-file.Tpo $(DEPDIR)/libgiza_la-giza-output-file.Plo
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_JOBSERVER)$(AM_V_CC)source='giza-output-file.c' object='libgiza_la-giza-output-file.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_JOBSERVER@am__nodep@)$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libgiza_la_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -c -o libgiza_la-giza-output-file.lo `test -f 'giza-output-file.c' || echo '$(srcdir)/'`giza-output-file.c
 
 libgiza_la-giza-colour-palette.lo: giza-colour-palette.c
 @am__fastdepCC_TRUE@	$(AM_JOBSERVER)$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libgiza_la_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -MT libgiza_la-giza-colour-palette.lo -MD -MP -MF $(DEPDIR)/libgiza_la-giza-colour-palette.Tpo -c -o libgiza_la-giza-colour-palette.lo `test -f 'giza-colour-palette.c' || echo '$(srcdir)/'`giza-colour-palette.c
@@ -1788,6 +1800,7 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-line-width.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-line.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-move.Plo
+	-rm -f ./$(DEPDIR)/libgiza_la-giza-output-file.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-page.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-paper.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-pgplot-text.Plo
@@ -1916,6 +1929,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-line-width.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-line.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-move.Plo
+	-rm -f ./$(DEPDIR)/libgiza_la-giza-output-file.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-page.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-paper.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-pgplot-text.Plo

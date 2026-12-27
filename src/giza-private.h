@@ -107,6 +107,8 @@ typedef struct
 /* type definition for the motion callback function */
 typedef void (*giza_callback_t)(double *x, double *y, int *mode);
 
+typedef struct giza_output giza_output_t;
+
 /* Store variables relating to the current device */
 typedef struct
 {
@@ -131,6 +133,9 @@ typedef struct
   int cairo_context_bound; /* cairo_save active on external context */
   int cairo_deferred_init; /* context-dependent init pending first bind */
   int drawn;       /* Flag if anything has been drawn yet */
+  int started;     /* giza_change_page has been called since the device was opened */
+  int marked;      /* it has been drawn on or erased since then, on any page and if
+                    * only in the color of the background */
   int resize;      /* Flag that device has been resized */
   int prompting;   /* Turn prompting on/off for interactive device */
   int buf;         /* Buffering on/off */
@@ -166,10 +171,14 @@ typedef struct
   /* cairo objects and settings */
   cairo_t *context;
   cairo_surface_t *surface;
+  giza_output_t *output;  /* giza-output-file.c; how surface, or the one in file, is
+                           * written, or NULL if cairo opens the file itself */
   giza_page_t page;
   /* set if surface is one of PGPLOT's pages: puts it in its file */
   void (*paint_page) (void);
   cairo_surface_t *file;  /* the file's surface, or NULL between files */
+  char *directory;        /* where the device was opened, for the names of its files;
+                           * NULL if they are used as they are */
   int pages;              /* number of pages painted */
   int bbox[4];            /* PostScript only: the box around what is on them */
   cairo_font_extents_t fontExtents;

@@ -27,6 +27,7 @@
 #include "giza-io-private.h"
 #include "giza-driver-png-private.h"
 #include "giza-driver-mp4-private.h"
+#include "giza-output-file-private.h"
 #include <giza.h>
 #include <stdio.h>
 #include <string.h>
@@ -77,6 +78,9 @@ _giza_mp4_ffmpeg (const char *prefix, const char *out, const char *flags)
   av[n] = NULL;
   if ((pid = fork ()) == 0)
     {
+      /* the names are those of files where the device was opened */
+      if (Dev[id].directory && chdir (Dev[id].directory) != 0)
+        _exit (127);
       execvp ("ffmpeg", av);
       _exit (127);
     }
@@ -98,13 +102,19 @@ _giza_close_device_mp4 (int last)
      int lenext = strlen(GIZA_DEVICE_EXTENSION);
      int length = strlen(Dev[id].prefix) + lenext + 5;
      char fileName[length + 1];
+     char path[GIZA_MAX_PATH];
      char *userFlags = getenv("GIZA_FFMPEG_FLAGS");
      char const *flagsToUse = userFlags ? userFlags : GIZA_FFMPEG_FLAGS_DEFAULT;
 
      _giza_get_filename_for_device(fileName, Dev[id].prefix, 0, GIZA_DEVICE_EXTENSION, 1);
 
+     /* nothing has been drawn */
+     if (!_giza_writes_blank_file (fileName))
+       return;
+
      /* delete the existing mp4 file if it exists */
-     if (remove(fileName) != 0 && errno != ENOENT)
+     _giza_output_path (fileName, path, sizeof (path));
+     if (remove(path) != 0 && errno != ENOENT)
        _giza_message("Warning: could not remove existing mp4 file");
 
      if (!_giza_mp4_ok (Dev[id].prefix, 1) || !_giza_mp4_ok (fileName, 1))
@@ -131,7 +141,7 @@ _giza_close_device_mp4 (int last)
 
      _giza_mp4_ffmpeg (Dev[id].prefix, fileName, flagsToUse);
 
-     if (access (fileName, F_OK) != -1)
+     if (access (path, F_OK) != -1)
        {
          char tmp[length + 10];
          snprintf (tmp, sizeof (tmp), "%s created", fileName);
@@ -141,7 +151,8 @@ _giza_close_device_mp4 (int last)
          for (int i = 0; i <= Dev[id].pgNum; i++)
            {
              _giza_get_filename_for_device (fileName, Dev[id].prefix, i, ".png", 0);
-             if (remove (fileName) != 0 && errno != ENOENT)
+             _giza_output_path (fileName, path, sizeof (path));
+             if (remove (path) != 0 && errno != ENOENT)
                printf ("Unable to delete %s \n", fileName);
            }
        }

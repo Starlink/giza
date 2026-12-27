@@ -146,6 +146,7 @@ giza_histogram (int n, const double *dat, double min, double max, int nbin, int 
   /* restore previous fill style */
   giza_set_fill(oldFill);
   _giza_set_trans (oldTrans);
+  giza_flush_device ();
 }
 
 /**

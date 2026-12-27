@@ -26,6 +26,7 @@
 #include "giza-io-private.h"
 #include "giza-drivers-private.h"
 #include "giza-driver-pdf-private.h"
+#include "giza-output-file-private.h"
 #include <giza.h>
 #include <stdio.h>
 #include <string.h>
@@ -53,7 +54,8 @@ _giza_paint_page_pdf (void)
       char name[GIZA_MAX_PAGE_NAME];
 
       _giza_next_page_filename (name, sizeof (name));
-      Dev[id].file = cairo_pdf_surface_create (name, width, height);
+      Dev[id].file = _giza_create_output_surface (name, cairo_pdf_surface_create_for_stream,
+                                                  width, height);
     }
 
   _giza_page_paint (page, Dev[id].surface, Dev[id].file);
@@ -106,13 +108,9 @@ _giza_open_device_pdf (double width, double height, int units, int vert)
       Dev[id].height = GIZA_DEFAULT_HEIGHT;
     }
 
-  Dev[id].surface = cairo_pdf_surface_create (fileName, Dev[id].width, Dev[id].height);
-
-  if (!Dev[id].surface)
-    {
-      _giza_error ("giza_open_device_pdf", "Could not create cairo surface");
-      return -1;
-    }
+  if (_giza_prepare_output_file (fileName) != 0
+      || _giza_create_output (fileName, cairo_pdf_surface_create_for_stream) != 0)
+    return -1;
   return 0;
 }
 
@@ -151,15 +149,11 @@ _giza_close_device_pdf (void)
   if (Dev[id].paint_page)
     {
       _giza_end_paged_device ();
-      _giza_finish_page_file ();
+      _giza_finish_page_file (1);
       return;
     }
 
   if( Dev[id].surface==NULL )
       return;
-  cairo_surface_finish (Dev[id].surface);
-  cairo_status_t status = cairo_surface_status (Dev[id].surface);
-  if (status != CAIRO_STATUS_SUCCESS)
-     _giza_error("giza_close_device_pdf",cairo_status_to_string(status));
-  cairo_surface_destroy (Dev[id].surface);
+  _giza_close_output ();
 }

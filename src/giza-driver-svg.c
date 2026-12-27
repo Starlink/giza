@@ -25,6 +25,7 @@
 #include "giza-io-private.h"
 #include "giza-driver-svg-private.h"
 #include "giza-drivers-private.h"
+#include "giza-output-file-private.h"
 
 #include <giza.h>
 #include <string.h>
@@ -43,18 +44,18 @@ static void
 _giza_paint_page_svg (void)
 {
   const giza_page_t *page = &Dev[id].page;
-  char name[GIZA_MAX_PAGE_NAME];
+  char path[GIZA_MAX_PATH];
   double width, height;
 
   _giza_page_file_size (page, &width, &height);
-  _giza_next_page_filename (name, sizeof (name));
-  Dev[id].file = cairo_svg_surface_create (name, width, height);
+  _giza_next_page_path (path);
+  Dev[id].file = cairo_svg_surface_create (path, width, height);
 #if CAIRO_VERSION >= CAIRO_VERSION_ENCODE(1, 16, 0)
   /* the size is in points, which cairo 1.18 writes as pixels unless told */
   cairo_svg_surface_set_document_unit (Dev[id].file, CAIRO_SVG_UNIT_PT);
 #endif
   _giza_page_paint (page, Dev[id].surface, Dev[id].file);
-  _giza_finish_page_file ();
+  _giza_finish_page_file (Dev[id].pages + 1);
 }
 
 /**
@@ -103,14 +104,9 @@ _giza_open_device_svg (double width, double height, int units, int vert)
       Dev[id].height = GIZA_DEFAULT_HEIGHT;
     }
 
-  Dev[id].surface = cairo_svg_surface_create (fileName, Dev[id].width, Dev[id].height);
-
-  if (!Dev[id].surface)
-    {
-      _giza_error ("_giza_open_device_svg", "Could not create cairo svg surface");
-      return -1;
-    }
-
+  if (_giza_prepare_output_file (fileName) != 0
+      || _giza_create_output (fileName, cairo_svg_surface_create_for_stream) != 0)
+    return -1;
   return 0;
 }
 
@@ -132,17 +128,12 @@ _giza_close_device_svg (void)
   if (Dev[id].paint_page)
     {
       _giza_end_paged_device ();
-      _giza_finish_page_file ();
       return;
     }
 
   if( Dev[id].surface==NULL )
       return;
-  cairo_surface_finish (Dev[id].surface);
-  cairo_status_t status = cairo_surface_status (Dev[id].surface);
-  if (status != CAIRO_STATUS_SUCCESS)
-     _giza_error("giza_close_device_svg",cairo_status_to_string(status));
-  cairo_surface_destroy (Dev[id].surface);
+  _giza_close_output ();
 }
 
 /**
@@ -157,35 +148,30 @@ _giza_change_page_svg (void)
       return;
     }
 
-  /* Close the old svg */
-  cairo_destroy (Dev[id].context);
-  _giza_close_device_svg();
-
   int lenext = strlen (GIZA_DEVICE_EXTENSION);
   int length = strlen (Dev[id].prefix) + lenext + 5;
   char fileName[length + 1];
 
-  /* rename the first file from giza.svg to giza_0000.svg if part of a sequence */
+  /* the first file is giza_0000.svg and not giza.svg if part of a sequence */
   if (Dev[id].pgNum == 0) {
      char fileNameold[length + 1];
      /* retrieve the name of the original file and what revised name should be */
      _giza_get_filename_for_device(fileNameold,Dev[id].prefix,Dev[id].pgNum,GIZA_DEVICE_EXTENSION,1);
      _giza_get_filename_for_device(fileName,   Dev[id].prefix,Dev[id].pgNum,GIZA_DEVICE_EXTENSION,0);
-     /* rename the file */
-     rename(fileNameold,fileName);
+     _giza_rename_output (fileNameold, fileName);
   }
+
+  /* Close the old svg */
+  cairo_destroy (Dev[id].context);
+  Dev[id].context = NULL;
+  _giza_close_output ();
 
   /* name the new svg */
   _giza_get_filename_for_device(fileName,Dev[id].prefix,Dev[id].pgNum + 1,GIZA_DEVICE_EXTENSION,0);
 
   /* Open it */
-  Dev[id].surface = cairo_svg_surface_create (fileName, Dev[id].width, Dev[id].height);
-
-  if (!Dev[id].surface)
-    {
-      _giza_error ("giza_change_page_svg", "Could not create cairo svg surface");
-      return;
-    }
+  if (_giza_create_output (fileName, cairo_svg_surface_create_for_stream) != 0)
+    return;
 
   Dev[id].context = cairo_create (Dev[id].surface);
   if (!Dev[id].context)

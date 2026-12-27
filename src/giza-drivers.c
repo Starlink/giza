@@ -154,6 +154,13 @@ giza_device_t Dev[GIZA_MAX_DEVICES];
  *  automatically by specifying the filename
  *  e.g: giza_open_device("plot.png","giza")
  *
+ *  A PostScript or PDF file has all pages and is written when the device is
+ *  closed. If the program ends without closing it, there is no new file. An
+ *  SVG, PNG or EPS file has one page and is written when that is complete.
+ *  The files are in the directory in which the device was opened. A file
+ *  that is there is only replaced if something has been drawn or the page
+ *  has been erased. It is an error if the file cannot be written.
+ *
  * See Also: giza_select_device, giza_get_device_id, giza_close_device, giza_query_device
  */
 int
@@ -471,7 +478,8 @@ giza_select_device (int devid)
 /**
  * Device: giza_flush_device
  *
- * Synopsis: Flushes the currently open device.
+ * Synopsis: Flushes the currently open device. Every routine that draws ends
+ * with this, so the device counts as drawn on.
  */
 void
 giza_flush_device (void)
@@ -480,7 +488,16 @@ giza_flush_device (void)
     return;
 
   Dev[id].drawn = 1;
+  Dev[id].marked = 1;
+  _giza_flush_surface ();
+}
 
+/**
+ * Flushes the current device, whether it has been drawn on or not
+ */
+void
+_giza_flush_surface (void)
+{
   if (!Dev[id].buf) /* do not flush if buffering is on */
     {
      switch (Dev[id].type)
@@ -521,6 +538,8 @@ giza_flush_device (void)
 void
 giza_change_page (void)
 {
+  if (Dev[id].deviceOpen)
+    Dev[id].started = 1;
 
   /* If sub-panels are used, just change panel if we are not in the last panel */
   if (Dev[id].nx > 1 || Dev[id].ny > 1) {
@@ -618,10 +637,10 @@ giza_change_page (void)
   /* restore the previously saved settings */
   giza_restore();
 
-  Dev[id].drawn = 0;
+  Dev[id].drawn = 1;
   Dev[id].resize = 0;
   _giza_draw_new_background ();
-  giza_flush_device ();
+  _giza_flush_surface ();
   return;
 }
 
@@ -754,6 +773,7 @@ _giza_close_device_unchecked (void) {
   /* Destroy the font */
   _giza_free_font ();
   _giza_free_colours ();
+  free (Dev[id].directory);
 
   /* Return device struct contents to known empty state */
   _giza_init_device_struct( &Dev[id] );

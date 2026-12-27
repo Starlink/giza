@@ -14,8 +14,8 @@
  *
  * PGPLOT's pages for PostScript, PDF, SVG and PNG files.
  *
- * What is drawn on such a page is recorded, in units of 1/1000 inch, and
- * painted on the file when the page is complete. The rules for the size of
+ * What is drawn on such a page is recorded on a surface, in units of 1/1000 inch, and
+ * painted on that of the file when the page is complete. The rules for the size of
  * the page and its place on the paper are those of PGPLOT's psdriv.f.
  *
  * A page of a PNG file is drawn directly on its pixels, of which there are 85
@@ -32,9 +32,9 @@
 #include "giza-private.h"
 #include "giza-drivers-private.h"
 #include "giza-io-private.h"
+#include "giza-output-file-private.h"
 #include "giza-set-font-private.h"
 #include <giza.h>
-#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -428,6 +428,18 @@ _giza_next_page_filename (char *out, int len)
   _giza_page_filename (name, Dev[id].pages + 1, out, len);
 }
 
+/**
+ * The path of that file, which has GIZA_MAX_PATH characters
+ */
+void
+_giza_next_page_path (char *out)
+{
+  char name[GIZA_MAX_PAGE_NAME];
+
+  _giza_next_page_filename (name, sizeof (name));
+  _giza_output_path (name, out, GIZA_MAX_PATH);
+}
+
 /* Cairo's SVG surface does not release its reference to a recording that it
  * has painted, so what the recording holds is freed by finishing it */
 static void
@@ -526,8 +538,8 @@ _giza_paint_page (void)
 }
 
 /**
- * Opens the current device with one of PGPLOT's pages. Its file is checked
- * here, and written when a page is complete, as the size can be set until then.
+ * Opens the current device with one of PGPLOT's pages. Its file is checked here,
+ * and gets a surface when a page is complete, as the size can be set until then.
  *
  * Returns 0, or -1 if the page is too large or the file cannot be written.
  */
@@ -538,7 +550,6 @@ _giza_open_paged_device (const char *extension, double width, double height,
   giza_page_t *page = &Dev[id].page;
   char name[GIZA_MAX_PAGE_NAME];
   cairo_status_t status;
-  FILE *fp;
 
   _giza_page_init (page, Dev[id].kind, width, height, units);
   Dev[id].width = _giza_nint (page->width * page->units_per_inch);
@@ -561,15 +572,11 @@ _giza_open_paged_device (const char *extension, double width, double height,
     snprintf (Dev[id].extension, sizeof (Dev[id].extension), "%s", extension);
   _giza_paged_device_name (name, sizeof (name));
 
-  fp = fopen (name, "wb");
-  if (!fp)
+  if (_giza_prepare_output_file (name) != 0)
     {
-      _giza_error ("giza_open_device", "Cannot open output file \"%s\": %s",
-                   name, strerror (errno));
       _giza_discard_drawing ();
       return -1;
     }
-  fclose (fp);
 
   /* from here on, closing the device writes the file */
   Dev[id].paint_page = paint_page;
@@ -589,23 +596,31 @@ _giza_change_paged_device (void)
 }
 
 /**
- * Completes the current file, if there is one
+ * Completes the current file, if there is one. Its name has the number of its
+ * first page.
  */
 void
-_giza_finish_page_file (void)
+_giza_finish_page_file (int page_number)
 {
   cairo_status_t status;
 
   if (!Dev[id].file)
     return;
+  if (Dev[id].output)
+    {
+      _giza_finish_output (Dev[id].file, 1);
+      Dev[id].file = NULL;
+      return;
+    }
 
   cairo_surface_finish (Dev[id].file);
   status = cairo_surface_status (Dev[id].file);
   if (status != CAIRO_STATUS_SUCCESS)
     {
-      char name[GIZA_MAX_PAGE_NAME];
+      char device[GIZA_MAX_PAGE_NAME], name[GIZA_MAX_PAGE_NAME];
 
-      _giza_paged_device_name (name, sizeof (name));
+      _giza_paged_device_name (device, sizeof (device));
+      _giza_page_filename (device, page_number, name, sizeof (name));
       _giza_error ("giza_close_device", "Error writing output file \"%s\": %s",
                    name, cairo_status_to_string (status));
     }
@@ -615,12 +630,16 @@ _giza_finish_page_file (void)
 
 /**
  * Ends the last page of the current device, whose context has been destroyed.
- * If nothing was drawn on any page, its file has one blank page.
+ * If there is nothing on any page, its file has one blank page or is not written.
  */
 void
 _giza_end_paged_device (void)
 {
-  if (_giza_page_is_drawn () || Dev[id].pages == 0)
+  char name[GIZA_MAX_PAGE_NAME];
+
+  _giza_paged_device_name (name, sizeof (name));
+  if (_giza_page_is_drawn ()
+      || (Dev[id].pages == 0 && _giza_writes_blank_file (name)))
     _giza_paint_page ();
   _giza_free_drawing ();
 }

@@ -26,6 +26,7 @@
 #include "giza-driver-eps-private.h"
 #include "giza-driver-ps-private.h"
 #include "giza-drivers-private.h"
+#include "giza-output-file-private.h"
 
 #ifdef _GIZA_HAS_EPS
 #include <giza.h>
@@ -79,13 +80,9 @@ _giza_open_device_eps (double width, double height, int units, int vert)
       Dev[id].height = GIZA_DEFAULT_HEIGHT;
     }
 
-  Dev[id].surface = cairo_ps_surface_create (fileName, Dev[id].width, Dev[id].height);
-
-  if (!Dev[id].surface)
-    {
-      _giza_error ("giza_open_device_eps", "Could not create cairo eps surface");
-      return -1;
-    }
+  if (_giza_prepare_output_file (fileName) != 0
+      || _giza_create_output (fileName, cairo_ps_surface_create_for_stream) != 0)
+    return -1;
 
 #if CAIRO_VERSION >= CAIRO_VERSION_ENCODE(1, 6, 0)
   cairo_ps_surface_set_eps (Dev[id].surface, 1);
@@ -108,11 +105,9 @@ _giza_flush_device_eps (void)
 void
 _giza_close_device_eps (void)
 {
-  cairo_surface_finish (Dev[id].surface);
-  cairo_status_t status = cairo_surface_status (Dev[id].surface);
-  if (status != CAIRO_STATUS_SUCCESS)
-     _giza_error("giza_close_device_eps",cairo_status_to_string(status));
-  cairo_surface_destroy (Dev[id].surface);
+  if (Dev[id].surface == NULL)
+    return;
+  _giza_close_output ();
 }
 
 /**
@@ -121,35 +116,30 @@ _giza_close_device_eps (void)
 void
 _giza_change_page_eps (void)
 {
-  /* Close the old eps */
-  cairo_destroy (Dev[id].context);
-  _giza_close_device_eps();
-
   int lenext = strlen (GIZA_DEVICE_EXTENSION);
   int length = strlen (Dev[id].prefix) + lenext + 5;
   char fileName[length + 1];
 
-  /* rename the first file from giza.eps to giza_0000.eps if part of a sequence */
+  /* the first file is giza_0000.eps and not giza.eps if part of a sequence */
   if (Dev[id].pgNum == 0) {
      char fileNameold[length + 1];
      /* retrieve the name of the original file and what revised name should be */
      _giza_get_filename_for_device(fileNameold,Dev[id].prefix,Dev[id].pgNum,GIZA_DEVICE_EXTENSION,1);
      _giza_get_filename_for_device(fileName,   Dev[id].prefix,Dev[id].pgNum,GIZA_DEVICE_EXTENSION,0);
-     /* rename the file */
-     rename(fileNameold,fileName);
+     _giza_rename_output (fileNameold, fileName);
   }
+
+  /* Close the old eps */
+  cairo_destroy (Dev[id].context);
+  Dev[id].context = NULL;
+  _giza_close_output ();
 
   /* name the new eps */
   _giza_get_filename_for_device(fileName,Dev[id].prefix,Dev[id].pgNum + 1,GIZA_DEVICE_EXTENSION,0);
 
   /* Open it */
-  Dev[id].surface = cairo_ps_surface_create (fileName, Dev[id].width, Dev[id].height);
-
-  if (!Dev[id].surface)
-    {
-      _giza_error ("giza_change_page_eps", "Could not create cairo eps surface");
-      return;
-    }
+  if (_giza_create_output (fileName, cairo_ps_surface_create_for_stream) != 0)
+    return;
 #if CAIRO_VERSION >= CAIRO_VERSION_ENCODE(1, 6, 0)
       cairo_ps_surface_set_eps (Dev[id].surface, 1);
 #endif

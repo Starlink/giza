@@ -42,7 +42,9 @@ program test_pgbeg
  call remove('e.ps')
  call remove('f.ps')
  first = PGOPEN('e.ps/PS')
+ call PGPAGE
  second = PGOPEN('f.ps/PS')
+ call PGPAGE
  call PGCLOS
  call PGSLCT(first)
  call PGQINF('STATE', text, n)

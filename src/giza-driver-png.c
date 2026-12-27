@@ -26,6 +26,7 @@
 #include "giza-drivers-private.h"
 #include "giza-io-private.h"
 #include "giza-driver-png-private.h"
+#include "giza-output-file-private.h"
 #include <giza.h>
 #include <stdio.h>
 #include <string.h>
@@ -42,6 +43,7 @@ static void
 _giza_write_page_png (void)
 {
   char name[GIZA_MAX_PAGE_NAME];
+  char path[GIZA_MAX_PATH];
   cairo_status_t status;
 
   /* put the background under the drawing, also where color 0 left holes */
@@ -58,7 +60,8 @@ _giza_write_page_png (void)
     }
 
   _giza_next_page_filename (name, sizeof (name));
-  status = cairo_surface_write_to_png (Dev[id].surface, name);
+  _giza_output_path (name, path, sizeof (path));
+  status = cairo_surface_write_to_png (Dev[id].surface, path);
   if (status != CAIRO_STATUS_SUCCESS)
     _giza_error ("giza_close_device", "Error writing output file \"%s\": %s",
                  name, cairo_status_to_string (status));
@@ -81,6 +84,15 @@ _giza_open_device_png (double width, double height, int units)
   if (style == GIZA_PAGE_STYLE_PGPLOT && Dev[id].type == GIZA_DEVICE_PNG)
     return _giza_open_paged_device (GIZA_DEVICE_EXTENSION, width, height, units,
                                     _giza_write_page_png);
+
+  int length = strlen (Dev[id].prefix) + strlen (GIZA_DEVICE_EXTENSION) + 5;
+  char fileName[length + 1];
+
+  /* the frames of a movie are numbered */
+  _giza_get_filename_for_device (fileName, Dev[id].prefix, 0, GIZA_DEVICE_EXTENSION,
+                                 Dev[id].type == GIZA_DEVICE_PNG);
+  if (_giza_prepare_output_file (fileName) != 0)
+    return -1;
 
   Dev[id].deviceUnitsPermm    = GIZA_DEVICE_UNITS_PER_MM;
   Dev[id].deviceUnitsPerPixel = GIZA_DEVICE_UNITS_PER_PIXEL;
@@ -171,13 +183,18 @@ _giza_close_device_png (int last)
   if( Dev[id].surface==NULL ) {
       return;
   }
-  if (Dev[id].drawn) 
-    { 
-      int lenext = strlen (GIZA_DEVICE_EXTENSION);
-      int length = strlen (Dev[id].prefix) + lenext + 5;
-      char fileName[length + 1];
-      _giza_get_filename_for_device(fileName,Dev[id].prefix,Dev[id].pgNum,GIZA_DEVICE_EXTENSION,last);
-      cairo_status_t status = cairo_surface_write_to_png (Dev[id].surface, fileName);
+  int lenext = strlen (GIZA_DEVICE_EXTENSION);
+  int length = strlen (Dev[id].prefix) + lenext + 5;
+  char fileName[length + 1];
+  _giza_get_filename_for_device(fileName,Dev[id].prefix,Dev[id].pgNum,GIZA_DEVICE_EXTENSION,last);
+
+  /* a page before the last one, and any frame of a movie, has been drawn on */
+  if ((Dev[id].drawn || (last && Dev[id].type == GIZA_DEVICE_PNG))
+      && _giza_writes_blank_file (fileName))
+    {
+      char path[GIZA_MAX_PATH];
+      _giza_output_path (fileName, path, sizeof (path));
+      cairo_status_t status = cairo_surface_write_to_png (Dev[id].surface, path);
       if (status != CAIRO_STATUS_SUCCESS) 
         {
           _giza_error (fileName, cairo_status_to_string(status));

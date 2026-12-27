@@ -28,14 +28,9 @@
 #include "giza-colour-private.h"
 #include <giza.h>
 
-/**
- * Drawing: giza_draw_background
- *
- * Synopsis: Redraws the background of the currently open device (erase)
- *
- */
-void
-giza_draw_background (void)
+/* Paints the background, if there is a device */
+static void
+_giza_paint_background (void)
 {
   if (!_giza_check_device_ready ("giza_draw_background"))
     return;
@@ -70,6 +65,20 @@ giza_draw_background (void)
 }
 
 /**
+ * Drawing: giza_draw_background
+ *
+ * Synopsis: Redraws the background of the currently open device (erase)
+ *
+ */
+void
+giza_draw_background (void)
+{
+  _giza_paint_background ();
+  if (Dev[id].deviceOpen)
+    Dev[id].marked = 1;
+}
+
+/**
  * Draws the background of a page on which nothing has been drawn. That of one
  * of PGPLOT's pages is the paper, or for a PNG file is put under the drawing
  * when the page is written, and that of a transparent device is clear already.
@@ -78,5 +87,5 @@ void
 _giza_draw_new_background (void)
 {
   if (!Dev[id].paint_page && !_giza_background_is_clear ())
-    giza_draw_background ();
+    _giza_paint_background ();
 }

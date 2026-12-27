@@ -81,7 +81,7 @@ contains
 
  end subroutine check
 
- ! open and close a device, whose file and size in inches are given
+ ! start a page on a device, whose file and size in inches are given
  subroutine check_page(device, file, width, height)
   character(len=*), intent(in) :: device, file
   real, intent(in) :: width, height
@@ -100,6 +100,7 @@ contains
   call PGQVSZ(1, x1, x2, y1, y2)
   call check(abs(x2 - x1 - width) < 0.001, 'width of '//device)
   call check(abs(y2 - y1 - height) < 0.001, 'height of '//device)
+  call PGPAGE
   call PGCLOS
 
   inquire(file=file, exist=there)
