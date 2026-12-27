@@ -130,6 +130,7 @@ typedef struct
   double lw;
   double ls;
   double ch;
+  int ci;
   int text_background;
   int clip;
   giza_arrow_t Arrow;

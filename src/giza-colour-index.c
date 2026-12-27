@@ -31,7 +31,6 @@
 #include <math.h>
 
 static double colourIndex[GIZA_COLOUR_INDEX_MAX - GIZA_COLOUR_INDEX_MIN + 1][4];
-static int _giza_ci;
 
 /* these are declared extern in the header file */
 int _giza_colour_index_min;
@@ -59,7 +58,7 @@ giza_set_colour_index (int ci)
       return;
     }
 
-  _giza_ci = ci;
+  Dev[id].ci = ci;
 
   cairo_set_source_rgba (Dev[id].context, colourIndex[ci][0],
                       colourIndex[ci][1], colourIndex[ci][2],
@@ -80,7 +79,7 @@ giza_get_colour_index (int *ci)
   if (!_giza_check_device_open ("giza_get_colour_index"))
     return;
 
-  *ci = _giza_ci;
+  *ci = Dev[id].ci;
 }
 
 /**
@@ -149,7 +148,7 @@ giza_set_colour_representation_alpha (int ci, double red, double green,
   /* If we are changing the current colour index
      make the change teke effect immediately
    */
-  if (ci == _giza_ci) giza_set_colour_index(ci);
+  if (ci == Dev[id].ci) giza_set_colour_index(ci);
 }
 
 /**

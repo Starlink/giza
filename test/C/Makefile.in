@@ -126,7 +126,7 @@ am__EXEEXT_2 = test-format-number$(EXEEXT) test-giza-round$(EXEEXT) \
 	test-cpglen$(EXEEXT) test-no-window-device$(EXEEXT) \
 	test-contour-lines$(EXEEXT) test-cpgcons$(EXEEXT) \
 	test-device-names$(EXEEXT) test-page-pgplot$(EXEEXT) \
-	$(am__EXEEXT_1)
+	test-select-device$(EXEEXT) $(am__EXEEXT_1)
 @HAVE_CAIRO_XLIB_TRUE@am__EXEEXT_3 = test-cairo-xw$(EXEEXT)
 @HAVE_X11_TRUE@am__EXEEXT_4 = test-XOpenDisplay$(EXEEXT)
 am__EXEEXT_5 = test-arrow$(EXEEXT) test-box$(EXEEXT) \
@@ -253,6 +253,8 @@ test_rectangle_LDADD = $(LDADD)
 test_render_SOURCES = test-render.c
 test_render_OBJECTS = test-render.$(OBJEXT)
 test_render_LDADD = $(LDADD)
+test_select_device_SOURCES = test-select-device.c
+test_select_device_OBJECTS = test-select-device.$(OBJEXT)
 test_set_line_width_SOURCES = test-set-line-width.c
 test_set_line_width_OBJECTS = test-set-line-width.$(OBJEXT)
 test_set_line_width_LDADD = $(LDADD)
@@ -322,6 +324,7 @@ test_qtext_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_qtext_extent_DEPENDENCIES = $(LDADD) $(am__DEPENDENCIES_1)
 test_rectangle_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_render_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
+test_select_device_DEPENDENCIES = $(CPGPLOT_LDADD)
 test_set_line_width_DEPENDENCIES = ../../src/libgiza.la \
 	$(am__append_1)
 test_streamplot_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
@@ -369,7 +372,8 @@ am__depfiles_remade = ./$(DEPDIR)/test-XOpenDisplay.Po \
 	./$(DEPDIR)/test-pggray.Po ./$(DEPDIR)/test-png.Po \
 	./$(DEPDIR)/test-points.Po ./$(DEPDIR)/test-qtext-extent.Po \
 	./$(DEPDIR)/test-qtext.Po ./$(DEPDIR)/test-rectangle.Po \
-	./$(DEPDIR)/test-render.Po ./$(DEPDIR)/test-set-line-width.Po \
+	./$(DEPDIR)/test-render.Po ./$(DEPDIR)/test-select-device.Po \
+	./$(DEPDIR)/test-set-line-width.Po \
 	./$(DEPDIR)/test-streamplot.Po ./$(DEPDIR)/test-svg.Po \
 	./$(DEPDIR)/test-unicode.Po ./$(DEPDIR)/test-vector.Po \
 	./$(DEPDIR)/test-viewport-clip.Po ./$(DEPDIR)/test-window.Po \
@@ -407,8 +411,8 @@ SOURCES = test-XOpenDisplay.c test-arrow.c test-band.c test-box.c \
 	test-openclose.c test-page-pgplot.c test-page-semantics.c \
 	test-pdf.c test-pggray.c test-png.c test-points.c test-qtext.c \
 	test-qtext-extent.c test-rectangle.c test-render.c \
-	test-set-line-width.c test-streamplot.c test-svg.c \
-	test-unicode.c test-vector.c test-viewport-clip.c \
+	test-select-device.c test-set-line-width.c test-streamplot.c \
+	test-svg.c test-unicode.c test-vector.c test-viewport-clip.c \
 	test-window.c test-xw-render-shm.c
 DIST_SOURCES = test-XOpenDisplay.c test-arrow.c test-band.c test-box.c \
 	test-cairo-device.c test-cairo-xw.c test-change-page.c \
@@ -423,8 +427,8 @@ DIST_SOURCES = test-XOpenDisplay.c test-arrow.c test-band.c test-box.c \
 	test-openclose.c test-page-pgplot.c test-page-semantics.c \
 	test-pdf.c test-pggray.c test-png.c test-points.c test-qtext.c \
 	test-qtext-extent.c test-rectangle.c test-render.c \
-	test-set-line-width.c test-streamplot.c test-svg.c \
-	test-unicode.c test-vector.c test-viewport-clip.c \
+	test-select-device.c test-set-line-width.c test-streamplot.c \
+	test-svg.c test-unicode.c test-vector.c test-viewport-clip.c \
 	test-window.c test-xw-render-shm.c
 am__can_run_installinfo = \
   case $$AM_UPDATE_INFO_DIR in \
@@ -832,7 +836,8 @@ auto_ctests = test-format-number test-giza-round test-glyph-fallback \
 	test-page-semantics test-streamplot test-mirrored-window \
 	test-viewport-clip test-qtext-extent test-cpglen \
 	test-no-window-device test-contour-lines test-cpgcons \
-	test-device-names test-page-pgplot $(am__append_4)
+	test-device-names test-page-pgplot test-select-device \
+	$(am__append_4)
 noinst_HEADERS = check.h
 
 # Tests that need an X display (use /xw or "?" which defaults to /xw)
@@ -854,6 +859,7 @@ test_cpgscrl_LDADD = $(CPGPLOT_LDADD)
 test_device_names_LDADD = $(CPGPLOT_LDADD)
 test_page_pgplot_LDADD = $(CPGPLOT_LDADD)
 test_pggray_LDADD = $(CPGPLOT_LDADD)
+test_select_device_LDADD = $(CPGPLOT_LDADD)
 test_cairo_xw_LDADD = $(LDADD) $(CAIRO_LIBS) $(X11_LIBS)
 test_cairo_device_LDADD = $(LDADD) $(CAIRO_LIBS)
 test_mirrored_window_LDADD = $(LDADD) $(CAIRO_LIBS)
@@ -1067,6 +1073,10 @@ test-render$(EXEEXT): $(test_render_OBJECTS) $(test_render_DEPENDENCIES) $(EXTRA
 	$(AM_JOBSERVER)@rm -f test-render$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_render_OBJECTS) $(test_render_LDADD) $(LIBS)
 
+test-select-device$(EXEEXT): $(test_select_device_OBJECTS) $(test_select_device_DEPENDENCIES) $(EXTRA_test_select_device_DEPENDENCIES) 
+	$(AM_JOBSERVER)@rm -f test-select-device$(EXEEXT)
+	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_select_device_OBJECTS) $(test_select_device_LDADD) $(LIBS)
+
 test-set-line-width$(EXEEXT): $(test_set_line_width_OBJECTS) $(test_set_line_width_DEPENDENCIES) $(EXTRA_test_set_line_width_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-set-line-width$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_set_line_width_OBJECTS) $(test_set_line_width_LDADD) $(LIBS)
@@ -1147,6 +1157,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-qtext.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-rectangle.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-render.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-select-device.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-set-line-width.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-streamplot.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-svg.Po@am__quote@ # am--include-marker
@@ -1596,6 +1607,13 @@ test-page-pgplot.log: test-page-pgplot$(EXEEXT)
 	--log-file $$b.log --trs-file $$b.trs \
 	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
 	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test-select-device.log: test-select-device$(EXEEXT)
+	@p='test-select-device$(EXEEXT)'; \
+	b='test-select-device'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
 test-xw-render-shm.log: test-xw-render-shm$(EXEEXT)
 	@p='test-xw-render-shm$(EXEEXT)'; \
 	b='test-xw-render-shm'; \
@@ -1778,6 +1796,7 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/test-qtext.Po
 	-rm -f ./$(DEPDIR)/test-rectangle.Po
 	-rm -f ./$(DEPDIR)/test-render.Po
+	-rm -f ./$(DEPDIR)/test-select-device.Po
 	-rm -f ./$(DEPDIR)/test-set-line-width.Po
 	-rm -f ./$(DEPDIR)/test-streamplot.Po
 	-rm -f ./$(DEPDIR)/test-svg.Po
@@ -1873,6 +1892,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/test-qtext.Po
 	-rm -f ./$(DEPDIR)/test-rectangle.Po
 	-rm -f ./$(DEPDIR)/test-render.Po
+	-rm -f ./$(DEPDIR)/test-select-device.Po
 	-rm -f ./$(DEPDIR)/test-set-line-width.Po
 	-rm -f ./$(DEPDIR)/test-streamplot.Po
 	-rm -f ./$(DEPDIR)/test-svg.Po
