@@ -134,7 +134,7 @@ am__EXEEXT_2 = test-format-number$(EXEEXT) test-giza-round$(EXEEXT) \
 	test-cpgvsiz$(EXEEXT) test-output-files$(EXEEXT) \
 	test-colour-limits$(EXEEXT) test-histogram$(EXEEXT) \
 	test-axis-ends$(EXEEXT) test-save-full$(EXEEXT) \
-	$(am__EXEEXT_1)
+	test-save-devices$(EXEEXT) $(am__EXEEXT_1)
 @HAVE_CAIRO_XLIB_TRUE@am__EXEEXT_3 = test-cairo-xw$(EXEEXT)
 @HAVE_X11_TRUE@am__EXEEXT_4 = test-XOpenDisplay$(EXEEXT)
 am__EXEEXT_5 = test-arrow$(EXEEXT) test-box$(EXEEXT) \
@@ -287,6 +287,9 @@ test_rectangle_LDADD = $(LDADD)
 test_render_SOURCES = test-render.c
 test_render_OBJECTS = test-render.$(OBJEXT)
 test_render_LDADD = $(LDADD)
+test_save_devices_SOURCES = test-save-devices.c
+test_save_devices_OBJECTS = test-save-devices.$(OBJEXT)
+test_save_devices_LDADD = $(LDADD)
 test_save_full_SOURCES = test-save-full.c
 test_save_full_OBJECTS = test-save-full.$(OBJEXT)
 test_save_full_LDADD = $(LDADD)
@@ -379,6 +382,7 @@ test_qtext_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_qtext_extent_DEPENDENCIES = $(LDADD) $(am__DEPENDENCIES_1)
 test_rectangle_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_render_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
+test_save_devices_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_save_full_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_select_device_DEPENDENCIES = $(CPGPLOT_LDADD)
 test_set_line_width_DEPENDENCIES = ../../src/libgiza.la \
@@ -440,7 +444,7 @@ am__depfiles_remade = ./$(DEPDIR)/test-XOpenDisplay.Po \
 	./$(DEPDIR)/test-print-render.Po ./$(DEPDIR)/test-ps-font.Po \
 	./$(DEPDIR)/test-qtext-extent.Po ./$(DEPDIR)/test-qtext.Po \
 	./$(DEPDIR)/test-rectangle.Po ./$(DEPDIR)/test-render.Po \
-	./$(DEPDIR)/test-save-full.Po \
+	./$(DEPDIR)/test-save-devices.Po ./$(DEPDIR)/test-save-full.Po \
 	./$(DEPDIR)/test-select-device.Po \
 	./$(DEPDIR)/test-set-line-width.Po \
 	./$(DEPDIR)/test-sizes-pgplot.Po \
@@ -485,9 +489,9 @@ SOURCES = test-XOpenDisplay.c test-arrow.c test-axis-ends.c \
 	test-png-pgplot.c test-points.c test-print-colours.c \
 	test-print-render.c test-ps-font.c test-qtext.c \
 	test-qtext-extent.c test-rectangle.c test-render.c \
-	test-save-full.c test-select-device.c test-set-line-width.c \
-	test-sizes-pgplot.c test-streamplot.c test-svg.c \
-	test-text-pgplot.c test-unicode.c test-vector.c \
+	test-save-devices.c test-save-full.c test-select-device.c \
+	test-set-line-width.c test-sizes-pgplot.c test-streamplot.c \
+	test-svg.c test-text-pgplot.c test-unicode.c test-vector.c \
 	test-viewport-clip.c test-window.c test-xw-render-shm.c
 DIST_SOURCES = test-XOpenDisplay.c test-arrow.c test-axis-ends.c \
 	test-band.c test-box.c test-box-axes.c test-cairo-device.c \
@@ -506,9 +510,9 @@ DIST_SOURCES = test-XOpenDisplay.c test-arrow.c test-axis-ends.c \
 	test-png-pgplot.c test-points.c test-print-colours.c \
 	test-print-render.c test-ps-font.c test-qtext.c \
 	test-qtext-extent.c test-rectangle.c test-render.c \
-	test-save-full.c test-select-device.c test-set-line-width.c \
-	test-sizes-pgplot.c test-streamplot.c test-svg.c \
-	test-text-pgplot.c test-unicode.c test-vector.c \
+	test-save-devices.c test-save-full.c test-select-device.c \
+	test-set-line-width.c test-sizes-pgplot.c test-streamplot.c \
+	test-svg.c test-text-pgplot.c test-unicode.c test-vector.c \
 	test-viewport-clip.c test-window.c test-xw-render-shm.c
 am__can_run_installinfo = \
   case $$AM_UPDATE_INFO_DIR in \
@@ -921,7 +925,8 @@ auto_ctests = test-format-number test-giza-round test-glyph-fallback \
 	test-print-colours test-print-render test-ps-font \
 	test-box-axes test-cpgbin test-first-text test-cpgvsiz \
 	test-output-files test-colour-limits test-histogram \
-	test-axis-ends test-save-full $(am__append_4)
+	test-axis-ends test-save-full test-save-devices \
+	$(am__append_4)
 noinst_HEADERS = check.h
 
 # Tests that need an X display (use /xw or "?" which defaults to /xw)
@@ -1217,6 +1222,10 @@ test-render$(EXEEXT): $(test_render_OBJECTS) $(test_render_DEPENDENCIES) $(EXTRA
 	$(AM_JOBSERVER)@rm -f test-render$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_render_OBJECTS) $(test_render_LDADD) $(LIBS)
 
+test-save-devices$(EXEEXT): $(test_save_devices_OBJECTS) $(test_save_devices_DEPENDENCIES) $(EXTRA_test_save_devices_DEPENDENCIES) 
+	$(AM_JOBSERVER)@rm -f test-save-devices$(EXEEXT)
+	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_save_devices_OBJECTS) $(test_save_devices_LDADD) $(LIBS)
+
 test-save-full$(EXEEXT): $(test_save_full_OBJECTS) $(test_save_full_DEPENDENCIES) $(EXTRA_test_save_full_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-save-full$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_save_full_OBJECTS) $(test_save_full_LDADD) $(LIBS)
@@ -1325,6 +1334,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-qtext.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-rectangle.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-render.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-save-devices.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-save-full.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-select-device.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-set-line-width.Po@am__quote@ # am--include-marker
@@ -1890,6 +1900,13 @@ test-save-full.log: test-save-full$(EXEEXT)
 	--log-file $$b.log --trs-file $$b.trs \
 	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
 	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test-save-devices.log: test-save-devices$(EXEEXT)
+	@p='test-save-devices$(EXEEXT)'; \
+	b='test-save-devices'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
 test-xw-render-shm.log: test-xw-render-shm$(EXEEXT)
 	@p='test-xw-render-shm$(EXEEXT)'; \
 	b='test-xw-render-shm'; \
@@ -2084,6 +2101,7 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/test-qtext.Po
 	-rm -f ./$(DEPDIR)/test-rectangle.Po
 	-rm -f ./$(DEPDIR)/test-render.Po
+	-rm -f ./$(DEPDIR)/test-save-devices.Po
 	-rm -f ./$(DEPDIR)/test-save-full.Po
 	-rm -f ./$(DEPDIR)/test-select-device.Po
 	-rm -f ./$(DEPDIR)/test-set-line-width.Po
@@ -2195,6 +2213,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/test-qtext.Po
 	-rm -f ./$(DEPDIR)/test-rectangle.Po
 	-rm -f ./$(DEPDIR)/test-render.Po
+	-rm -f ./$(DEPDIR)/test-save-devices.Po
 	-rm -f ./$(DEPDIR)/test-save-full.Po
 	-rm -f ./$(DEPDIR)/test-select-device.Po
 	-rm -f ./$(DEPDIR)/test-set-line-width.Po

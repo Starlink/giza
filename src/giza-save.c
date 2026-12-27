@@ -125,12 +125,17 @@ giza_restore (void)
 }
 
 /**
- * Saves current plot settings
- *
+ * Discards what giza_save has kept, when a device is opened and no other is
+ * open. What is kept on one device can be restored on another.
  */
 void
 _giza_init_save (void)
 {
+  int i;
+
+  for (i = 0; i < GIZA_MAX_DEVICES; i++)
+    if (i != id && Dev[i].deviceOpen)
+      return;
+
   _giza_save_ncalls = 0;
-  return;
 }
