@@ -253,6 +253,9 @@ check_size (void)
 
   CHECK (count_in (corner_box ("q.svg/SVG"), "viewBox=\"0 0 756 561.6\"") == 1);
   CHECK (count_in (corner_box ("v.svg/VSVG"), "viewBox=\"0 0 561.6 756\"") == 1);
+  /* in points, and not in pixels, which are 3/4 of a point */
+  CHECK (count_in ("q.svg", "width=\"756pt\" height=\"561.6pt\"") == 1);
+  CHECK (count_in ("v.svg", "width=\"561.6pt\" height=\"756pt\"") == 1);
 
   /* a size given when the device is opened */
   unlink ("q.ps");
