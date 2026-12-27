@@ -12,7 +12,8 @@ clean-local:
 	-rm -rf test-page-pgplot.dir test-png-pgplot.dir test-sizes-pgplot.dir \
 		test-text-pgplot.dir test-print-colours.dir test-print-render.dir \
 		test-ps-font.dir test-box-axes.dir test-first-text.dir \
-		test-cpgvsiz.dir test-output-files.dir test-write-error.dir
+		test-cpgvsiz.dir test-output-files.dir test-write-error.dir \
+		test-equal-levels.dir
 
 if HAVE_OSXCOCOA
 LDADD += ../../src/libgiza-osxcocoa-main.la
@@ -28,7 +29,7 @@ auto_ctests = test-format-number test-giza-round test-glyph-fallback test-pdf te
 	test-first-text test-cpgvsiz test-output-files test-colour-limits \
 	test-histogram test-axis-ends test-save-full test-save-devices \
 	test-query-user test-trim test-cpgshls test-long-prefix \
-	test-pgplot-defaults test-write-error
+	test-pgplot-defaults test-write-error test-equal-levels
 
 noinst_HEADERS = check.h
 
@@ -71,6 +72,7 @@ test_cpghi2d_LDADD = $(CPGPLOT_LDADD)
 test_cpgscrl_LDADD = $(CPGPLOT_LDADD)
 test_cpgshls_LDADD = $(CPGPLOT_LDADD)
 test_device_names_LDADD = $(CPGPLOT_LDADD)
+test_equal_levels_LDADD = $(CPGPLOT_LDADD)
 test_cpgvsiz_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_first_text_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_output_files_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)

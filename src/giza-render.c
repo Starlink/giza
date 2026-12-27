@@ -111,7 +111,7 @@ _giza_paint_image (cairo_surface_t *image, cairo_extend_t extend,
  *  -valMin        :- The value in data that gets assign the colour corresponding to zero
  *                    on the colour ramp (The ramp is set by giza_set_colour_table)
  *  -valMax        :- The value in data that gets assigned the colour corresponding to one
- *                    on the colour ramp
+ *                    on the colour ramp. Nothing is drawn if it is equal to valMin.
  *  -extend        :- Option for how to deal with image at edges
  *  -filter        :- Option for how to interpolate between pixels (since v1.5)
  *  -affine        :- The affine transformation matrix that will be applied to the data.
@@ -185,6 +185,13 @@ _giza_render (int sizex, int sizey, const double* data, int i1, int i2,
   if (i1 < 0 || i2 < i1 || j1 < 0 || j2 < j1)
     {
       _giza_warning ("giza_render", "Invalid index range, skipping render.");
+      return;
+    }
+  /* as in PGIMAG and PGGRAY, since no value has a place on the colour ramp */
+  if (valMin == valMax)
+    {
+      _giza_warning ("giza_render",
+                  "foreground level = background level, skipping render.");
       return;
     }
   /* Clamp indices to array bounds to avoid OOB reads */
@@ -368,6 +375,12 @@ _giza_render_float (int sizex, int sizey, const float* data, int i1,
     {
       _giza_warning ("giza_render_float",
                   "Invalid index range, skipping render.");
+      return;
+    }
+  if (valMin == valMax)
+    {
+      _giza_warning ("giza_render_float",
+                  "foreground level = background level, skipping render.");
       return;
     }
   /* Clamp indices to array bounds to avoid OOB reads */

@@ -383,8 +383,10 @@ giza_contour_fill (int sizex, int sizey, const double* data, int i1,
     return;
 
   /* sizey is the row count. Cells are addressed with stride sizex.
-   * Like PGCONF, there is no warning if the range is not valid. */
+   * Like PGCONF, there is no warning if the range or the levels are not valid. */
   if (!_giza_check_contour_range (NULL, sizex, sizey, i1, i2, j1, j2))
+    return;
+  if (c1 >= c2)
     return;
 
   cairo_matrix_t mat;
