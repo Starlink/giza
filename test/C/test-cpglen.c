@@ -7,6 +7,7 @@
    xl is the length of the string if drawn horizontally and yl its length if
    drawn vertically, so both are the same distance on the device. */
 #include <cpgplot.h>
+#include <giza.h>
 #include <math.h>
 #include <stdio.h>
 
@@ -62,6 +63,8 @@ main (void)
   float width, height, inches, vpx, vpy, dots;
   int nfail = 0;
 
+  /* the box around text has no margin in Giza's own style of page */
+  giza_set_page_style (GIZA_PAGE_STYLE_GIZA);
   if (cpgopen ("test-cpglen.png/png") <= 0)
     return 1;
 

@@ -480,8 +480,7 @@ static double _giza_text_height = 0.;
 static double _giza_text_depth = 0.;
 
 /* The same along the baseline, from where the text starts: the ends of what is
-   drawn, with the space around each character, but without blanks. Only for
-   PGPLOT's pages, where \b can go back past the start. */
+   drawn, without the space around characters. Only for PGPLOT's pages. */
 static double _giza_text_left = 0.;
 static double _giza_text_right = 0.;
 
@@ -494,11 +493,13 @@ _giza_add_text_extent (double height, double depth)
     _giza_text_depth = depth;
 }
 
-/* Moves the pen while text is measured, from pen_x. On PGPLOT's pages \b can take
-   it back over what has been measured, so the width there is that of the furthest
+/* Moves the pen while text is measured, from pen_x. What is drawn is from left to
+   right, which are the same if it is blank. On PGPLOT's pages \b can take the pen
+   back over what has been measured, so the width there is that of the furthest
    point reached. */
 static void
-_giza_measure_advance (double pen_x, double advance, int blank, double *width)
+_giza_measure_advance (double pen_x, double advance, double left, double right,
+                       double *width)
 {
   if (Dev[id].page.units_per_inch <= 0.)
     {
@@ -506,10 +507,10 @@ _giza_measure_advance (double pen_x, double advance, int blank, double *width)
       return;
     }
 
-  if (!blank)
+  if (left < right)
     {
-      _giza_text_left = MIN (_giza_text_left, pen_x);
-      _giza_text_right = MAX (_giza_text_right, pen_x + advance);
+      _giza_text_left = MIN (_giza_text_left, left);
+      _giza_text_right = MAX (_giza_text_right, right);
     }
   *width = MAX (*width, pen_x + advance);
   cairo_rel_move_to (Dev[id].context, advance, 0.);
@@ -549,9 +550,10 @@ _giza_draw_marker_at_pen (double pen_x, double pen_y,
     }
   else
     {
-      _giza_measure_advance (pen_x, 2. * dx, 0, width);
-      /* markers are taken to stand on the baseline (y increases downwards), but
-       * on PGPLOT's pages to be as high as they are wide */
+      /* markers are taken to be as wide as the space that they have, and to stand on
+       * the baseline (y increases downwards), but on PGPLOT's pages to be as high as
+       * they are wide */
+      _giza_measure_advance (pen_x, 2. * dx, pen_x, pen_x + 2. * dx, width);
       if (Dev[id].page.units_per_inch > 0.)
         _giza_add_text_extent (dx - dy - pen_y, dx + dy + pen_y);
       else
@@ -615,7 +617,8 @@ void _giza_action_get_size (const char *text, double *width, double *height)
     cairo_text_extents (Dev[id].context, text_to_measure, &extents);
     _giza_check_cairo_text_status ("giza_text_extents", text_to_measure);
 
-    _giza_measure_advance (pen_x, extents.x_advance, extents.height <= 0., width);
+    _giza_measure_advance (pen_x, extents.x_advance, pen_x + extents.x_bearing,
+                           pen_x + extents.x_bearing + extents.width, width);
 
     /* y increases downwards. Blanks have a width but nothing is drawn. */
     if (extents.height > 0.)
@@ -631,9 +634,9 @@ void _giza_action_get_size (const char *text, double *width, double *height)
  * (height) and below (depth) the baseline. The depth is negative if all of it
  * is above the baseline, as for a superscript on its own, and the height is
  * negative if all of it is below. Both are zero if nothing is drawn. Left and
- * right are the ends of the box around the text, from where it starts. In Giza's
- * own style they are zero and the width. On PGPLOT's pages, as in grqtxt.f, blanks
- * at the ends are outside it, and both are zero if nothing is drawn.
+ * right are the ends of the text, from where it starts. In Giza's own style they
+ * are zero and the width. On PGPLOT's pages, as in grqtxt.f, they are those of what
+ * is drawn, without the space around it, and both are zero if nothing is.
  *
  * Must be in GIZA_TRANS_IDEN with the current point at the origin.
  */

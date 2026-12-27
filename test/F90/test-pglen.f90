@@ -6,13 +6,16 @@ program test_pglen
 ! Test PGLEN (string length) in all units.
 ! XL is the length of the string if drawn horizontally and YL its length if
 ! drawn vertically, so both are the same distance on the device.
+ use giza, only:giza_set_page_style,giza_page_style_giza
  implicit none
  character(len=*), parameter :: text = 'Hgy'
  real    :: xbox(4), ybox(4), x1, x2, y1, y2, xl, yl, blank
  real    :: width, height, inches, vpx, vpy, dots
- integer :: nfail
+ integer :: nfail, ierr
 
  nfail = 0
+ ! the box around text has no margin in Giza's own style of page
+ ierr = giza_set_page_style(giza_page_style_giza)
  call pgbeg(0, 'test-pglen.png/png', 1, 1)
 
  ! use different scales in x and y, and a reversed axis

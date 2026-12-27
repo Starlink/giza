@@ -976,7 +976,7 @@ check_after_borrowed (const char *device, const char *value)
     }
 }
 
-/* The box of PGQTXT is as high as the ink */
+/* The box of PGQTXT is as high as the ink, and a margin of 4 units above and below */
 static void
 check_borrowed_box (const char *value)
 {
@@ -997,7 +997,7 @@ check_borrowed_box (const char *value)
         cpgscf (font);
         cpgqtxt (100., 300., 0., 0., strings[i], xbox, ybox);
         cpgclos ();
-        height = ybox[1] - ybox[0];
+        height = ybox[1] - ybox[0] - 2. * 4. / 21. * LARGE_CAPITAL;
         CHECK (is_height (drawn_height (value, font, strings[i]), height, height));
       }
 }

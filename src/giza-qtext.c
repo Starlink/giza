@@ -39,8 +39,9 @@
  * Synopsis: Returns the co-ordinates of a box bounding the given string if printed by giza_ptext.
  * The box follows the vertical extent of what is drawn: it includes descenders and subscripts,
  * and does not reach the baseline if all of the text is above it (e.g. a superscript on its own).
- * On a device with GIZA_PAGE_STYLE_PGPLOT blanks at the ends are outside it, and those after the
- * text have no effect on the justification.
+ * On a device with GIZA_PAGE_STYLE_PGPLOT it is PGPLOT's box, which has a margin around what is
+ * drawn. Blanks at the ends are outside it, and those after the text have no effect on the
+ * justification. The four corners are at the start of the text if nothing is drawn.
  *
  * Input:
  *  -x     :- The x-coord of the text in world-coords
@@ -100,6 +101,19 @@ _giza_text_box (double x, double y, double angle, double just, const char *text,
   _giza_set_trans (GIZA_TRANS_IDEN);
   cairo_move_to (Dev[id].context, 0., 0.);
   _giza_measure_text (text, &left, &right, &width, &height, &depth);
+
+  /* grqtxt.f leaves room for the thickness of the lines that it draws with. The room
+   * is in units of its characters' grid at the size of the string, so superscripts,
+   * the font and the line width have no part in it. */
+  if (Dev[id].page.units_per_inch > 0. && left < right)
+    {
+      const double unit = _giza_char_height () / 32.5;
+
+      left -= GIZA_MARGIN_PGPLOT_X * unit;
+      right += GIZA_MARGIN_PGPLOT_X * unit;
+      height += GIZA_MARGIN_PGPLOT_Y * unit;
+      depth += GIZA_MARGIN_PGPLOT_Y * unit;
+    }
 
   double cosangle = cos(angle * GIZA_DEG_TO_RAD);
   double sinangle = sin(angle * GIZA_DEG_TO_RAD);

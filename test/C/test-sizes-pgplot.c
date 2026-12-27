@@ -285,8 +285,8 @@ check_scripts (void)
         cpgscf (font);
         cpgqtxt (TEXT_X, TEXT_Y, 0., 0., scripts[i].string, xbox, ybox);
         cpgclos ();
-        good &= near (ybox[0], TEXT_Y + bottom, TEXT_TOLERANCE)
-          & near (ybox[1], TEXT_Y + top, TEXT_TOLERANCE);
+        good &= near (ybox[0], TEXT_Y + bottom - 4. * TEXT_GRID, TEXT_TOLERANCE)
+          & near (ybox[1], TEXT_Y + top + 4. * TEXT_GRID, TEXT_TOLERANCE);
         if (!good)
           {
             fprintf (stderr, "'%s' in font %d\n", scripts[i].string, font);
@@ -317,9 +317,9 @@ check_scripts (void)
 static void
 check_text_length (void)
 {
-  /* What is before a letter, and how far that moves it in blanks. The box of the
-   * string starts at the letter. In grtext.f \b goes back by the width of the last
-   * character, at the size of the next, each time. */
+  /* What is before a letter, and how far that moves it and its box, in blanks. In
+   * grtext.f \b goes back by the width of the last character, at the size of the next,
+   * each time. */
   static const struct { const char *before; double blanks; } shifts[] = {
     { "", 0. },
     { "  ", 2. },
@@ -338,7 +338,7 @@ check_text_length (void)
   };
   const double y = TEXT_Y;
   box_t box, plain;
-  float blank, letter, length, unused, xbox[4], ybox[4], just;
+  float blank, letter, length, unused, xbox[4], ybox[4], xletter[4], just;
   char string[64];
   int font, i;
 
@@ -354,6 +354,7 @@ check_text_length (void)
           cpgscf (font);
           cpglen (1, " ", &blank, &unused);
           cpglen (1, "H", &letter, &unused);
+          cpgqtxt (TEXT_X, y, 0., 0., "H", xletter, ybox);
           cpglen (1, string, &length, &unused);
           cpgqtxt (TEXT_X, y, 0., 0., string, xbox, ybox);
           cpgclos ();
@@ -361,8 +362,10 @@ check_text_length (void)
 
           good = near (box.x2 - plain.x2, shifts[i].blanks * blank, POINT)
             & near (length - letter, shifts[i].blanks * blank, 0.001)
-            & near (xbox[0], TEXT_X + shifts[i].blanks * blank, 0.001)
-            & near (xbox[3], TEXT_X + length, 0.001);
+            & near (xbox[3] - xletter[3], shifts[i].blanks * blank, 0.001);
+          /* what is before it can be drawn too, and is then a part of the box */
+          if (strchr (shifts[i].before, 'H') == NULL)
+            good &= near (xbox[0] - xletter[0], shifts[i].blanks * blank, 0.001);
           if (!good)
             {
               fprintf (stderr, "'%s' in font %d\n", string, font);
@@ -390,6 +393,126 @@ check_text_length (void)
             }
         }
     }
+}
+
+/* The box of a string, with the page's corner at 0, 0 and in inches */
+static void
+measure_box (int font, float size, float angle, float just, const char *string,
+             float xbox[4], float ybox[4])
+{
+  open_inches ("b.ps/VCPS", size);
+  cpgscf (font);
+  cpgqtxt (TEXT_X, TEXT_Y, angle, just, string, xbox, ybox);
+}
+
+/* grqtxt.f: the box of what is drawn, 5 units of the grid wider at each side and 4
+ * above and below. A unit is that of the string's own size, also for a superscript,
+ * and the font and the line width have no part in it. */
+static void
+check_text_box (void)
+{
+  /* a string, the part of it that has a length for the justification, and the lowest
+   * and highest parts of its box in units above the baseline */
+  static const struct { const char *string, *justified; double bottom, top; } boxes[] = {
+    { "H", "H", -4., 25. },
+    { "  H  ", "  H", -4., 25. },
+    { "\\uH", "\\uH", 12., 35.75 },
+    { "H\\uH\\d", "H\\uH\\d", -4., 35.75 },
+    { "\\dH", "\\dH", -16., 7.75 },
+  };
+  static const struct { const char *string, *justified; } blanks[] = {
+    { "", "" }, { "   ", "" }, { "\\u \\d\\fr", "\\u \\d\\fr" }, { "\\d \\u  ", "\\d \\u" }
+  };
+  static const float angles[] = { 90., 30., -120. };
+  float xbox[4], ybox[4], xflat[4], yflat[4], length, unused, just;
+  int i, j, corner, font, half, line_width;
+
+  for (i = 0; i < (int) (sizeof (boxes) / sizeof (boxes[0])); i++)
+    for (font = 1; font <= 2; font++)
+      for (half = 0; half <= 1; half++)
+        {
+          const char *string = boxes[i].string;
+          const double size = half ? 0.5 * TEXT_SIZE : TEXT_SIZE;
+          const double unit = size * PAGE_CHARACTER / GRID_PER_CHARACTER;
+          box_t ink;
+          int good;
+
+          open_inches ("b.ps/VCPS", size);
+          cpgscf (font);
+          cpgptxt (TEXT_X, TEXT_Y, 0., 0., string);
+          ink = close_and_measure ();
+
+          measure_box (font, size, 0., 0., string, xflat, yflat);
+          good = near (xflat[0], ink.x1 - 5. * unit, POINT)
+            & near (xflat[2], ink.x2 + 5. * unit, POINT)
+            & near (yflat[0], ink.y1 - 4. * unit, POINT)
+            & near (yflat[2], ink.y2 + 4. * unit, POINT)
+            & near (yflat[0], TEXT_Y + boxes[i].bottom * unit, 0.5 * unit)
+            & near (yflat[2], TEXT_Y + boxes[i].top * unit, 0.5 * unit)
+            /* lower left, upper left, upper right, lower right */
+            & near (xflat[1], xflat[0], 1.e-5) & near (xflat[3], xflat[2], 1.e-5)
+            & near (yflat[1], yflat[2], 1.e-5) & near (yflat[3], yflat[0], 1.e-5);
+
+          for (line_width = 10; line_width <= 100; line_width *= 10)
+            {
+              cpgslw (line_width);
+              cpgqtxt (TEXT_X, TEXT_Y, 0., 0., string, xbox, ybox);
+              good &= memcmp (xbox, xflat, sizeof (xbox)) == 0
+                && memcmp (ybox, yflat, sizeof (ybox)) == 0;
+            }
+          cpgclos ();
+
+          /* at an angle it is turned around the start of the string */
+          for (j = 0; j < 3; j++)
+            for (just = 0.; just <= 1.; just += 0.5)
+              {
+                const double c = cos (angles[j] * M_PI / 180.);
+                const double s = sin (angles[j] * M_PI / 180.);
+
+                measure_box (font, size, angles[j], just, string, xbox, ybox);
+                cpglen (1, boxes[i].justified, &length, &unused);
+                cpgclos ();
+                for (corner = 0; corner < 4; corner++)
+                  {
+                    const double along = xflat[corner] - TEXT_X - just * length;
+                    const double up = yflat[corner] - TEXT_Y;
+
+                    good &= near (xbox[corner], TEXT_X + c * along - s * up, 1.e-4)
+                      & near (ybox[corner], TEXT_Y + s * along + c * up, 1.e-4);
+                  }
+              }
+          if (!good)
+            {
+              fprintf (stderr, "box of '%s' in font %d at size %g\n", string, font, size);
+              failures++;
+            }
+        }
+
+  /* going up the page, the box is around what is drawn there */
+  {
+    const box_t ink = measure_text (1, 90., 0., "H\\uH\\d");
+
+    open_inches ("b.ps/VCPS", TEXT_SIZE);
+    cpgqtxt (UPWARD_X, TEXT_Y, 90., 0., "H\\uH\\d", xbox, ybox);
+    cpgclos ();
+    CHECK (near (xbox[0], ink.x2 + 4. * TEXT_GRID, POINT));
+    CHECK (near (ybox[0], ink.y1 - 5. * TEXT_GRID, POINT));
+    CHECK (near (xbox[2], ink.x1 - 4. * TEXT_GRID, POINT));
+    CHECK (near (ybox[2], ink.y2 + 5. * TEXT_GRID, POINT));
+  }
+
+  /* with nothing drawn all four corners are at the start, which for a string of only
+   * blanks is the point that is given */
+  for (i = 0; i < 4; i++)
+    for (just = 0.; just <= 1.; just += 0.5)
+      {
+        measure_box (1, TEXT_SIZE, 90., just, blanks[i].string, xbox, ybox);
+        cpglen (1, blanks[i].justified, &length, &unused);
+        cpgclos ();
+        for (corner = 0; corner < 4; corner++)
+          CHECK (near (xbox[corner], TEXT_X, 1.e-4)
+                 && near (ybox[corner], TEXT_Y - just * length, 1.e-4));
+      }
 }
 
 /* The font has the right size after all that changes the character height, whether
@@ -1145,12 +1268,96 @@ check_png (void)
     }
 }
 
+/* How far a point is inside a box, whose corners go round it clockwise, or outside it
+ * if it is negative */
+static double
+depth_in_box (const float xbox[4], const float ybox[4], double x, double y)
+{
+  double least = 1.e30;
+  int i;
+
+  for (i = 0; i < 4; i++)
+    {
+      const double dx = xbox[(i + 1) % 4] - xbox[i], dy = ybox[(i + 1) % 4] - ybox[i];
+
+      least = MIN (least, ((x - xbox[i]) * dy - (y - ybox[i]) * dx) / hypot (dx, dy));
+    }
+  return least;
+}
+
+/* A white page */
+static void
+open_white_page (float character_height)
+{
+  open_inches ("w.png/PNG", character_height);
+  cpgsfs (1);
+  cpgrect (0., 10., 0., 8.);
+}
+
+/* pgptxt.f and pgmtxt.f fill the box of PGQTXT with the color of PGSTBG. The text is
+ * written in that color, so that nothing else can be seen. */
+static void
+check_text_background (void)
+{
+  static const struct { const char *string; float angle, just; } texts[] = {
+    { "H\\uH\\d", 0., 0. }, { "H\\uH\\d", 90., 0.5 }, { "HgH", 30., 0.5 }, { "\\u \\d ", 30., 0. }
+  };
+  const double pixel = 1. / 85.;
+  float xbox[4], ybox[4];
+  image_t image;
+  int i, row, column, filled;
+
+  for (i = 0; i < 4; i++)
+    {
+      int wrong = 0;
+
+      open_white_page (10.);
+      cpgstbg (0);
+      cpgsci (0);
+      cpgqtxt (5., 3., texts[i].angle, texts[i].just, texts[i].string, xbox, ybox);
+      cpgptxt (5., 3., texts[i].angle, texts[i].just, texts[i].string);
+      image = close_and_load ("w.png");
+
+      filled = 0;
+      for (row = 0; row < image.height; row++)
+        for (column = 0; column < image.width; column++)
+          {
+            const int is_filled = white (image, column, row) < 0.5;
+            const double depth = i == 3 ? -1. :
+              depth_in_box (xbox, ybox, (column + 0.5) * pixel, (row + 0.5) * pixel);
+
+            filled += is_filled;
+            wrong += (depth > pixel && !is_filled) || (depth < -pixel && is_filled);
+          }
+      cairo_surface_destroy (image.surface);
+      if (wrong > 0 || (filled > 0) != (i < 3))
+        {
+          fprintf (stderr, "background of '%s': %d pixels, %d are wrong\n",
+                   texts[i].string, filled, wrong);
+          failures++;
+        }
+    }
+
+  /* pgiden.f and grmker.f do not fill it */
+  open_white_page (5.);
+  cpgstbg (0);
+  cpgiden ();
+  cpgpt1 (5., 3., 'H');
+  image = close_and_load ("w.png");
+  filled = 0;
+  for (row = 0; row < image.height; row++)
+    for (column = 0; column < image.width; column++)
+      filled += white (image, column, row) < 0.5;
+  cairo_surface_destroy (image.surface);
+  CHECK (filled == 0);
+}
+
 /* In Giza's own style the height of a character follows the height of the page
  * and the font, and line styles have Giza's numbers */
 static void
 check_giza_style (void)
 {
-  float xch, wide, tall, x1, x2, y1, y2;
+  float xch, wide, tall, x1, x2, y1, y2, xbox[4], ybox[4], length, unused;
   int ls;
 
   CHECK (giza_set_page_style (GIZA_PAGE_STYLE_GIZA) == 0);
@@ -1168,6 +1375,16 @@ check_giza_style (void)
   cpgsls (3);
   giza_get_line_style (&ls);
   CHECK (ls == GIZA_LS_LONG_DASH);
+
+  /* the box of a string has no margin: its sides are at the ends of the string, and
+   * it is on the baseline */
+  cpgsvp (0., 1., 0., 1.);
+  cpgswin (0., 4., 0., 8.);
+  cpgsch (1.);
+  cpglen (1, "HIH", &length, &unused);
+  cpgqtxt (1., 1., 0., 0., "HIH", xbox, ybox);
+  CHECK (near (xbox[0], 1., 1.e-4) && near (xbox[2], 1. + length, 1.e-4));
+  CHECK (near (ybox[0], 1., 0.002));
   cpgclos ();
   CHECK (giza_set_page_style (GIZA_PAGE_STYLE_PGPLOT) == 0);
 }
@@ -1200,6 +1417,8 @@ main (void)
   check_text ();
   check_scripts ();
   check_text_length ();
+  check_text_box ();
+  check_text_background ();
   check_font_size ();
   check_symbols ();
   check_symbols_on_edges ();

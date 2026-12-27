@@ -30,6 +30,10 @@
  * characters: grtext.f */
 #define GIZA_SCALE_PGPLOT_SCRIPT 0.75
 #define GIZA_SHIFT_PGPLOT_SCRIPT 16.
+/* the margin of the box around text on PGPLOT's pages, in the same units, along the
+ * baseline and across it: grqtxt.f */
+#define GIZA_MARGIN_PGPLOT_X 5.
+#define GIZA_MARGIN_PGPLOT_Y 4.
 #define GIZA_FONT_LEN     24
 
 #include <stddef.h>

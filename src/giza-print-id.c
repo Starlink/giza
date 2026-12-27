@@ -82,11 +82,18 @@ giza_print_id (void)
   _giza_set_trans(GIZA_TRANS_WORLD);
   cairo_device_to_user (Dev[id].context, &x, &y);
 
+  /* pgiden.f does not fill the background of the text */
+  int background;
+  giza_get_text_background(&background);
+  if (Dev[id].page.units_per_inch > 0.)
+    giza_set_text_background(-1);
+
   /* print text at location */
   giza_ptext(x,y,0.,1.,string);
   free(string);
 
   /* reset settings */
+  giza_set_text_background(background);
   _giza_set_trans(oldtrans);
   giza_set_character_height(ch);
 }
