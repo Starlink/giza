@@ -1,14 +1,17 @@
 /* giza - a scientific plotting library built on cairo
  *
- * The numbers that PGBOX writes along an axis: which there are, and where they are.
+ * The numbers, ticks and grid lines of PGBOX: which there are, and where they are.
  *
- * An axis is drawn on a page of its own, and compared with a page on which PGMTXT
- * has written the same numbers one by one. That is done in both page styles.
+ * For the numbers an axis is drawn on a page of its own, and compared with a page on
+ * which PGMTXT has written the same numbers one by one. Ticks and grid lines are found
+ * by the pixels that they color. That is done in both page styles.
  */
 #include "check.h"
 
+#include <cairo/cairo.h>
 #include <cpgplot.h>
 #include <giza.h>
+#include <math.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -27,25 +30,40 @@ typedef struct
 typedef struct
 {
   const char *options; /* without those for the place of the numbers */
-  float first, last;   /* the window */
-  float interval;
+  double first, last;  /* the window */
+  double interval;
   const number_t *numbers; /* the last has no text */
+  int in_double;       /* whether Giza's own functions set the window and draw the box */
 } axis_t;
 
 static const char *const style_names[] = { "Giza's own", "PGPLOT's" };
 static const int styles[] = { GIZA_PAGE_STYLE_GIZA, GIZA_PAGE_STYLE_PGPLOT };
 
-/* A page with an axis that goes along x or y. The numbers of a y axis can be upright. */
+/* A page with an axis that goes along x or y. The other one has zero in the middle, for
+ * option A. */
 static void
 open_page (int vertical, const axis_t *axis)
 {
   CHECK (cpgopen ("a.png/PNG") > 0);
   cpgsch (1.);
   cpgsvp (0.2, 0.8, 0.2, 0.8);
-  if (vertical)
-    cpgswin (0., 1., axis->first, axis->last);
+  if (axis->in_double)
+    giza_set_window (vertical ? -1. : axis->first, vertical ? 1. : axis->last,
+                     vertical ? axis->first : -1., vertical ? axis->last : 1.);
   else
-    cpgswin (axis->first, axis->last, 0., 1.);
+    cpgswin (vertical ? -1. : axis->first, vertical ? 1. : axis->last,
+             vertical ? axis->first : -1., vertical ? axis->last : 1.);
+}
+
+static void
+draw_box (int vertical, const axis_t *axis, const char *options, int nsub)
+{
+  const char *xopt = vertical ? "" : options, *yopt = vertical ? options : "";
+
+  if (axis->in_double)
+    giza_box (xopt, axis->interval, nsub, yopt, axis->interval, nsub);
+  else
+    cpgbox (xopt, axis->interval, nsub, yopt, axis->interval, nsub);
 }
 
 /* Close the page, and return the file, which the caller frees */
@@ -62,7 +80,8 @@ close_page (size_t *size)
   return bytes;
 }
 
-/* Write a number where pgbox.f, or Giza in its own style, does */
+/* Write a number where pgbox.f, or Giza in its own style, does. The numbers of a y axis can
+ * be upright. */
 static void
 write_number (int style, int side, int vertical, int upright, double place, const char *text)
 {
@@ -94,23 +113,27 @@ numbers_are_right (int style, const axis_t *axis)
         snprintf (options, sizeof (options), "%s%s%s", axis->options,
                   side == OTHER ? "M" : "N", upright ? "V" : "");
         open_page (vertical, axis);
-        cpgbox (vertical ? "" : options, axis->interval, 0,
-                vertical ? options : "", axis->interval, 0);
+        draw_box (vertical, axis, options, 0);
         box = close_page (&box_size);
 
         open_page (vertical, axis);
         for (number = axis->numbers; number->text; number++)
-          write_number (style, side, vertical, upright,
-                        (number->value - axis->first) / ((double) axis->last - axis->first),
-                        number->text);
+          {
+            const double place = (number->value - axis->first) / (axis->last - axis->first);
+
+            /* an end in single precision can be just short of its number */
+            write_number (style, side, vertical, upright, fmax (0., fmin (1., place)),
+                          number->text);
+          }
         numbers = close_page (&numbers_size);
 
         if (!box || !numbers || box_size != numbers_size
             || memcmp (box, numbers, box_size) != 0)
           {
-            fprintf (stderr, "%s pages, %s axis from %g to %g, options %s: wrong numbers\n",
+            fprintf (stderr, "%s pages, %s axis from %.10g to %.10g in %s precision,"
+                     " options %s: wrong numbers\n",
                      style_names[style == GIZA_PAGE_STYLE_PGPLOT], vertical ? "y" : "x",
-                     axis->first, axis->last, options);
+                     axis->first, axis->last, axis->in_double ? "double" : "single", options);
             good = 0;
           }
         free (box);
@@ -175,6 +198,299 @@ check_directions (void)
     }
 }
 
+/* A number is written at the end of an axis if it is there but for the errors of single
+ * precision, in which PGPLOT's interface has the window and the interval */
+static void
+check_ends (void)
+{
+  static const number_t fifths[] = {
+    { 0., "0" }, { 0.2, "0.2" }, { 0.4, "0.4" }, { 0.6, "0.6" }, { 0.8, "0.8" }, { 1., "1" },
+    { 0., NULL }
+  };
+  static const number_t fifths_before_one[] = {
+    { 0., "0" }, { 0.2, "0.2" }, { 0.4, "0.4" }, { 0.6, "0.6" }, { 0.8, "0.8" }, { 0., NULL }
+  };
+  static const number_t tenths[] = {
+    { 0., "0" }, { 0.1, "0.1" }, { 0.2, "0.2" }, { 0.3, "0.3" }, { 0., NULL }
+  };
+  static const number_t three_tenths[] = {
+    { 0., "0" }, { 0.3, "0.3" }, { 0.6, "0.6" }, { 0.9, "0.9" }, { 0., NULL }
+  };
+  static const number_t negative[] = {
+    { -0.6, "-0.6" }, { -0.4, "-0.4" }, { -0.2, "-0.2" }, { 0., NULL }
+  };
+  static const number_t between_two_and_ten[] = {
+    { 4., "4" }, { 6., "6" }, { 8., "8" }, { 0., NULL }
+  };
+  static const number_t one_to_five[] = {
+    { 0., "1" }, { 0.301030, "2" }, { 0.698970, "5" }, { 0., NULL }
+  };
+  static const number_t from_14[] = {
+    { -1.4, "-1.4" }, { -1.5, "-1.5" }, { -1.6, "-1.6" }, { -1.7, "-1.7" }, { 0., NULL }
+  };
+  static const number_t two_decades[] = {
+    { 0., "1" }, { 1., "10" }, { 0.301030, "2" }, { 0.698970, "5" }, { 1.301030, "20" },
+    { 1.698970, "50" }, { 0., NULL }
+  };
+  const axis_t axes[] = {
+    { "", 0., 1., 0.2f, fifths },
+    { "", 1., 0., 0.2f, fifths },
+    { "", 0., 1., -0.2f, fifths },
+    { "", 0., 0.3f, 0.1f, tenths },
+    { "", 0.3f, 0., 0.1f, tenths },
+    { "", 0., 0.3, 0.1, tenths, 1 },
+    { "", 0.3, 0., 0.1, tenths, 1 },
+    /* three times the interval is further from the end than half the spacing there */
+    { "", 0., 0.9f, 0.3f, three_tenths },
+    { "", 0.9f, 0., 0.3f, three_tenths },
+    { "", -1.4f, -1.7f, 0., from_14 },
+    { "", -1.7f, -1.4f, 0., from_14 },
+    { "", -0.6f, -0.2f, 0.2f, negative },
+    { "", -0.2f, -0.6f, 0.2f, negative },
+    { "LS", 0., log10f (5.f), 0., one_to_five },
+    { "LS", log10f (5.f), 0., 0., one_to_five },
+    { "LS", -0.1f, 1.9f, 0., two_decades },
+    /* a few times the spacing of single precision before the end, and after the start */
+    { "", 0., 0.9999997f, 0.2f, fifths_before_one },
+    { "", 0.9999997f, 0., 0.2f, fifths_before_one },
+    { "", 2.000001f, 9.999996f, 2., between_two_and_ten },
+    { "", 9.999996f, 2.000001f, 2., between_two_and_ten },
+  };
+  int style, i;
+
+  for (style = 0; style < 2; style++)
+    {
+      CHECK (giza_set_page_style (styles[style]) == 0);
+      for (i = 0; i < (int) (sizeof (axes) / sizeof (axes[0])); i++)
+        CHECK (numbers_are_right (styles[style], &axes[i]));
+    }
+}
+
+enum { TICKS, GRID };
+
+/* The values of an axis where there is a tick, or a grid line: at most max of them */
+static int
+find_lines (int vertical, const axis_t *axis, int nsub, int what, double *values, int max)
+{
+  cairo_surface_t *image;
+  const unsigned char *pixels;
+  int width, height, stride, length, i, across, n = 0, in_line = 0, start = 0;
+  float x1, x2, y1, y2;
+
+  open_page (vertical, axis);
+  draw_box (vertical, axis, axis->options, nsub);
+  cpgqvp (0, &x1, &x2, &y1, &y2);
+  cpgclos ();
+
+  image = cairo_image_surface_create_from_png ("a.png");
+  CHECK (cairo_surface_status (image) == CAIRO_STATUS_SUCCESS);
+  pixels = cairo_image_surface_get_data (image);
+  if (!pixels)
+    return -1;
+  width = cairo_image_surface_get_width (image);
+  height = cairo_image_surface_get_height (image);
+  stride = cairo_image_surface_get_stride (image);
+  length = vertical ? height : width;
+
+  /* ticks are outside the frame, and grid lines are looked for in the middle of it */
+  if (vertical)
+    across = what == GRID ? width / 2 + 7 : (int) (x1 * width) - 4;
+  else
+    across = what == GRID ? height / 2 + 7 : (int) ((1. - y1) * height) + 4;
+
+  for (i = 0; i <= length; i++)
+    {
+      const unsigned char *pixel = NULL;
+      int is_line = 0;
+
+      if (i < length)
+        {
+          pixel = vertical ? pixels + i * stride + 4 * across : pixels + across * stride + 4 * i;
+          is_line = pixel[0] > 60;
+        }
+      if (is_line && !in_line)
+        start = i;
+      if (!is_line && in_line && n < max)
+        {
+          double place = 0.5 * (start + i) / length;
+
+          place = vertical ? (1. - place - y1) / (y2 - y1) : (place - x1) / (x2 - x1);
+          values[n++] = axis->first + place * (axis->last - axis->first);
+        }
+      in_line = is_line;
+    }
+  cairo_surface_destroy (image);
+  return n;
+}
+
+/* Whether lines are at the values expected, and nowhere else */
+static int
+lines_are_right (int style, const axis_t *axis, int nsub, int what)
+{
+  int vertical, good = 1;
+
+  for (vertical = 0; vertical < 2; vertical++)
+    {
+      const double tolerance = 0.005 * fabs (axis->last - axis->first);
+      const number_t *line;
+      double values[100];
+      const int n = find_lines (vertical, axis, nsub, what, values, 100);
+      int i, expected = 0, found = 0;
+
+      for (line = axis->numbers; line->text; line++, expected++)
+        for (i = 0; i < n; i++)
+          if (fabs (values[i] - line->value) < tolerance)
+            {
+              found++;
+              break;
+            }
+      if (n != expected || found != expected)
+        {
+          fprintf (stderr, "%s pages, %s axis from %.10g to %.10g in %s precision, options"
+                   " %s: %d %s, of which %d are right, instead of %d\n",
+                   style_names[style == GIZA_PAGE_STYLE_PGPLOT], vertical ? "y" : "x",
+                   axis->first, axis->last, axis->in_double ? "double" : "single",
+                   axis->options, n,
+                   what == GRID ? "grid lines" : "ticks", found, expected);
+          good = 0;
+        }
+    }
+  return good;
+}
+
+/* Ticks and grid lines at the ends of an axis follow the same rule as the numbers */
+static void
+check_lines (void)
+{
+  static const number_t fifths[] = {
+    { 0., "" }, { 0.2, "" }, { 0.4, "" }, { 0.6, "" }, { 0.8, "" }, { 1., "" }, { 0., NULL }
+  };
+  static const number_t before_one[] = {
+    { 0., "" }, { 0.2, "" }, { 0.4, "" }, { 0.6, "" }, { 0.8, "" }, { 0., NULL }
+  };
+  static const number_t halves[] = {
+    { 0., "" }, { 0.5, "" }, { 1., "" }, { 1.5, "" }, { 2., "" }, { 0., NULL }
+  };
+  /* logarithms of 6 to 10, and of 20 to 50 */
+  static const number_t from_six[] = {
+    { 0.778151, "" }, { 0.845098, "" }, { 0.903090, "" }, { 0.954243, "" }, { 1., "" },
+    { 1.301030, "" }, { 1.477121, "" }, { 1.602060, "" }, { 1.698970, "" }, { 0., NULL }
+  };
+  /* logarithms of 2 to 9, and of the same tenths */
+  static const number_t two_to_nine[] = {
+    { 0.301030, "" }, { 0.477121, "" }, { 0.602060, "" }, { 0.698970, "" }, { 0.778151, "" },
+    { 0.845098, "" }, { 0.903090, "" }, { 0.954243, "" }, { 0., NULL }
+  };
+  static const number_t tenths[] = {
+    { -0.698970, "" }, { -0.522879, "" }, { -0.397940, "" }, { -0.301030, "" },
+    { -0.221849, "" }, { -0.154902, "" }, { -0.096910, "" }, { -0.045757, "" }, { 0., NULL }
+  };
+  static const struct { axis_t axis; int nsub, what; } lines[] = {
+    { { "BTI", 0., 1., 0.2f, fifths }, 0, TICKS },
+    { { "BTI", 1., 0., 0.2f, fifths }, 0, TICKS },
+    { { "BTI", 0., 0.9999997f, 0.2f, before_one }, 0, TICKS },
+    { { "BTI", 0.9999997f, 0., 0.2f, before_one }, 0, TICKS },
+    { { "BTSI", 0., 2., 1., halves }, 2, TICKS },
+    { { "BTSI", 2., 0., 1., halves }, 2, TICKS },
+    { { "BLTSI", 0.7f, 1.75f, 0., from_six }, 0, TICKS },
+    { { "BLTSI", 1.75f, 0.7f, 0., from_six }, 0, TICKS },
+    { { "ABLTSI", 0.2f, 0.98f, 0., two_to_nine }, 0, TICKS },
+    { { "ABLTSI", 0.98f, 0.2f, 0., two_to_nine }, 0, TICKS },
+    { { "ABLTSI", -0.8f, -0.02f, 0., tenths }, 0, TICKS },
+    { { "ABLTSI", -0.02f, -0.8f, 0., tenths }, 0, TICKS },
+    { { "BTG", 0., 1., 0.2f, fifths }, 0, GRID },
+    { { "BTG", 1., 0., 0.2f, fifths }, 0, GRID },
+    { { "BTG", 0., 0.9999997f, 0.2f, before_one }, 0, GRID },
+  };
+  int style, i;
+
+  for (style = 0; style < 2; style++)
+    {
+      CHECK (giza_set_page_style (styles[style]) == 0);
+      for (i = 0; i < (int) (sizeof (lines) / sizeof (lines[0])); i++)
+        CHECK (lines_are_right (styles[style], &lines[i].axis, lines[i].nsub, lines[i].what));
+    }
+}
+
+/* Single precision is coarse beside the ticks of a narrow window at large values. Ticks and
+ * numbers are where they belong all the same, and none is outside the frame. */
+static void
+check_narrow_windows (void)
+{
+  static const struct
+  {
+    double first, last, interval;
+    int nsub;
+    double unit;             /* between two ticks */
+    int first_tick, n_ticks; /* the first one in units, and how many there are */
+    int first_number, number_step, n_numbers, power; /* the numbers, in powers of ten */
+    int only_double;         /* whether single precision cannot hold the window */
+  } windows[] = {
+    /* a day and a quarter of a day from midnight in Julian date */
+    { 2459000.5, 2459001.5, 0., 0, 0.1, 24590005, 11, 24590006, 2, 5, -1 },
+    { 2459000.5, 2459000.75, 0., 0, 0.01, 245900050, 26, 245900050, 5, 6, -2 },
+    /* a day that starts after a tick, by less than the error of single precision */
+    { 2459000.505, 2459001.505, 0., 0, 0.1, 24590006, 10, 24590006, 2, 5, -1, 1 },
+    /* 45 minutes in modified Julian date */
+    { 59000., 59000.03125, 0., 0, 0.002, 29500000, 16, 5900000, 1, 4, -2 },
+    /* seconds from the start of a day in Unix time */
+    { 1766793600., 1766794624., 200., 2, 100., 17667936, 11, 17667936, 2, 6, 2 },
+    /* a spectral line, where single precision moves the first end by 0.0002 */
+    { 6562.7, 6563., 0.1f, 2, 0.05, 131254, 7, 65627, 1, 4, -1 },
+    { 6562.7, 6563., 0., 0, 0.02, 328135, 16, 65627, 1, 4, -1 },
+    { 1000.00008, 1000.00032, 0.0001, 1, 0.0001, 10000001, 3, 10000001, 1, 3, -4, 1 },
+  };
+  int style, in_double, reversed, i, k;
+
+  for (style = 0; style < 2; style++)
+    for (i = 0; i < (int) (sizeof (windows) / sizeof (windows[0])); i++)
+      for (in_double = 0; in_double < 2; in_double++)
+        for (reversed = 0; reversed < 2; reversed++)
+          {
+            const int n_ticks = windows[i].n_ticks, n_numbers = windows[i].n_numbers;
+            const double ends[] = {
+              in_double ? windows[i].first : (float) windows[i].first,
+              in_double ? windows[i].last : (float) windows[i].last
+            };
+            axis_t axis = { "", ends[reversed], ends[!reversed], windows[i].interval, NULL,
+                            in_double };
+            number_t ticks[30], numbers[10];
+            char text[10][40];
+
+            if (windows[i].only_double && !in_double)
+              continue;
+            CHECK (giza_set_page_style (styles[style]) == 0);
+
+            for (k = 0; k < n_ticks; k++)
+              {
+                ticks[k].value = (windows[i].first_tick + k) * windows[i].unit;
+                ticks[k].text = "";
+              }
+            ticks[n_ticks].text = NULL;
+            axis.numbers = ticks;
+            axis.options = "BTSI";
+            CHECK (lines_are_right (styles[style], &axis, windows[i].nsub, TICKS));
+
+            for (k = 0; k < n_numbers; k++)
+              {
+                const int place = reversed ? n_numbers - 1 - k : k;
+                const int number = windows[i].first_number + place * windows[i].number_step;
+
+                giza_format_number (number, windows[i].power, GIZA_NUMBER_FORMAT_AUTO,
+                                    text[k], sizeof (text[k]));
+                /* a step that is given in single precision is not exactly 0.1 */
+                numbers[k].value = windows[i].interval != 0.
+                                   ? number / windows[i].number_step * windows[i].interval
+                                   : number * pow (10., windows[i].power);
+                numbers[k].text = text[k];
+              }
+            numbers[n_numbers].text = NULL;
+            axis.numbers = numbers;
+            axis.options = "";
+            CHECK (numbers_are_right (styles[style], &axis));
+          }
+}
+
 int
 main (void)
 {
@@ -192,5 +508,8 @@ main (void)
     }
 
   check_directions ();
+  check_ends ();
+  check_lines ();
+  check_narrow_windows ();
   return failures != 0;
 }

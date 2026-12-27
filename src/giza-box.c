@@ -33,8 +33,90 @@
 #include "giza-tick-private.h"
 #include "giza-pgplot-text-private.h"
 #include "giza.h"
+#include <float.h>
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
+
+/* An axis of the box, from the lower end of the window to the upper one */
+typedef struct
+{
+  double min, max;
+  double lowest, highest;  /* tick that counts as on the axis */
+} box_axis_t;
+
+/* The largest error of a number that was given in single precision: half the spacing */
+static double
+_giza_float_error (double x)
+{
+  int exponent;
+
+  if (x == 0.)
+    return 0.;
+  frexp (x, &exponent);
+  return ldexp (FLT_EPSILON, exponent - 2);
+}
+
+/**
+ * Prepares to find the ticks, grid lines and numbers of an axis: those inside the window,
+ * with both ends.
+ *
+ * PGPLOT's interface has the window and the interval in single precision, where 6562.7 is
+ * 6562.7002, and the tick at 6562.7 is just outside. A tick counts as on the end if the
+ * errors of single precision can explain how far outside it is: the error of the end, and
+ * that of the interval for each interval from zero to there. They are much larger than the
+ * errors of the calculation itself, where 3 * 0.1 is a little more than 0.3.
+ *
+ * In double precision a window can be so narrow, such as a day of a Julian date, that these
+ * errors are as large as the window. So they count up to a fiftieth of the distance between
+ * two ticks. A tick that is moved to the end by so little does not look out of place, and a
+ * window in single precision needs that much if its values are some 10000 times its width.
+ *
+ * Input:
+ *  -interval_error :- the relative error of the interval, 0 if it is exact
+ *  -spacing        :- the smallest distance between two ticks
+ */
+static void
+_giza_set_box_axis (box_axis_t *axis, double min, double max,
+                    double interval_error, double spacing)
+{
+  const double limit = 0.02 * spacing;
+
+  axis->min = min;
+  axis->max = max;
+  axis->lowest = min - fmin (limit, _giza_float_error (min) + interval_error * fabs (min));
+  axis->highest = max + fmin (limit, _giza_float_error (max) + interval_error * fabs (max));
+}
+
+/* Whether a tick is on the axis. One that is on an end is moved to it, as nothing is drawn
+ * outside the frame. */
+static int
+_giza_tick_is_on_axis (const box_axis_t *axis, double *value)
+{
+  if (*value < axis->lowest || *value > axis->highest)
+    return 0;
+  *value = fmax (axis->min, fmin (axis->max, *value));
+  return 1;
+}
+
+/* The multiples of an interval that can be on the axis. The first can be before it, as there
+ * can be ticks after a power of ten that is not on the axis itself. */
+static void
+_giza_get_multiples (const box_axis_t *axis, double interval, int *i1, int *i2)
+{
+  const double first = floor (axis->lowest / interval);
+  const double last = floor (axis->highest / interval);
+
+  /* none if there are too many to count, or if the interval is zero, as giza_round makes it
+   * for a very narrow window */
+  *i1 = 1;
+  *i2 = 0;
+  if (first > INT_MIN && last < INT_MAX)
+    {
+      *i1 = (int) first;
+      *i2 = (int) last;
+    }
+}
 
 /**
  * Drawing: giza_box
@@ -105,6 +187,8 @@ giza_box (const char *xopt, double xtick, int nxsub,
 
   double xintervalMaj, xintervalMin, xval, xratio;
   double yintervalMaj, yintervalMin, yval, yratio;
+  double xerror = 0., yerror = 0.; /* relative, of an interval from the caller */
+  box_axis_t xaxis, yaxis;
   int nMinTicksx, major;
   int nMinTicksy;
   double majTickL, subTickL, currentTickL;
@@ -363,19 +447,23 @@ giza_box (const char *xopt, double xtick, int nxsub,
     }
   else
     {
-      xintervalMaj = xtick;
+      /* only the size of the interval matters, as in PGPLOT */
+      xintervalMaj = fabs (xtick);
+      xerror = _giza_float_error (xtick) / xintervalMaj;
       nMinTicksx = nxsub;
-      if (nxsub < 1 || !xdraw_minticks)
-       nMinTicksx = 1;
     }
+  if (nMinTicksx < 1 || !xdraw_minticks)
+    nMinTicksx = 1;
   xintervalMin = xintervalMaj / (double) nMinTicksx;
+  _giza_set_box_axis (&xaxis, Win.xmin, Win.xmax, xerror,
+                      xdraw_log ? 1. - logTab[8] : xintervalMin);
 
   /* Only enter tick drawing if (1) any of the ticks/grid must be drawn AND
      (2) at least one of top, bottom or axis must be drawn because the ticks
      can only be drawn on any/all of these lines */
   if ((xdraw_majticks || xdraw_minticks || xdraw_grid) && (xdraw_axis || xdraw_bottom || xdraw_top))
     {
-      _giza_tick_intervals (Win.xmin, Win.xmax, xintervalMin, &i1, &i2);
+      _giza_get_multiples (&xaxis, xintervalMin, &i1, &i2);
       jmax = 0;
       if (xdraw_log)
        jmax = 8;
@@ -393,7 +481,7 @@ giza_box (const char *xopt, double xtick, int nxsub,
               xval = (i + logTab[j]) * xintervalMin;
 
               /* don't draw over axis or outside the box */
-              if ((xdraw_axis && (i == 0)) || (xval >= Win.xmax) || (xval <= Win.xmin))
+              if ((xdraw_axis && i == 0 && j == 0) || !_giza_tick_is_on_axis (&xaxis, &xval))
                 continue;
               /* are we supposed to draw this tick anyway? */
               if ( !((major && xdraw_majticks) || xdraw_minticks) )
@@ -437,18 +525,18 @@ giza_box (const char *xopt, double xtick, int nxsub,
   /* X labels */
   if (xdraw_labels)
     {
-      _giza_tick_intervals (Win.xmin, Win.xmax, xintervalMaj, &i1, &i2);
+      _giza_get_multiples (&xaxis, xintervalMaj, &i1, &i2);
 
       for (i = i1; i <= i2; i++)
        {
          xval = i * xintervalMaj;
-         xratio = (xval - win_x_left) / (win_x_right - win_x_left);
           /* don't draw label if outside frame */
-         if (xratio < 0. || xratio > 1.)
+         if (!_giza_tick_is_on_axis (&xaxis, &xval))
             continue;
+         xratio = (xval - win_x_left) / (win_x_right - win_x_left);
           if (xdraw_log)
             {
-              _giza_format_log_tick (_giza_nint (xval), xnumber_format, tmp, sizeof(tmp));
+              _giza_format_log_tick (i, xnumber_format, tmp, sizeof(tmp));
             }
           else
             {
@@ -467,17 +555,16 @@ giza_box (const char *xopt, double xtick, int nxsub,
   if (xdraw_labels && xdraw_log && (Win.xmax - Win.xmin < 2.)
       && (xdraw_minticks || !_giza_text_is_pgplot ()))
     {
-      _giza_tick_intervals (Win.xmin, Win.xmax, xintervalMin, &i1, &i2);
-      for (i = i1 - 1; i <= i2; i++)
+      _giza_get_multiples (&xaxis, xintervalMin, &i1, &i2);
+      for (i = i1; i <= i2; i++)
        {
          for (j = 1; j <= 4; j += 3)
            {
              xval = (i + logTab[j]) * xintervalMin;
-             if (xval <= Win.xmax && xval >= Win.xmin)
+             if (_giza_tick_is_on_axis (&xaxis, &xval))
               {
                 xratio = (xval - win_x_left) / (win_x_right - win_x_left);
-                xval = pow (10, xval);
-                giza_format_number (j+1, _giza_nint (i * xintervalMin), xnumber_format, tmp, sizeof(tmp));
+                giza_format_number (j+1, i, xnumber_format, tmp, sizeof(tmp));
 
                   if (xlabel_unconventional)
                     giza_annotate ("T", disp_top, xratio, 0.5, tmp);
@@ -515,17 +602,21 @@ giza_box (const char *xopt, double xtick, int nxsub,
     }
   else
     {
-      yintervalMaj = ytick;
+      /* only the size of the interval matters, as in PGPLOT */
+      yintervalMaj = fabs (ytick);
+      yerror = _giza_float_error (ytick) / yintervalMaj;
       nMinTicksy = nysub;
-      if (nysub < 1 || !ydraw_minticks)
-       nMinTicksy = 1;
     }
+  if (nMinTicksy < 1 || !ydraw_minticks)
+    nMinTicksy = 1;
   yintervalMin = yintervalMaj / (double) nMinTicksy;
+  _giza_set_box_axis (&yaxis, Win.ymin, Win.ymax, yerror,
+                      ydraw_log ? 1. - logTab[8] : yintervalMin);
 
   /* Draw y ticks (see above under x ticks) */
   if ((ydraw_majticks || ydraw_minticks || ydraw_grid) && (ydraw_axis || ydraw_left || ydraw_right))
     {
-      _giza_tick_intervals (Win.ymin, Win.ymax, yintervalMin, &i1, &i2);
+      _giza_get_multiples (&yaxis, yintervalMin, &i1, &i2);
       jmax = 0;
       if (ydraw_log)
        jmax = 8;
@@ -541,7 +632,7 @@ giza_box (const char *xopt, double xtick, int nxsub,
               yval = (i + logTab[j]) * yintervalMin;
 
               /* don't draw over the axis or outside the box */
-              if ((ydraw_axis && (i == 0)) || yval >= Win.ymax || yval <= Win.ymin)
+              if ((ydraw_axis && i == 0 && j == 0) || !_giza_tick_is_on_axis (&yaxis, &yval))
                 continue;
 
               if ( !((major && ydraw_majticks) || ydraw_minticks) )
@@ -584,18 +675,18 @@ giza_box (const char *xopt, double xtick, int nxsub,
   /* Label Y */
   if (ydraw_labels)
     {
-      _giza_tick_intervals (Win.ymin, Win.ymax, yintervalMaj, &i1, &i2);
+      _giza_get_multiples (&yaxis, yintervalMaj, &i1, &i2);
 
       for (i = i1; i <= i2; i++)
        {
          yval = i * yintervalMaj;
-         yratio = (yval - win_y_bottom) / (win_y_top - win_y_bottom);
           /* don't draw label if outside frame */
-         if (yratio < 0. || yratio > 1.)
+         if (!_giza_tick_is_on_axis (&yaxis, &yval))
             continue;
+         yratio = (yval - win_y_bottom) / (win_y_top - win_y_bottom);
           if (ydraw_log)
             {
-              _giza_format_log_tick (_giza_nint (yval), ynumber_format, tmp, sizeof(tmp));
+              _giza_format_log_tick (i, ynumber_format, tmp, sizeof(tmp));
             }
           else
             {
@@ -623,17 +714,16 @@ giza_box (const char *xopt, double xtick, int nxsub,
   if (ydraw_labels && ydraw_log && (Win.ymax - Win.ymin < 2.)
       && (ydraw_minticks || !_giza_text_is_pgplot ()))
     {
-      _giza_tick_intervals (Win.ymin, Win.ymax, yintervalMin, &i1, &i2);
-      for (i = i1 - 1; i <= i2; i++)
+      _giza_get_multiples (&yaxis, yintervalMin, &i1, &i2);
+      for (i = i1; i <= i2; i++)
        {
          for (j = 1; j <= 4; j += 3)
            {
              yval = (i + logTab[j]) * yintervalMin;
-             if (yval <= Win.ymax && yval >= Win.ymin)
+             if (_giza_tick_is_on_axis (&yaxis, &yval))
               {
                 yratio = (yval - win_y_bottom) / (win_y_top - win_y_bottom);
-                yval = pow (10, yval);
-                giza_format_number (j+1, _giza_nint (i*yintervalMin), ynumber_format, tmp, sizeof(tmp));
+                giza_format_number (j+1, i, ynumber_format, tmp, sizeof(tmp));
 
                   if (ylabel_unconventional)
                     {
