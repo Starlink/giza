@@ -491,6 +491,43 @@ test_names (void)
   unsetenv ("PGPLOT_DIR");
 }
 
+/* A color with a component outside 0 to 1 is refused, as in grscr.f, and in
+ * Giza's own style the component is limited */
+static void
+test_outside_range (void)
+{
+  static const float outside[][3] = {
+    { 1.004f, 0.5f, 0.5f }, { 0.5f, -0.01f, 0.5f }, { 0.5f, 0.5f, 2.f },
+    { 0.5f, NAN, 0.5f }
+  };
+  const int n = sizeof (outside) / sizeof (outside[0]);
+  char *warnings;
+  int i;
+
+  open_device (COLOUR "/CPS");
+  cpgscr (20, 0.25f, 0.5f, 0.75f);
+  catch_warnings ();
+  for (i = 0; i < n; i++)
+    {
+      cpgscr (20, outside[i][0], outside[i][1], outside[i][2]);
+      CHECK (is_colour (20, 0.25, 0.5, 0.75));
+    }
+  cpgscr (20, 0.f, 1.f, 0.f);
+  CHECK (is_colour (20, 0., 1., 0.));
+  warnings = caught_warnings ();
+  CHECK (count (warnings, "giza_set_colour_representation") == n);
+  CHECK (count (warnings, "\n") == n);
+  free (warnings);
+  cpgclos ();
+
+  CHECK (giza_set_page_style (GIZA_PAGE_STYLE_GIZA) == 0);
+  open_device (COLOUR "/CPS");
+  cpgscr (20, 1.004f, 0.5f, -0.01f);
+  CHECK (is_colour (20, 1., 0.5, 0.));
+  cpgclos ();
+  CHECK (giza_set_page_style (GIZA_PAGE_STYLE_PGPLOT) == 0);
+}
+
 /* In Giza's own style there is no monochrome device */
 static void
 test_giza_style (void)
@@ -576,6 +613,7 @@ main (void)
   test_two_devices ();
   test_background ();
   test_names ();
+  test_outside_range ();
   test_giza_style ();
   test_file ();
   return failures != 0;

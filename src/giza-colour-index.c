@@ -191,7 +191,8 @@ giza_get_colour_index (int *ci)
  *   -green  :- The green component of the colour (between 0 and 1).
  *   -blue  :- The blue component of the colour (between 0 and 1).
  *
- * A component that is not between 0 and 1 is set to the nearer of the two.
+ * A component that is not between 0 and 1 is set to the nearer of the two. On a
+ * device with PGPLOT's page there is a warning, and the colour is not set.
  */
 void
 giza_set_colour_representation (int ci, double red, double green, double blue)
@@ -226,7 +227,9 @@ giza_set_colour_representation_float (int ci, float red, float green, float blue
  *   -blue  :- The blue component of the colour (between 0 and 1).
  *   -alpha :- The alpha used when drawing with this colour index (between 0 and 1).
  *
- * A component that is not between 0 and 1 is set to the nearer of the two.
+ * A component that is not between 0 and 1 is set to the nearer of the two. On a
+ * device with PGPLOT's page there is a warning if one of the first three is
+ * not, and the colour is not set.
  */
 void
 giza_set_colour_representation_alpha (int ci, double red, double green,
@@ -234,6 +237,15 @@ giza_set_colour_representation_alpha (int ci, double red, double green,
 {
   if (!_giza_check_device_open ("giza_set_colour_representation"))
     return;
+
+  if (Dev[id].page.units_per_inch > 0.
+      && !(red >= 0. && red <= 1. && green >= 0. && green <= 1.
+           && blue >= 0. && blue <= 1.))
+    {
+      _giza_warning ("giza_set_colour_representation",
+                   "Components are not between 0 and 1, colour representation not set");
+      return;
+    }
 
   if (ci < GIZA_COLOUR_INDEX_MIN || ci > GIZA_COLOUR_INDEX_MAX)
     {
