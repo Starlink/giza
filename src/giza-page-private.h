@@ -33,6 +33,7 @@ typedef struct {
   int erased;                        /* the page has been erased, so it is output if blank */
   int rotated;                       /* landscape PostScript */
   int full_bbox;                     /* PGPLOT_PS_BBOX=MAX */
+  int gray;                          /* PS and VPS, unless PGPLOT_PS_COLOR is set */
 } giza_page_t;
 
 /* Buffer size for the name of a page's file: a prefix, an extension

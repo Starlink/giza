@@ -24,9 +24,33 @@
 
 #include "giza-colour-private.h"
 #include "giza-private.h"
+#include "giza-drivers-private.h"
 #include <giza.h>
 #include <stdio.h>
 #include <stdlib.h>
+
+/* The colors that psdriv.f starts with: RINIT, GINIT and BINIT, and for a
+ * monochrome device SHADE */
+static void
+_giza_set_print_palette (void)
+{
+  static const double colours[16][3] = {
+    {1.00, 1.00, 1.00}, {0.00, 0.00, 0.00}, {1.00, 0.00, 0.00}, {0.00, 1.00, 0.00},
+    {0.00, 0.00, 1.00}, {0.00, 1.00, 1.00}, {1.00, 0.00, 1.00}, {1.00, 1.00, 0.00},
+    {1.00, 0.50, 0.00}, {0.50, 1.00, 0.00}, {0.00, 1.00, 0.50}, {0.00, 0.50, 1.00},
+    {0.50, 0.00, 1.00}, {1.00, 0.00, 0.50}, {0.33, 0.33, 0.33}, {0.67, 0.67, 0.67}
+  };
+  int ci;
+
+  for (ci = 0; ci < 16; ci++)
+    {
+      if (Dev[id].page.gray && ci >= 2 && ci <= 13)
+        giza_set_colour_representation (ci, 0., 0., 0.);
+      else
+        giza_set_colour_representation (ci, colours[ci][0], colours[ci][1],
+                                        colours[ci][2]);
+    }
+}
 
 /**
  * Settings: giza_set_colour_palette
@@ -44,7 +68,9 @@
  *
  * Available palette options:
  *  -0 or GIZA_COLOUR_PALETTE_DEFAULT :- default giza palette
- *  -1 or GIZA_COLOUR_PALETTE_PGPLOT  :- default PGPLOT palette
+ *  -1 or GIZA_COLOUR_PALETTE_PGPLOT  :- default PGPLOT palette. On a print
+ *     device with GIZA_PAGE_STYLE_PGPLOT it is that of PGPLOT's PostScript
+ *     driver, in which most colours of /PS and /VPS are black
  *  -2 to 4 :- various experimental line palettes
  *  -5 :- colourblind safe palette from https://jfly.uni-koeln.de/color/
  *  -6 :- optimum palette from http://web.media.mit.edu/~wad/color/palette.html
@@ -56,6 +82,8 @@ void
 giza_set_colour_palette (int palette)
 {
   int nlinecolours;
+  /* PGPLOT's page on paper, and not as an image of a screen */
+  const int print = Dev[id].page.units_per_inch > 0. && !Dev[id].page.raster;
 
   char *text = getenv ("GIZA_PALETTE");
   if(text)
@@ -74,6 +102,12 @@ giza_set_colour_palette (int palette)
   switch(palette)
   {
     case GIZA_COLOUR_PALETTE_PGPLOT:
+       if (print)
+         {
+           _giza_set_print_palette ();
+           nlinecolours = 16;
+           break;
+         }
     /* Classic PGPLOT: index 0 = background (black), 1 = foreground (white) */
        giza_set_colour_representation (0,0.0,0.0,0.0);
        giza_set_colour_representation (1,1.0,1.0,1.0);
@@ -224,4 +258,25 @@ giza_set_colour_palette (int palette)
    */
   giza_set_colour_index_range(nlinecolours,GIZA_COLOUR_INDEX_MAX);
 
+}
+
+/**
+ * Sets the colors that a device opened by PGOPEN or cpgopen starts with. They
+ * are PGPLOT's, in black on white in a vector file, as on paper, and in white
+ * on black on a screen or an image of one.
+ */
+void
+_giza_init_pgplot_colours (void)
+{
+  const int screen = Dev[id].isInteractive || Dev[id].type == GIZA_DEVICE_NULL
+    || Dev[id].type == GIZA_DEVICE_PNG || Dev[id].type == GIZA_DEVICE_MP4;
+  const double background = screen ? 0. : 1.;
+  const double foreground = 1. - background;
+
+  giza_set_colour_palette (GIZA_COLOUR_PALETTE_PGPLOT);
+  giza_set_colour_representation (GIZA_BACKGROUND_COLOUR,
+                                  background, background, background);
+  giza_set_colour_representation (GIZA_FOREGROUND_COLOUR,
+                                  foreground, foreground, foreground);
+  _giza_draw_new_background ();
 }

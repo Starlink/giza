@@ -1,6 +1,7 @@
 !
 ! The style of page, set from Fortran: the names that PGOPEN gives to files,
-! the size of the view surface, and the changes that PGPAP makes
+! the size of the view surface, the changes that PGPAP makes, and the colors
+! that PGOPEN sets
 !
 program test_page_style
  use giza, only:giza_set_page_style,giza_get_page_style,giza_page_style_giza,giza_page_style_pgplot
@@ -27,6 +28,10 @@ program test_page_style
  call check_line_width(201, 201., 201)
  call check_line_width(0, 1., 1)       ! invalid
  call check_line_width(202, 1., 1)
+ call check_colours('page-style-d.ps/CPS', (/1., 0./), (/1., 0., 0./), 0.33)
+ call check_colours('page-style-d.ps/PS', (/1., 0./), (/0., 0., 0./), 0.33)
+ call check_colours('test-page-style.svg/SVG', (/1., 0./), (/1., 0., 0./), 0.33)
+ call check_colours('page-style-d.png/PNG', (/0., 1./), (/1., 0., 0./), 0.333)
 
  ierr = giza_set_page_style(giza_page_style_giza)
  call check(ierr == 0, 'set Giza style')
@@ -162,5 +167,29 @@ contains
   call check(lw_out == returned, 'line width returned')
 
  end subroutine check_line_width
+
+ ! the levels of colors 0 and 1, which are grays, color 2, and the level of 14
+ subroutine check_colours(device, levels, red, dark)
+  character(len=*), intent(in) :: device
+  real, intent(in) :: levels(2), red(3), dark
+  integer, external :: PGOPEN
+  real :: rgb(3)
+  integer :: i
+
+  if (PGOPEN(device) <= 0) then
+     call check(.false., 'open '//device)
+     return
+  endif
+  do i=0,1
+     call PGQCR(i, rgb(1), rgb(2), rgb(3))
+     call check(all(abs(rgb - levels(i+1)) < 1.e-5), 'color 0 or 1 of '//device)
+  enddo
+  call PGQCR(2, rgb(1), rgb(2), rgb(3))
+  call check(all(abs(rgb - red) < 1.e-5), 'color 2 of '//device)
+  call PGQCR(14, rgb(1), rgb(2), rgb(3))
+  call check(all(abs(rgb - dark) < 1.e-5), 'color 14 of '//device)
+  call PGCLOS
+
+ end subroutine check_colours
 
 end program test_page_style

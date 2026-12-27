@@ -32,6 +32,7 @@
 #include "giza.h"
 #include "giza-private.h"
 #include "giza-drivers-private.h"
+#include "giza-colour-private.h"
 #include "giza-io-private.h" /* for _giza_error() */
 #include "giza-line-style-private.h"
 #include "giza-driver-xw-private.h"
@@ -757,33 +758,7 @@ int cpgopen(const char *device)
   giza_get_page_style(&style);
   int pgopen = giza_open_device(device, style == GIZA_PAGE_STYLE_PGPLOT ? "pgplot" : "giza");
   if (pgopen > 0)
-    {
-      char is_hardcopy[16];
-      int len = sizeof(is_hardcopy);
-      giza_set_colour_palette(GIZA_COLOUR_PALETTE_PGPLOT);
-      giza_query_device("hardcopy", is_hardcopy, &len);
-      if (strcmp(is_hardcopy, "YES") != 0
-          || Dev[id].type == GIZA_DEVICE_NULL
-          || Dev[id].type == GIZA_DEVICE_PNG || Dev[id].type == GIZA_DEVICE_MP4)
-        {
-          /* interactive devices, null device, and raster files: PGPLOT screen
-           * convention (black background, white foreground - matching
-           * PGPLOT's PNG driver, which renders white-on-black like /xw) */
-          giza_set_colour_representation(GIZA_BACKGROUND_COLOUR, 0., 0., 0.);
-          giza_set_colour_representation(GIZA_FOREGROUND_COLOUR, 1., 1., 1.);
-          _giza_draw_new_background();
-        }
-      else
-        {
-          /* vector hardcopy (ps/eps/pdf/svg): PGPLOT paper convention -
-           * white background with BLACK foreground, as the classic PS
-           * driver. Without this the PGPLOT palette leaves the foreground
-           * white on giza's white page: invisible ink */
-          giza_set_colour_representation(GIZA_BACKGROUND_COLOUR, 1., 1., 1.);
-          giza_set_colour_representation(GIZA_FOREGROUND_COLOUR, 0., 0., 0.);
-          _giza_draw_new_background();
-        }
-    }
+    _giza_init_pgplot_colours ();
   return pgopen;
 }
 

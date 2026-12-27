@@ -128,6 +128,7 @@ am__EXEEXT_2 = test-format-number$(EXEEXT) test-giza-round$(EXEEXT) \
 	test-device-names$(EXEEXT) test-page-pgplot$(EXEEXT) \
 	test-select-device$(EXEEXT) test-png-pgplot$(EXEEXT) \
 	test-sizes-pgplot$(EXEEXT) test-text-pgplot$(EXEEXT) \
+	test-print-colours$(EXEEXT) test-print-render$(EXEEXT) \
 	test-colour-limits$(EXEEXT) $(am__EXEEXT_1)
 @HAVE_CAIRO_XLIB_TRUE@am__EXEEXT_3 = test-cairo-xw$(EXEEXT)
 @HAVE_X11_TRUE@am__EXEEXT_4 = test-XOpenDisplay$(EXEEXT)
@@ -248,6 +249,10 @@ test_png_pgplot_OBJECTS = test-png-pgplot.$(OBJEXT)
 test_points_SOURCES = test-points.c
 test_points_OBJECTS = test-points.$(OBJEXT)
 test_points_LDADD = $(LDADD)
+test_print_colours_SOURCES = test-print-colours.c
+test_print_colours_OBJECTS = test-print-colours.$(OBJEXT)
+test_print_render_SOURCES = test-print-render.c
+test_print_render_OBJECTS = test-print-render.$(OBJEXT)
 test_qtext_SOURCES = test-qtext.c
 test_qtext_OBJECTS = test-qtext.$(OBJEXT)
 test_qtext_LDADD = $(LDADD)
@@ -332,6 +337,9 @@ test_pggray_DEPENDENCIES = $(CPGPLOT_LDADD)
 test_png_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_png_pgplot_DEPENDENCIES = $(CPGPLOT_LDADD) $(am__DEPENDENCIES_1)
 test_points_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
+test_print_colours_DEPENDENCIES = $(CPGPLOT_LDADD)
+test_print_render_DEPENDENCIES = $(CPGPLOT_LDADD) \
+	$(am__DEPENDENCIES_1)
 test_qtext_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_qtext_extent_DEPENDENCIES = $(LDADD) $(am__DEPENDENCIES_1)
 test_rectangle_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
@@ -387,6 +395,8 @@ am__depfiles_remade = ./$(DEPDIR)/test-XOpenDisplay.Po \
 	./$(DEPDIR)/test-page-semantics.Po ./$(DEPDIR)/test-pdf.Po \
 	./$(DEPDIR)/test-pggray.Po ./$(DEPDIR)/test-png-pgplot.Po \
 	./$(DEPDIR)/test-png.Po ./$(DEPDIR)/test-points.Po \
+	./$(DEPDIR)/test-print-colours.Po \
+	./$(DEPDIR)/test-print-render.Po \
 	./$(DEPDIR)/test-qtext-extent.Po ./$(DEPDIR)/test-qtext.Po \
 	./$(DEPDIR)/test-rectangle.Po ./$(DEPDIR)/test-render.Po \
 	./$(DEPDIR)/test-select-device.Po \
@@ -428,10 +438,11 @@ SOURCES = test-XOpenDisplay.c test-arrow.c test-band.c test-box.c \
 	test-mirrored-window.c test-no-window-device.c \
 	test-openclose.c test-page-pgplot.c test-page-semantics.c \
 	test-pdf.c test-pggray.c test-png.c test-png-pgplot.c \
-	test-points.c test-qtext.c test-qtext-extent.c \
-	test-rectangle.c test-render.c test-select-device.c \
-	test-set-line-width.c test-sizes-pgplot.c test-streamplot.c \
-	test-svg.c test-text-pgplot.c test-unicode.c test-vector.c \
+	test-points.c test-print-colours.c test-print-render.c \
+	test-qtext.c test-qtext-extent.c test-rectangle.c \
+	test-render.c test-select-device.c test-set-line-width.c \
+	test-sizes-pgplot.c test-streamplot.c test-svg.c \
+	test-text-pgplot.c test-unicode.c test-vector.c \
 	test-viewport-clip.c test-window.c test-xw-render-shm.c
 DIST_SOURCES = test-XOpenDisplay.c test-arrow.c test-band.c test-box.c \
 	test-cairo-device.c test-cairo-xw.c test-change-page.c \
@@ -445,10 +456,11 @@ DIST_SOURCES = test-XOpenDisplay.c test-arrow.c test-band.c test-box.c \
 	test-mirrored-window.c test-no-window-device.c \
 	test-openclose.c test-page-pgplot.c test-page-semantics.c \
 	test-pdf.c test-pggray.c test-png.c test-png-pgplot.c \
-	test-points.c test-qtext.c test-qtext-extent.c \
-	test-rectangle.c test-render.c test-select-device.c \
-	test-set-line-width.c test-sizes-pgplot.c test-streamplot.c \
-	test-svg.c test-text-pgplot.c test-unicode.c test-vector.c \
+	test-points.c test-print-colours.c test-print-render.c \
+	test-qtext.c test-qtext-extent.c test-rectangle.c \
+	test-render.c test-select-device.c test-set-line-width.c \
+	test-sizes-pgplot.c test-streamplot.c test-svg.c \
+	test-text-pgplot.c test-unicode.c test-vector.c \
 	test-viewport-clip.c test-window.c test-xw-render-shm.c
 am__can_run_installinfo = \
   case $$AM_UPDATE_INFO_DIR in \
@@ -858,7 +870,8 @@ auto_ctests = test-format-number test-giza-round test-glyph-fallback \
 	test-no-window-device test-contour-lines test-cpgcons \
 	test-device-names test-page-pgplot test-select-device \
 	test-png-pgplot test-sizes-pgplot test-text-pgplot \
-	test-colour-limits $(am__append_4)
+	test-print-colours test-print-render test-colour-limits \
+	$(am__append_4)
 noinst_HEADERS = check.h
 
 # Tests that need an X display (use /xw or "?" which defaults to /xw)
@@ -882,6 +895,8 @@ test_colour_limits_LDADD = $(LDADD) $(CAIRO_LIBS)
 test_page_pgplot_LDADD = $(CPGPLOT_LDADD)
 test_pggray_LDADD = $(CPGPLOT_LDADD)
 test_png_pgplot_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
+test_print_colours_LDADD = $(CPGPLOT_LDADD)
+test_print_render_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_select_device_LDADD = $(CPGPLOT_LDADD)
 test_sizes_pgplot_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_text_pgplot_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
@@ -1090,6 +1105,14 @@ test-points$(EXEEXT): $(test_points_OBJECTS) $(test_points_DEPENDENCIES) $(EXTRA
 	$(AM_JOBSERVER)@rm -f test-points$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_points_OBJECTS) $(test_points_LDADD) $(LIBS)
 
+test-print-colours$(EXEEXT): $(test_print_colours_OBJECTS) $(test_print_colours_DEPENDENCIES) $(EXTRA_test_print_colours_DEPENDENCIES) 
+	$(AM_JOBSERVER)@rm -f test-print-colours$(EXEEXT)
+	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_print_colours_OBJECTS) $(test_print_colours_LDADD) $(LIBS)
+
+test-print-render$(EXEEXT): $(test_print_render_OBJECTS) $(test_print_render_DEPENDENCIES) $(EXTRA_test_print_render_DEPENDENCIES) 
+	$(AM_JOBSERVER)@rm -f test-print-render$(EXEEXT)
+	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_print_render_OBJECTS) $(test_print_render_LDADD) $(LIBS)
+
 test-qtext$(EXEEXT): $(test_qtext_OBJECTS) $(test_qtext_DEPENDENCIES) $(EXTRA_test_qtext_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-qtext$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_qtext_OBJECTS) $(test_qtext_LDADD) $(LIBS)
@@ -1196,6 +1219,8 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-png-pgplot.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-png.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-points.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-print-colours.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-print-render.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-qtext-extent.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-qtext.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-rectangle.Po@am__quote@ # am--include-marker
@@ -1680,6 +1705,20 @@ test-text-pgplot.log: test-text-pgplot$(EXEEXT)
 	--log-file $$b.log --trs-file $$b.trs \
 	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
 	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test-print-colours.log: test-print-colours$(EXEEXT)
+	@p='test-print-colours$(EXEEXT)'; \
+	b='test-print-colours'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test-print-render.log: test-print-render$(EXEEXT)
+	@p='test-print-render$(EXEEXT)'; \
+	b='test-print-render'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
 test-colour-limits.log: test-colour-limits$(EXEEXT)
 	@p='test-colour-limits$(EXEEXT)'; \
 	b='test-colour-limits'; \
@@ -1867,6 +1906,8 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/test-png-pgplot.Po
 	-rm -f ./$(DEPDIR)/test-png.Po
 	-rm -f ./$(DEPDIR)/test-points.Po
+	-rm -f ./$(DEPDIR)/test-print-colours.Po
+	-rm -f ./$(DEPDIR)/test-print-render.Po
 	-rm -f ./$(DEPDIR)/test-qtext-extent.Po
 	-rm -f ./$(DEPDIR)/test-qtext.Po
 	-rm -f ./$(DEPDIR)/test-rectangle.Po
@@ -1967,6 +2008,8 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/test-png-pgplot.Po
 	-rm -f ./$(DEPDIR)/test-png.Po
 	-rm -f ./$(DEPDIR)/test-points.Po
+	-rm -f ./$(DEPDIR)/test-print-colours.Po
+	-rm -f ./$(DEPDIR)/test-print-render.Po
 	-rm -f ./$(DEPDIR)/test-qtext-extent.Po
 	-rm -f ./$(DEPDIR)/test-qtext.Po
 	-rm -f ./$(DEPDIR)/test-rectangle.Po
@@ -2022,7 +2065,7 @@ uninstall-am:
 
 clean-local:
 	-rm -rf test-page-pgplot.dir test-png-pgplot.dir test-sizes-pgplot.dir \
-		test-text-pgplot.dir
+		test-text-pgplot.dir test-print-colours.dir test-print-render.dir
 
 # Tell versions [3.59,3.63) of GNU make to not export all variables.
 # Otherwise a system limit (for SysV at least) may be exceeded.

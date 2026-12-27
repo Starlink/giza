@@ -89,7 +89,9 @@ static int _giza_page_style = GIZA_PAGE_STYLE_GIZA;
  *                             PGPLOT_PS_BBOX. For PNG that of its PNG driver:
  *                             850 by 680 pixels, or as set by PGPLOT_PNG_WIDTH
  *                             and PGPLOT_PNG_HEIGHT, and 85 to the inch.
- *                             File names are used as given.
+ *                             File names are used as given. Colors are those
+ *                             of the same drivers, and /PS and /VPS turn every
+ *                             color gray unless PGPLOT_PS_COLOR is set.
  *
  * Return value:
  *  -0 :- the style exists
@@ -126,16 +128,24 @@ giza_get_page_style (int *style)
   *style = _giza_page_style;
 }
 
+/* The value of an environment variable, or NULL if it is not set. As in
+ * grgenv.f, one that is blank is not set. */
+static const char *
+_giza_environment (const char *name)
+{
+  const char *text = getenv (name);
+
+  return text && strspn (text, " ") < strlen (text) ? text : NULL;
+}
+
 /* A length in inches from an environment variable that holds a whole number
  * of thousandths of an inch, or the default if it is not set */
 static double
 _giza_length_from_environment (const char *name, double length)
 {
-  const char *text = getenv (name);
+  const char *text = _giza_environment (name);
 
-  if (!text || strspn (text, " ") == strlen (text))
-    return length;
-  return (double) strtol (text, NULL, 10) / 1000.;
+  return text ? (double) strtol (text, NULL, 10) / 1000. : length;
 }
 
 /* The same for a length which must be positive to be used */
@@ -231,6 +241,7 @@ _giza_page_init (giza_page_t *page, const giza_device_kind_t *kind,
       page->paper_height = MAX (LETTER_HEIGHT, page->voffset + page->area_height);
       page->rotated = landscape;
       page->full_bbox = bbox && strncasecmp (bbox, "MAX", 3) == 0;
+      page->gray = kind->mono && !_giza_environment ("PGPLOT_PS_COLOR");
     }
 
   if (width > 0. && height > 0. && units > 0)

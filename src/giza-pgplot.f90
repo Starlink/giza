@@ -977,6 +977,11 @@ integer function PGOPEN (DEVICE)
  character(len=16) :: is_hardcopy
  integer :: style
 
+ interface
+    subroutine init_pgplot_colours() bind(C, name="_giza_init_pgplot_colours")
+    end subroutine init_pgplot_colours
+ end interface
+
 ! print*,'giza units mm = ',giza_units_mm
 ! pgopen = giza_open_device_size(device,'giza',11.0,8.5,giza_units_inches)
  call giza_get_page_style(style)
@@ -986,7 +991,10 @@ integer function PGOPEN (DEVICE)
     pgopen = giza_open_device(device,'giza')
  endif
 
- if (pgopen > 0) then
+ if (pgopen > 0 .and. style == giza_page_style_pgplot) then
+    call init_pgplot_colours()
+ elseif (pgopen > 0) then
+    ! in Giza's style this is white on black on every device
     call giza_set_colour_palette(giza_colour_palette_pgplot)
     call giza_query_device('hardcopy', is_hardcopy)
     if (trim(is_hardcopy) /= 'YES') then

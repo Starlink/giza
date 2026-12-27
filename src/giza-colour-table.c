@@ -84,6 +84,8 @@ giza_set_colour_table (const double *controlPoints, const double *red, const dou
                   table->red[tmpn-1]   = _giza_set_in_range(red[i],0.,1.);
                   table->green[tmpn-1] = _giza_set_in_range(green[i],0.,1.);
                   table->blue[tmpn-1]  = _giza_set_in_range(blue[i],0.,1.);
+                  _giza_device_rgb (&table->red[tmpn-1], &table->green[tmpn-1],
+                                    &table->blue[tmpn-1]);
                }
             }
         }
@@ -103,6 +105,8 @@ giza_set_colour_table (const double *controlPoints, const double *red, const dou
                   table->red[tmpn-1]   = _giza_set_in_range(red[i],0.,1.);
                   table->green[tmpn-1] = _giza_set_in_range(green[i],0.,1.);
                   table->blue[tmpn-1]  = _giza_set_in_range(blue[i],0.,1.);
+                  _giza_device_rgb (&table->red[tmpn-1], &table->green[tmpn-1],
+                                    &table->blue[tmpn-1]);
                }
             }
         }    

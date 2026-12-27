@@ -81,6 +81,25 @@ _giza_free_colours (void)
 }
 
 /**
+ * Turns a color into the one that the current device has for it. Every color
+ * goes through this on its way into the device's colors.
+ *
+ * On a monochrome device this is a gray, with the weights of psdriv.f. They add
+ * up to 1, so a color that is gray already is the same, and is left alone to
+ * keep it free of rounding.
+ */
+void
+_giza_device_rgb (double *red, double *green, double *blue)
+{
+  if (!Dev[id].page.gray || (*red == *green && *green == *blue))
+    return;
+
+  *red = 0.30 * *red + 0.59 * *green + 0.11 * *blue;
+  *green = *red;
+  *blue = *red;
+}
+
+/**
  * Whether the background of the current device is clear while it is drawn on, so
  * that what is drawn in color 0 leaves a hole. This is so on a transparent
  * device, and on a PNG file with PGPLOT's page, where the background is put
@@ -227,6 +246,7 @@ giza_set_colour_representation_alpha (int ci, double red, double green,
   green = _giza_set_in_range (green, 0., 1.);
   blue = _giza_set_in_range (blue, 0., 1.);
   alpha = _giza_set_in_range (alpha, 0., 1.);
+  _giza_device_rgb (&red, &green, &blue);
 
   double *colour = _giza_colours ()->index[ci];
   colour[0] = red;
@@ -483,9 +503,9 @@ giza_get_colour_representation_alpha_float (int ci, float *red, float *green,
 void
 _giza_init_colour_index (void)
 {
-  /* PGPLOT's PNG file has PGPLOT's colors, which are white on black */
-  giza_set_colour_palette(Dev[id].page.raster ? GIZA_COLOUR_PALETTE_PGPLOT
-                                              : GIZA_COLOUR_PALETTE_DEFAULT);
+  /* a device with PGPLOT's page has PGPLOT's colors */
+  giza_set_colour_palette(Dev[id].page.units_per_inch > 0. ? GIZA_COLOUR_PALETTE_PGPLOT
+                                                           : GIZA_COLOUR_PALETTE_DEFAULT);
 
   /* All alpha default to 1 */
   giza_colours_t *colours = _giza_colours ();
