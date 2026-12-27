@@ -23,6 +23,8 @@
  */
 
 #include "giza-private.h"
+#include "giza-drivers-private.h"
+#include "giza-io-private.h"
 #include "giza-subpanel-private.h"
 #include <giza.h>
 #include <stdlib.h>
@@ -156,6 +158,63 @@ _giza_init_subpanel ()
   Dev[id].altpanelorder = 0;
   Dev[id].panelwidth  = Dev[id].width;
   Dev[id].panelheight = Dev[id].height;
+}
+
+/**
+ * The size of a panel in the given units. In normalized ones it is 1 by 1, as they are
+ * fractions of the panel.
+ *
+ * Returns 0 if there are no such units.
+ */
+int
+_giza_get_panel_size (int units, double *width, double *height)
+{
+  double unit;
+
+  switch (units)
+    {
+    case GIZA_UNITS_NORMALIZED:
+      *width = 1.;
+      *height = 1.;
+      return 1;
+    case GIZA_UNITS_INCHES:
+      unit = 25.4 * Dev[id].deviceUnitsPermm;
+      break;
+    case GIZA_UNITS_MM:
+      unit = Dev[id].deviceUnitsPermm;
+      break;
+    case GIZA_UNITS_PIXELS:
+      unit = Dev[id].deviceUnitsPerPixel;
+      break;
+    case GIZA_UNITS_DEVICE:
+      unit = 1.;
+      break;
+    default:
+      return 0;
+    }
+
+  *width = Dev[id].panelwidth / unit;
+  *height = Dev[id].panelheight / unit;
+  return 1;
+}
+
+/**
+ * PGQVSZ: the size of the view surface, which is a panel as in pgqvsz.f and not the
+ * paper that giza_get_paper_size measures
+ */
+void
+_giza_get_view_surface (int units, float *width, float *height)
+{
+  double panel_width = 1., panel_height = 1.;
+
+  if (_giza_check_device_ready ("PGQVSZ"))
+    {
+      _giza_prepare_interactive_draw ();
+      if (!_giza_get_panel_size (units, &panel_width, &panel_height))
+        _giza_warning ("PGQVSZ", "Invalid units, using normalised device units.");
+    }
+  *width = (float) panel_width;
+  *height = (float) panel_height;
 }
 
 /**

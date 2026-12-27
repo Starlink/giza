@@ -36,6 +36,7 @@
 #include "giza-io-private.h" /* for _giza_error() */
 #include "giza-line-style-private.h"
 #include "giza-set-font-private.h"
+#include "giza-subpanel-private.h"
 #include "giza-driver-xw-private.h"
 #include "giza-driver-eps-private.h"
 #include "giza-driver-osxcocoa-private.h"
@@ -1138,7 +1139,7 @@ void cpgqvsz(int units, float *x1, float *x2, float *y1, float *y2)
 {
  *x1 = 0.;
  *y1 = 0.;
- giza_get_paper_size_float(units_giza(units),x2,y2);
+ _giza_get_view_surface(units_giza(units),x2,y2);
 }
 
 /***************************************************************

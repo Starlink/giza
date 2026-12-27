@@ -26,6 +26,7 @@
 #include "giza-drivers-private.h"
 #include "giza-viewport-private.h"
 #include "giza-io-private.h"
+#include "giza-subpanel-private.h"
 #include "giza-transforms-private.h"
 #include "giza-window-private.h"
 #include <giza.h>
@@ -207,7 +208,8 @@ giza_set_viewport_float (float xleft, float xright, float ybottom, float ytop)
  *  -y1    :- set to y-coord of lower-left corner
  *  -y2    :- set to y-coord of upper-right corner
  *
- * All units are measured from the lower-left corner of the device.
+ * All units are measured from the lower-left corner of the current panel, which is the
+ * whole device unless giza_subpanel has divided it.
  *
  * Units:
  *  -0 or GIZA_UNITS_NORMALIZED :- normalised device units
@@ -225,62 +227,17 @@ giza_get_viewport (int units, double *x1, double *x2, double *y1, double *y2)
      return;
   }
 
-  *x1 = (Dev[id].VP.xmin);
-  *x2 = (Dev[id].VP.xmax);
-  *y1 = (Dev[id].VP.ymin);
-  *y2 = (Dev[id].VP.ymax);
-  double ymin = *y1;
-  double ymax = *y2;
-
-  int oldTrans = _giza_get_trans ();
-
-  switch (units)
+  double width, height;
+  if (!_giza_get_panel_size (units, &width, &height))
     {
-    case GIZA_UNITS_NORMALIZED:
-      break;
-    case GIZA_UNITS_MM:
-    case GIZA_UNITS_INCHES:
-    case GIZA_UNITS_DEVICE:
-    case GIZA_UNITS_PIXELS:
-      _giza_set_trans (GIZA_TRANS_NORM);
-      cairo_user_to_device (Dev[id].context, x1, &ymin);
-      cairo_user_to_device (Dev[id].context, x2, &ymax);
-      /* cairo counts y down from the top of the device, but
-         the position is wanted from the bottom left corner */
-      *y1 = Dev[id].height - ymin;
-      *y2 = Dev[id].height - ymax;
-      break;
-    default:
       _giza_warning ("giza_get_viewport", "Invalid units, using normalised device units.");
-      break;
+      width = height = 1.;
     }
 
-   /* Now convert to mm/inches */
-   switch (units)
-   {
-   case GIZA_UNITS_PIXELS:
-      *x1 = *x1 / Dev[id].deviceUnitsPerPixel;
-      *x2 = *x2 / Dev[id].deviceUnitsPerPixel;
-      *y1 = *y1 / Dev[id].deviceUnitsPerPixel;
-      *y2 = *y2 / Dev[id].deviceUnitsPerPixel;
-      break;
-   case GIZA_UNITS_MM:
-      *x1 = *x1 / Dev[id].deviceUnitsPermm;
-      *x2 = *x2 / Dev[id].deviceUnitsPermm;
-      *y1 = *y1 / Dev[id].deviceUnitsPermm;
-      *y2 = *y2 / Dev[id].deviceUnitsPermm;
-      break;
-   case GIZA_UNITS_INCHES:
-      *x1 = *x1 / Dev[id].deviceUnitsPermm / 25.4;
-      *x2 = *x2 / Dev[id].deviceUnitsPermm / 25.4;
-      *y1 = *y1 / Dev[id].deviceUnitsPermm / 25.4;
-      *y2 = *y2 / Dev[id].deviceUnitsPermm / 25.4;
-      break;
-   default:
-     break;
-   }
-
-  _giza_set_trans (oldTrans);
+  *x1 = Dev[id].VP.xmin * width;
+  *x2 = Dev[id].VP.xmax * width;
+  *y1 = Dev[id].VP.ymin * height;
+  *y2 = Dev[id].VP.ymax * height;
 }
 
 /**
@@ -340,7 +297,8 @@ _giza_get_default_viewport (double *xmin, double *xmax, double *ymin, double *ym
 /**
  * Settings: giza_set_viewport_inches
  *
- * Synopsis: Sets the viewport size in inches
+ * Synopsis: Sets the viewport size in inches, from the lower-left corner of the current
+ * panel. giza_get_viewport returns the same with GIZA_UNITS_INCHES.
  *
  * See Also: giza_set_viewport
  * 
@@ -351,8 +309,8 @@ giza_set_viewport_inches (double xleftin, double xrightin, double ybottomin, dou
   double xleft,xright,ybottom,ytop;
   double widthmm, heightmm;
   
-  widthmm  = Dev[id].width  / Dev[id].deviceUnitsPermm;
-  heightmm = Dev[id].height / Dev[id].deviceUnitsPermm;
+  widthmm  = Dev[id].panelwidth  / Dev[id].deviceUnitsPermm;
+  heightmm = Dev[id].panelheight / Dev[id].deviceUnitsPermm;
   
   xleft   = xleftin   * 25.4 / widthmm;
   xright  = xrightin  * 25.4 / widthmm;

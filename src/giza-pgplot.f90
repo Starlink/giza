@@ -1548,15 +1548,26 @@ end subroutine PGQVP
 ! Status: IMPLEMENTED
 !-----------------------------------------------------------------------
 subroutine PGQVSZ (UNITS, X1, X2, Y1, Y2)
- use giza,       only:giza_get_paper_size
+ use, intrinsic :: iso_c_binding, only:c_int,c_float
  use gizapgplot, only:units_giza
  implicit none
  integer, intent(in)  :: UNITS
  real,    intent(out) :: X1, X2, Y1, Y2
+ real(kind=c_float)   :: width, height
 
+ interface
+    subroutine get_view_surface(units,width,height) bind(C, name="_giza_get_view_surface")
+      import
+      integer(kind=c_int), intent(in), value :: units
+      real(kind=c_float),  intent(out)       :: width,height
+    end subroutine get_view_surface
+ end interface
+
+ call get_view_surface(int(units_giza(UNITS),kind=c_int),width,height)
  X1 = 0.
+ X2 = real(width)
  Y1 = 0.
- call giza_get_paper_size(units_giza(UNITS),X2,Y2)
+ Y2 = real(height)
 
 end subroutine PGQVSZ
 
