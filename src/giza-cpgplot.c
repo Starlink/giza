@@ -173,7 +173,7 @@ int cpgbeg(int unit, const char *file, int nxsub, int nysub)
 void cpgbin(int nbin, const float *x, const float *data, \
  Logical center)
 {
-  giza_histogram_binned_float(nbin,x,data,(int) center);
+  _giza_draw_bin_tops(nbin,x,data,(int) center);
 }
 
 /***************************************************************

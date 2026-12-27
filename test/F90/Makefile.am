@@ -7,7 +7,8 @@ CLEANFILES = *.png *.pdf *.ps *.svg
 # Tests that run non-interactively (file-based devices only)
 auto_ftests = test-2D test-fortran test-unicode \
 	test-pgpnts test-pgconb test-pgconf test-pgconl test-pgconx test-pghi2d test-pgscrl \
-	test-pglen test-pgqvp test-pgcont-large test-pgcons test-pgbeg test-page-style
+	test-pglen test-pgqvp test-pgcont-large test-pgcons test-pgbeg test-page-style \
+	test-pgbin
 
 # Tests that need an X display
 interactive_ftests = test-pgaxis

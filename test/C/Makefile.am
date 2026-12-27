@@ -23,7 +23,7 @@ auto_ctests = test-format-number test-giza-round test-glyph-fallback test-pdf te
 	test-page-semantics test-streamplot test-mirrored-window test-viewport-clip \
 	test-qtext-extent test-cpglen test-no-window-device test-contour-lines test-cpgcons test-device-names \
 	test-page-pgplot test-select-device test-png-pgplot test-sizes-pgplot test-text-pgplot \
-	test-print-colours test-print-render test-ps-font test-box-axes \
+	test-print-colours test-print-render test-ps-font test-box-axes test-cpgbin \
 	test-colour-limits
 
 noinst_HEADERS = check.h
@@ -55,6 +55,7 @@ TESTS = $(auto_ctests)
 check_PROGRAMS = $(auto_ctests) $(interactive_ctests)
 
 test_box_axes_LDADD = $(CPGPLOT_LDADD)
+test_cpgbin_LDADD = $(CPGPLOT_LDADD)
 test_cpglen_LDADD = $(CPGPLOT_LDADD)
 test_cpgpnts_LDADD = $(CPGPLOT_LDADD)
 test_cpgconb_LDADD = $(CPGPLOT_LDADD)

@@ -207,6 +207,7 @@ double _giza_line_thickness (double lw);
 void _giza_set_pgplot_line_width (int lw);
 void _giza_set_fortran_line_width (int lw);
 void _giza_get_fortran_line_width (int *lw);
+void _giza_draw_bin_tops (int n, const float *x, const float *dat, int centre); /* PGBIN */
 void _giza_draw_symbol_device (double xd, double yd, int symbol);
 void _giza_set_alpha (double alpha);
 void _giza_get_alpha (double *alpha);

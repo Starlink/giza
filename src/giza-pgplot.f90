@@ -198,12 +198,20 @@ end function PGBEG
 ! Status: IMPLEMENTED
 !------------------------------------------------------------------------
 subroutine PGBIN (NBIN, X, DATA, CENTER)
- use giza, only:giza_histogram_binned
+ use, intrinsic :: iso_c_binding, only:c_int,c_float
  implicit none
  integer, intent(in) :: NBIN
  real,    intent(in) :: X(*), DATA(*)
  logical, intent(in) :: CENTER
- integer :: iflag
+ integer(kind=c_int) :: iflag
+
+ interface
+    subroutine draw_bin_tops(n,x,dat,centre) bind(C, name="_giza_draw_bin_tops")
+      import :: c_int, c_float
+      integer(kind=c_int), intent(in), value :: n,centre
+      real(kind=c_float), intent(in) :: x(*),dat(*)
+    end subroutine draw_bin_tops
+ end interface
 
  if (CENTER) then
     iflag = 1
@@ -211,7 +219,7 @@ subroutine PGBIN (NBIN, X, DATA, CENTER)
     iflag = 0
  endif
 
- call giza_histogram_binned(NBIN, X, DATA, iflag)
+ call draw_bin_tops(NBIN, X, DATA, iflag)
 
 end subroutine PGBIN
 

@@ -26,6 +26,7 @@
 #include "giza-io-private.h"
 #include "giza-transforms-private.h"
 #include "giza-fill-private.h"
+#include "giza-stroke-private.h"
 #include <giza.h>
 #include <stdlib.h>
 
@@ -180,7 +181,8 @@ giza_histogram_float (int n, const float *dat, float min, float max, int nbin, i
 /**
  * Device: giza_histogram_binned
  *
- * Synopsis: Plot a histogram of already binned data
+ * Synopsis: Plot a histogram of already binned data. Each bin is a rectangle from zero
+ * to its value, as drawn by giza_rectangle with the current fill style.
  *
  * Input:
  *  -n      :- number of bins
@@ -258,4 +260,49 @@ giza_histogram_binned_float (int n, const float *x, const float *dat, int centre
   free(ddat);
   free(dx);
 
+}
+
+/**
+ * PGBIN: draws one line along the tops of the bins, with a vertical step between
+ * neighbors. The fill style has no effect on it, and a dash pattern goes on from one
+ * bin to the next.
+ *
+ * Input:
+ *  -n      :- number of bins. If it is less than 2 nothing is drawn
+ *  -x      :- x values of bins, which can go up or down
+ *  -dat    :- data values for each bin
+ *  -centre :- if true, the edge between two bins is half way between their x values,
+ *             and otherwise each x value is the edge where its bin starts
+ *
+ * At the ends of the line, a bin with its x value at the center has its two edges at
+ * the same distance from it, and otherwise the last bin is as wide as the one before it.
+ */
+void
+_giza_draw_bin_tops (int n, const float *x, const float *dat, int centre)
+{
+  if (n < 2)
+    return;
+  if (!_giza_check_device_ready ("PGBIN"))
+    return;
+
+  int i;
+  double edge = centre ? x[0] - 0.5 * ((double) x[1] - x[0]) : x[0];
+
+  int oldTrans = _giza_get_trans ();
+  _giza_set_trans (GIZA_TRANS_WORLD);
+
+  cairo_move_to (Dev[id].context, edge, dat[0]);
+  for (i = 0; i < n; i++)
+    {
+      const double width = i < n - 1 ? (double) x[i + 1] - x[i] : (double) x[i] - x[i - 1];
+
+      cairo_line_to (Dev[id].context, edge, dat[i]);
+      edge = x[i] + (centre ? 0.5 * width : width);
+      cairo_line_to (Dev[id].context, edge, dat[i]);
+    }
+
+  _giza_stroke ();
+
+  _giza_set_trans (oldTrans);
+  giza_flush_device ();
 }
