@@ -70,7 +70,11 @@ giza_subpanel (int nx, int ny)
   /* set current panel */
   Dev[id].ix = nx;
   Dev[id].iy = ny;
-  
+
+  /* characters follow the size of the panel, as in pgsubp.f */
+  if (Dev[id].page.units_per_inch > 0.)
+    giza_set_character_height (Dev[id].ch);
+
   /* set viewport */
   giza_set_viewport(vpxmin,vpxmax,vpymin,vpymax);
 }

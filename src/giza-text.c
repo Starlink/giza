@@ -427,6 +427,10 @@ _giza_apply_glyph_fallback (const char *input_text, char *output_text, size_t ou
 static double _giza_text_height = 0.;
 static double _giza_text_depth = 0.;
 
+/* The furthest that the pen goes to the left of where the text starts, which is
+   0 or negative. Only \b on PGPLOT's pages goes back so far. */
+static double _giza_text_left = 0.;
+
 static void
 _giza_add_text_extent (double height, double depth)
 {
@@ -436,6 +440,23 @@ _giza_add_text_extent (double height, double depth)
     _giza_text_depth = depth;
 }
 
+/* Moves the pen while text is measured, from pen_x. On PGPLOT's pages \b can take
+   it back over what has been measured, so the width there is that of the furthest
+   point reached. */
+static void
+_giza_measure_advance (double pen_x, double advance, double *width)
+{
+  if (Dev[id].page.units_per_inch <= 0.)
+    {
+      *width += advance;
+      return;
+    }
+
+  _giza_text_left = MIN (_giza_text_left, pen_x);
+  *width = MAX (*width, pen_x + advance);
+  cairo_rel_move_to (Dev[id].context, advance, 0.);
+}
+
 void
 _giza_draw_marker_at_pen (double pen_x, double pen_y,
                           double cos_angle, double sin_angle,
@@ -443,15 +464,25 @@ _giza_draw_marker_at_pen (double pen_x, double pen_y,
                           double *width)
 {
   double marker_height;
+  double dx, dy, dy_across;
 
   _giza_get_markerheight (&marker_height);
+  dx = marker_height;
+  dy = -0.5 * marker_height;
+  dy_across = dy;
+
+  /* as in grtext.f, where the center of a symbol is 9 units of its grid above
+   * the baseline */
+  if (Dev[id].page.units_per_inch > 0.)
+    {
+      dx = 0.5 * _giza_symbol_width (marker_number) * marker_height;
+      dy = -9. * marker_height;
+      dy_across = -dy;
+    }
 
   if (*width < 0.)
     {
-      double dx = marker_height;
-      double dy = -0.5 * marker_height;
-
-      _giza_draw_symbol_device (pen_x + dx * cos_angle + dy * sin_angle,
+      _giza_draw_symbol_device (pen_x + dx * cos_angle + dy_across * sin_angle,
                                 pen_y + dx * sin_angle + dy * cos_angle,
                                 marker_number);
       cairo_move_to (Dev[id].context,
@@ -460,9 +491,13 @@ _giza_draw_marker_at_pen (double pen_x, double pen_y,
     }
   else
     {
-      *width = *width + 2. * marker_height;
-      /* markers are taken to stand on the baseline (y increases downwards) */
-      _giza_add_text_extent (marker_height - pen_y, pen_y);
+      _giza_measure_advance (pen_x, 2. * dx, width);
+      /* markers are taken to stand on the baseline (y increases downwards), but
+       * on PGPLOT's pages to be as high as they are wide */
+      if (Dev[id].page.units_per_inch > 0.)
+        _giza_add_text_extent (dx - dy - pen_y, dx + dy + pen_y);
+      else
+        _giza_add_text_extent (marker_height - pen_y, pen_y);
     }
 }
 
@@ -522,7 +557,7 @@ void _giza_action_get_size (const char *text, double *width, double *height)
     cairo_text_extents (Dev[id].context, text_to_measure, &extents);
     _giza_check_cairo_text_status ("giza_text_extents", text_to_measure);
 
-    *width += extents.x_advance;
+    _giza_measure_advance (pen_x, extents.x_advance, width);
 
     /* y increases downwards. Blanks have a width but nothing is drawn. */
     if (extents.height > 0.)
@@ -537,12 +572,13 @@ void _giza_action_get_size (const char *text, double *width, double *height)
  * Returns the advance width, and the furthest extents of what is drawn above
  * (height) and below (depth) the baseline. The depth is negative if all of it
  * is above the baseline, as for a superscript on its own, and the height is
- * negative if all of it is below. Both are zero if nothing is drawn.
+ * negative if all of it is below. Both are zero if nothing is drawn. Left is how
+ * far the text goes back from where it starts, which is zero or negative.
  *
  * Must be in GIZA_TRANS_IDEN with the current point at the origin.
  */
 void
-_giza_measure_text (const char *text, double *width, double *height, double *depth)
+_giza_measure_text (const char *text, double *left, double *width, double *height, double *depth)
 {
   /* fontAngle is left over from the last string drawn. Super- and subscript
      shifts depend on it, so measure with it set to zero. */
@@ -554,7 +590,9 @@ _giza_measure_text (const char *text, double *width, double *height, double *dep
   *depth  = 0.;
   _giza_text_height = -DBL_MAX;
   _giza_text_depth  = -DBL_MAX;
+  _giza_text_left   = 0.;
   _giza_parse_string (text, width, height, _giza_action_get_size);
+  *left = _giza_text_left;
   if (_giza_text_height > -DBL_MAX)
     {
       *height = _giza_text_height;
@@ -588,6 +626,42 @@ void _giza_action_print (const char *text, double *width, double *height)
   *height = -1.;
 }
 
+/* The size of a superscript or subscript relative to what it is attached to */
+static double
+_giza_script_scale (int sub)
+{
+  if (Dev[id].page.units_per_inch > 0.)
+    return GIZA_SCALE_PGPLOT_SCRIPT;
+
+  return sub ? GIZA_SCALE_SUBS : GIZA_SCALE_SUPERS;
+}
+
+/* How far a superscript is above what it is attached to, or a subscript below it,
+ * when the character size is that of the latter */
+static double
+_giza_script_shift (int sub)
+{
+  double unit;
+
+  if (Dev[id].page.units_per_inch <= 0.)
+    return Dev[id].fontExtents.ascent * (sub ? GIZA_LOWER_SUBS : GIZA_RAISE_SUPERS);
+
+  /* In grtext.f it is measured on the grid of the larger characters for a
+   * superscript, and of the smaller for a subscript. The grid does not depend on
+   * the font, which can change before the end of the script. */
+  _giza_get_markerheight (&unit);
+  return GIZA_SHIFT_PGPLOT_SCRIPT * unit * (sub ? GIZA_SCALE_PGPLOT_SCRIPT : 1.);
+}
+
+/* Moves the current position up from the baseline, which may be at an angle.
+ * Must be in GIZA_TRANS_IDEN. */
+static void
+_giza_raise_pen (double height)
+{
+  cairo_rel_move_to (Dev[id].context, height * sin (Dev[id].fontAngle),
+                     -height * cos (Dev[id].fontAngle));
+}
+
 /**
  * Moves the current position to continue writing in superscript.
  */
@@ -596,18 +670,14 @@ _giza_start_super (void)
 {
   int oldTrans = _giza_get_trans ();
   _giza_set_trans (GIZA_TRANS_IDEN);
-  double x , y, height = Dev[id].fontExtents.ascent * GIZA_RAISE_SUPERS;
 
-  x = height * sin (Dev[id].fontAngle);
-  y = -height * cos (Dev[id].fontAngle);
-
-  cairo_rel_move_to (Dev[id].context, x, y);
+  _giza_raise_pen (_giza_script_shift (0));
 
   /* DJP: we scale the character height relative to it's current size
    *    rather than setting the absolute height -- this preserves
    *    the font matrix and hence any rotation etc. that has been set
    */
-  _giza_scale_character_size (GIZA_SCALE_SUPERS);
+  _giza_scale_character_size (_giza_script_scale (0));
 
   _giza_set_trans (oldTrans);
 }
@@ -620,57 +690,78 @@ _giza_stop_super (void)
 {
   int oldTrans = _giza_get_trans ();
   _giza_set_trans (GIZA_TRANS_IDEN);
-  _giza_scale_character_size (1. / GIZA_SCALE_SUPERS);
 
-  double x , y, height = Dev[id].fontExtents.ascent * GIZA_RAISE_SUPERS;
+  _giza_scale_character_size (1. / _giza_script_scale (0));
+  _giza_raise_pen (-_giza_script_shift (0));
 
-  x = -height * sin (Dev[id].fontAngle);
-  y = height * cos (Dev[id].fontAngle);
-
-  cairo_rel_move_to (Dev[id].context, x, y);
   _giza_set_trans (oldTrans);
 }
 
 /**
  * Moves the current position to continue writing in subscript.
- *
- * Must be in GIZA_TRANS_IDEN.
  */
 void
 _giza_start_sub (void)
 {
   int oldTrans = _giza_get_trans ();
   _giza_set_trans (GIZA_TRANS_IDEN);
-  double x , y, height = -Dev[id].fontExtents.ascent * GIZA_LOWER_SUBS;
 
-  x = height * sin (Dev[id].fontAngle);
-  y = -height * cos (Dev[id].fontAngle);
+  _giza_raise_pen (-_giza_script_shift (1));
+  _giza_scale_character_size (_giza_script_scale (1));
 
-  cairo_rel_move_to (Dev[id].context, x, y);
-
-  _giza_scale_character_size (GIZA_SCALE_SUBS);
   _giza_set_trans (oldTrans);
 }
 
 /**
  * If currently writing subscript returns to normal position.
- *
- * Must be in GIZA_TRANS_IDEN.
  */
 void
 _giza_stop_sub (void)
 {
   int oldTrans = _giza_get_trans ();
   _giza_set_trans (GIZA_TRANS_IDEN);
-  _giza_scale_character_size (1. / GIZA_SCALE_SUBS);
 
-  double x , y, height = -Dev[id].fontExtents.ascent * GIZA_LOWER_SUBS;
+  _giza_scale_character_size (1. / _giza_script_scale (1));
+  _giza_raise_pen (_giza_script_shift (1));
 
-  x = -height * sin (Dev[id].fontAngle);
-  y = height * cos (Dev[id].fontAngle);
-
-  cairo_rel_move_to (Dev[id].context, x, y);
   _giza_set_trans (oldTrans);
+}
+
+/**
+ * How far the current position is along the baseline from a point, in units of the
+ * grid of PGPLOT's characters at their current size.
+ *
+ * Must be in GIZA_TRANS_IDEN.
+ */
+double
+_giza_get_advance (double x, double y)
+{
+  double pen_x, pen_y, unit;
+
+  _giza_get_markerheight (&unit);
+  if (unit <= 0.)
+    return 0.;
+
+  cairo_get_current_point (Dev[id].context, &pen_x, &pen_y);
+  return ((pen_x - x) * cos (Dev[id].fontAngle)
+          + (pen_y - y) * sin (Dev[id].fontAngle)) / unit;
+}
+
+/**
+ * Moves the current position back along the baseline by a width in units of the
+ * grid. As in grtext.f these have the current size, which is not that of the last
+ * character if a superscript has started or ended since.
+ *
+ * Must be in GIZA_TRANS_IDEN.
+ */
+void
+_giza_backspace (double advance)
+{
+  double unit;
+
+  _giza_get_markerheight (&unit);
+  cairo_rel_move_to (Dev[id].context, -advance * unit * cos (Dev[id].fontAngle),
+                     -advance * unit * sin (Dev[id].fontAngle));
 }
 
 /**

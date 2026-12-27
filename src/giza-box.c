@@ -271,6 +271,37 @@ giza_box (const char *xopt, double xtick, int nxsub,
   if ( ydraw_invert>0 )
      ydraw_project = 0;
 
+  /* distance of the numbers from the box, in character heights */
+  double disp_bottom = 1.2, disp_top = 0.8;
+  double disp_left = .7, disp_right = 1.2, disp_vertical = .7;
+
+  /* that which the viewport is a part of */
+  double boxWidth = Dev[id].width, boxHeight = Dev[id].height;
+
+  /* how far major ticks extend past each side of the box, in their length */
+  double project_bottom = xdraw_project, project_top = xdraw_project;
+  double project_left = ydraw_project, project_right = ydraw_project;
+
+  /* the distances and lengths in pgbox.f */
+  if (Dev[id].page.units_per_inch > 0.)
+    {
+      const double xoutside = xdraw_invert > 0 ? 0.3 : 0.;
+      const double youtside = ydraw_invert > 0 ? 0.3 : 0.;
+
+      disp_bottom = 1.2 + xoutside;
+      disp_top = 0.7 + xoutside;
+      disp_left = 0.7 + youtside;
+      disp_right = 1.2 + youtside;
+      disp_vertical = 0.7 + youtside;
+
+      boxWidth = Dev[id].panelwidth;
+      boxHeight = Dev[id].panelheight;
+
+      project_bottom = xdraw_project ? -0.5 : 0.;
+      project_left = ydraw_project ? -0.5 : 0.;
+      project_top = project_right = 0.;
+    }
+
   int oldTrans = _giza_get_trans ();
   _giza_set_trans (GIZA_TRANS_WORLD);
 
@@ -301,7 +332,7 @@ giza_box (const char *xopt, double xtick, int nxsub,
                                         &ytick_y_ax);
 
   /* set major tick length in pixels */
-  majTickL = Dev[id].fontExtents.max_x_advance * 0.33;
+  majTickL = _giza_major_tick_length ();
   subTickL = 0.;
 
   /* convert to world coords */
@@ -320,8 +351,8 @@ giza_box (const char *xopt, double xtick, int nxsub,
   else if (_giza_equal(xtick,0.))
     {
       xintervalMaj =
-       7. * Dev[id].fontExtents.max_x_advance /
-        ((Dev[id].VP.xmax - Dev[id].VP.xmin)*Dev[id].width);
+       7. * _giza_char_width () /
+        ((Dev[id].VP.xmax - Dev[id].VP.xmin)*boxWidth);
       if (xintervalMaj > 0.2)
        xintervalMaj = 0.2;
       if (xintervalMaj < 0.05)
@@ -371,7 +402,7 @@ giza_box (const char *xopt, double xtick, int nxsub,
               if (xdraw_bottom && xedge_bottom)
                 {
                   _giza_box_draw_tick (xval, win_y_bottom, currentTickL, major,
-                                       xdraw_invert, (major ? xdraw_project : 0.), 0,
+                                       xdraw_invert, (major ? project_bottom : 0.), 0,
                                        xtick_x_bottom, xtick_y_bottom,
                                        win_cx, win_cy);
                 }
@@ -393,7 +424,7 @@ giza_box (const char *xopt, double xtick, int nxsub,
               if (xdraw_top && xedge_top)
                 {
                   _giza_box_draw_tick (xval, win_y_top, currentTickL, major,
-                                       xdraw_invert, (major ? xdraw_project : 0.), 0,
+                                       xdraw_invert, (major ? project_top : 0.), 0,
                                        xtick_x_top, xtick_y_top,
                                        win_cx, win_cy);
                 }
@@ -433,9 +464,9 @@ giza_box (const char *xopt, double xtick, int nxsub,
             }
 
           if (xlabel_unconventional)
-            giza_annotate ("T", 0.8, xratio, 0.5, tmp);
+            giza_annotate ("T", disp_top, xratio, 0.5, tmp);
           else
-            giza_annotate ("B", 1.2, xratio, 0.5, tmp);
+            giza_annotate ("B", disp_bottom, xratio, 0.5, tmp);
        }
       _giza_stroke ();
     }
@@ -456,16 +487,16 @@ giza_box (const char *xopt, double xtick, int nxsub,
                 giza_format_number (j+1, _giza_nint (i * xintervalMin), xnumber_format, tmp, sizeof(tmp));
 
                   if (xlabel_unconventional)
-                    giza_annotate ("T", 0.8, xratio, 0.5, tmp);
+                    giza_annotate ("T", disp_top, xratio, 0.5, tmp);
                   else
-                    giza_annotate ("B", 1.2, xratio, 0.5, tmp);
+                    giza_annotate ("B", disp_bottom, xratio, 0.5, tmp);
               }
            }
        }
     }
 
   /* set major tick length in pixels */
-  majTickL = Dev[id].fontExtents.max_x_advance * 0.33;
+  majTickL = _giza_major_tick_length ();
   subTickL = 0.;
   /* convert to world coords */
   cairo_device_to_user_distance (Dev[id].context, &majTickL, &subTickL);
@@ -482,8 +513,8 @@ giza_box (const char *xopt, double xtick, int nxsub,
   else if (_giza_equal(ytick,0.))
     {
       yintervalMaj =
-       7. * Dev[id].fontExtents.max_x_advance /
-        ((Dev[id].VP.ymax - Dev[id].VP.ymin) * Dev[id].height);
+       7. * _giza_char_width () /
+        ((Dev[id].VP.ymax - Dev[id].VP.ymin) * boxHeight);
       if (yintervalMaj > 0.2) yintervalMaj = 0.2;
       if (yintervalMaj < 0.05) yintervalMaj = 0.05;
       yintervalMaj = yintervalMaj * (Win.ymax - Win.ymin);
@@ -526,7 +557,7 @@ giza_box (const char *xopt, double xtick, int nxsub,
               if (ydraw_left && yedge_left)
                 {
                   _giza_box_draw_tick (win_x_left, yval, currentTickL, major,
-                                       ydraw_invert, (major ? ydraw_project : 0.), 0,
+                                       ydraw_invert, (major ? project_left : 0.), 0,
                                        ytick_x_left, ytick_y_left,
                                        win_cx, win_cy);
                 }
@@ -548,7 +579,7 @@ giza_box (const char *xopt, double xtick, int nxsub,
               if (ydraw_right && yedge_right)
                 {
                   _giza_box_draw_tick (win_x_right, yval, currentTickL, major,
-                                       ydraw_invert, (major ? ydraw_project : 0.), 0,
+                                       ydraw_invert, (major ? project_right : 0.), 0,
                                        ytick_x_right, ytick_y_right,
                                        win_cx, win_cy);
                 }
@@ -590,16 +621,16 @@ giza_box (const char *xopt, double xtick, int nxsub,
           if (ylabel_unconventional)
             {
               if (ydraw_vertical)
-                giza_annotate ("RV", .7, yratio, 0., tmp);
+                giza_annotate ("RV", disp_vertical, yratio, 0., tmp);
               else
-                giza_annotate ("R", 1.2, yratio, 0.5, tmp);
+                giza_annotate ("R", disp_right, yratio, 0.5, tmp);
             }
           else
             {
               if (ydraw_vertical)
-                giza_annotate ("LV", .7, yratio, 1., tmp);
+                giza_annotate ("LV", disp_vertical, yratio, 1., tmp);
               else
-                giza_annotate ("L", .7, yratio, 0.5, tmp);
+                giza_annotate ("L", disp_left, yratio, 0.5, tmp);
             }
        }
     }
@@ -622,16 +653,16 @@ giza_box (const char *xopt, double xtick, int nxsub,
                   if (ylabel_unconventional)
                     {
                       if (ydraw_vertical)
-                        giza_annotate ("RV", .7, yratio, 0., tmp);
+                        giza_annotate ("RV", disp_vertical, yratio, 0., tmp);
                       else
-                        giza_annotate ("R", 1.2, yratio, 0.5, tmp);
+                        giza_annotate ("R", disp_right, yratio, 0.5, tmp);
                     }
                   else
                     {
                       if (ydraw_vertical)
-                        giza_annotate ("LV", .7, yratio, 1., tmp);
+                        giza_annotate ("LV", disp_vertical, yratio, 1., tmp);
                       else
-                        giza_annotate ("L", .7, yratio, 0.5, tmp);
+                        giza_annotate ("L", disp_left, yratio, 0.5, tmp);
                     }
               }
            }

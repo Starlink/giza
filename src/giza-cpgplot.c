@@ -33,6 +33,7 @@
 #include "giza-private.h"
 #include "giza-drivers-private.h"
 #include "giza-io-private.h" /* for _giza_error() */
+#include "giza-line-style-private.h"
 #include "giza-driver-xw-private.h"
 #include "giza-driver-eps-private.h"
 #include "giza-driver-osxcocoa-private.h"
@@ -1095,7 +1096,7 @@ void cpgqitf(int *itf)
  ***************************************************************/
 void cpgqls(int *ls)
 {
-  giza_get_line_style(ls);
+  _giza_get_pgplot_line_style(ls);
 }
 
 /***************************************************************
@@ -1454,7 +1455,7 @@ void cpgslct(int id)
  ***************************************************************/
 void cpgsls(int ls)
 {
-  giza_set_line_style(ls);
+  _giza_set_pgplot_line_style(ls);
 }
 
 /***************************************************************

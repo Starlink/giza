@@ -213,6 +213,7 @@ _giza_parse_string (const char *text, double *width, double *height, void (*acti
   glyph_pos_type*      positions;
   font_change_type     oldfont[MAX_NFONT];  /* keep track of font change state */
   int                  isuper = -1, isub = -1, ifont = -1;
+  double               advance = 0.; /* of the last glyph on PGPLOT's pages, in units of its grid */
 
   /* Heap allocation: allow for PGPLOT markup tokens as well as UTF-8 bytes */
   if (lenstr > (SIZE_MAX - 64) / 2) {
@@ -355,8 +356,14 @@ _giza_parse_string (const char *text, double *width, double *height, void (*acti
                                  before the superscript was entered.
                    It is as if ^, _, \u, \d act as glyphs too only they're
                    not inked.
-             The upshot is that x^2\b\b_i renders nicely as proper x-i-squared */
+             The upshot is that x^2\b\b_i renders nicely as proper x-i-squared
+             On PGPLOT's pages it goes back by the width of the last glyph and
+             stays at the present height, however often it is used */
           case GIZA_TOKEN_BACKSPACE:
+              if( Dev[id].page.units_per_inch>0. ) {
+                  _giza_backspace(advance);
+                  break;
+              }
               if( bckSpace>=0 )
                   cairo_move_to(Dev[id].context, positions[bckSpace].x, positions[bckSpace].y);
               bckSpace -= 1;
@@ -432,6 +439,10 @@ _giza_parse_string (const char *text, double *width, double *height, void (*acti
               stop = 1;
               break;
       }
+      if( Dev[id].page.units_per_inch>0. &&
+          (token==GIZA_TOKEN_TEXT || token==GIZA_TOKEN_GREEK || token==GIZA_TOKEN_HERSHEY || token==GIZA_TOKEN_MARKER) )
+          advance = _giza_get_advance(positions[nGlyph].x, positions[nGlyph].y);
+
       /* After having dealt with a token check if we need to drop super/sub/font immediately */
       /* did the closing bracket mark end-of-superscript?
          wait_for_token == CLOSE_BRACKET? then wait for level to fall below that, if == -1, drop immediately */

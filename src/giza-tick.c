@@ -34,12 +34,16 @@
 #include <math.h>
 
 /**
- * Return one character height in device pixels (font cap height).
+ * The length of a major tick of giza_box, in device units.
  */
 double
-_giza_character_height_device (void)
+_giza_major_tick_length (void)
 {
-  return Dev[id].fontExtents.ascent;
+  /* pgbox.f */
+  if (Dev[id].page.units_per_inch > 0.)
+    return 0.6 * _giza_char_width ();
+
+  return _giza_char_width () * 0.33;
 }
 
 /**

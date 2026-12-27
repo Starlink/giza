@@ -25,8 +25,8 @@
 #ifndef GIZA_TICK_PRIVATE_H
 #define GIZA_TICK_PRIVATE_H
 
-/* one character height in device pixels (cap height of the current font) */
-double _giza_character_height_device (void);
+/* length of a major tick of giza_box in device units */
+double _giza_major_tick_length (void);
 
 void _giza_tick_label_style (double theta_deg, double disp, double angle,
                              double *label_angle, double *justification,

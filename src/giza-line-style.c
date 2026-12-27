@@ -27,6 +27,8 @@
 #include "giza-io-private.h"
 #include "giza-line-style-private.h"
 #include <giza.h>
+#include <math.h>
+#include <stddef.h>
 
 /**
  * Settings: giza_set_line_style
@@ -74,16 +76,127 @@ giza_get_line_style (int *ls)
   *ls = Dev[id].ls;
 }
 
+/* Giza's names for PGPLOT's line styles, which are numbered from 1. The last is
+ * not one of PGPLOT's. */
+static const int pgplotStyles[] = {
+  GIZA_LS_SOLID, GIZA_LS_SHORT_DASH, GIZA_LS_DASH_DOT, GIZA_LS_DOT,
+  GIZA_LS_DASH_DOT_DOT_DOT, GIZA_LS_LONG_DASH
+};
+#define N_PGPLOT_STYLES ((int) (sizeof (pgplotStyles) / sizeof (pgplotStyles[0])))
+
+/**
+ * Sets the line style by the number that it has in PGPLOT, on one of PGPLOT's
+ * pages, where as in grsls.f an unknown one becomes 1. In Giza's own style the
+ * number is Giza's.
+ */
+void
+_giza_set_pgplot_line_style (int ls)
+{
+  if (!_giza_check_device_ready ("giza_set_line_style"))
+    return;
+
+  if (Dev[id].page.units_per_inch > 0.)
+    {
+      if (ls < 1 || ls > N_PGPLOT_STYLES)
+        {
+          _giza_warning ("giza_set_line_style", "Invalid line style, using solid");
+          ls = 1;
+        }
+      ls = pgplotStyles[ls - 1];
+    }
+  giza_set_line_style (ls);
+}
+
+/**
+ * The reverse of _giza_set_pgplot_line_style
+ */
+void
+_giza_get_pgplot_line_style (int *ls)
+{
+  int i;
+
+  giza_get_line_style (ls);
+  if (Dev[id].page.units_per_inch <= 0.)
+    return;
+
+  for (i = 0; i < N_PGPLOT_STYLES; i++)
+    if (pgplotStyles[i] == *ls)
+      {
+        *ls = i + 1;
+        return;
+      }
+}
+
+/**
+ * The dashes of PGPLOT's pages. They are those of grsls.f, in 1/1000 of the height
+ * of the page, and are longer in thicker lines as in grlin1.f. The ends of the
+ * line, which are round, are added to each mark and taken from each gap.
+ */
+static void
+_giza_set_pgplot_dashes (int ls, cairo_t *ct)
+{
+  static const double shortDash[] = { 10., 10. };
+  static const double dashDot[] = { 8., 6., 1., 6. };
+  static const double dot[] = { 1., 6. };
+  static const double dashDots[] = { 8., 6., 1., 6., 1., 6., 1., 6. };
+  /* not one of PGPLOT's */
+  static const double longDash[] = { 20., 10. };
+
+  const double *pattern = NULL;
+  double dashes[8], lw, scale;
+  int i, n = 0;
+
+  switch (ls)
+    {
+    case GIZA_LS_SHORT_DASH:
+      pattern = shortDash;
+      n = 2;
+      break;
+    case GIZA_LS_DASH_DOT:
+      pattern = dashDot;
+      n = 4;
+      break;
+    case GIZA_LS_DOT:
+      pattern = dot;
+      n = 2;
+      break;
+    case GIZA_LS_DASH_DOT_DOT_DOT:
+      pattern = dashDots;
+      n = 8;
+      break;
+    case GIZA_LS_LONG_DASH:
+      pattern = longDash;
+      n = 2;
+      break;
+    default:
+      _giza_warning ("giza_set_line_style", "Invalid line style, using solid");
+      break;
+    case GIZA_LS_SOLID:
+      break;
+    }
+
+  /* PGPLOT has no line widths less than 1 */
+  giza_get_line_width (&lw);
+  scale = Dev[id].height / 1000. * sqrt (MAX (lw, 1.));
+  for (i = 0; i < n; i++)
+    dashes[i] = pattern[i] * scale;
+
+  _giza_set_cairo_dashes (ct, dashes, n, 0.);
+}
+
 void
 _giza_set_line_style (int ls, cairo_t *ct)
 {
+  if (Dev[id].page.units_per_inch > 0.)
+    {
+      _giza_set_pgplot_dashes (ls, ct);
+      return;
+    }
+
   double longDash, shortDash, shortSpace, lw, dot;
 
-  /* This number of mm is taken as a number of pixels or points. The units of
-   * PGPLOT's pages are much smaller, so there it is converted. */
+  /* This number of mm is taken as a number of pixels or points */
   giza_get_character_size (GIZA_UNITS_MM, &longDash, &shortDash);
-  if (Dev[id].page.units_per_inch > 0.)
-    longDash = longDash * Dev[id].deviceUnitsPermm;
   longDash = 0.5 * longDash;
   shortDash = 0.5 * longDash;
 
@@ -91,11 +204,7 @@ _giza_set_line_style (int ls, cairo_t *ct)
   giza_get_line_width (&lw);
   dot = _giza_line_thickness (lw);
 
-  /* The round ends of two dashes take up a line's thickness of the space
-   * between them, which on PGPLOT's pixels would leave little of it */
   shortSpace = 0.5 * shortDash;
-  if (Dev[id].page.raster)
-    shortSpace += dot;
 
   double _giza_dashes[8];
   int _giza_n;

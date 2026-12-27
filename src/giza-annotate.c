@@ -81,6 +81,12 @@ giza_annotate (const char *side, double displacment, double coord,
 
   giza_window_t Win = Dev[id].Win;
 
+  /* how far below the given place the baseline is of text above the viewport, and
+   * of upright text at its sides, in character heights: the latter is 0.3 in
+   * pgmtxt.f */
+  const double topshift = Dev[id].page.units_per_inch > 0. ? 0. : 0.5;
+  const double sideshift = Dev[id].page.units_per_inch > 0. ? 0.3 : 0.25;
+
   /* check which side to draw on */
   /* if drawing along the bottom */
   if (strchr (side, 'B') || strchr (side, 'b'))
@@ -98,7 +104,7 @@ giza_annotate (const char *side, double displacment, double coord,
       x = Win.xmin + (Win.xmax - Win.xmin) * coord;
 
       /* shift the position of the text away from the viewport by displacement */
-      y = Win.ymax + ych * (displacment - 0.5);
+      y = Win.ymax + ych * (displacment - topshift);
     }
   /* if drawing along the left */
   else if (strchr (side, 'L') || strchr (side, 'l'))
@@ -106,7 +112,7 @@ giza_annotate (const char *side, double displacment, double coord,
       if (strchr (side, 'V') || strchr (side, 'v'))
        {
          /* find the position on the y axis */
-         y = Win.ymin + (Win.ymax - Win.ymin) * coord - ych * 0.25;
+         y = Win.ymin + (Win.ymax - Win.ymin) * coord - ych * sideshift;
 
          /* find the distance from the y axis */
          x = Win.xmin - (xch * displacment);
@@ -132,7 +138,7 @@ giza_annotate (const char *side, double displacment, double coord,
       if (strchr (side, 'V') || strchr (side, 'v'))
        {
          /* find the position on the y axis */
-         y = Win.ymin + (Win.ymax - Win.ymin) * coord - ych * 0.25;
+         y = Win.ymin + (Win.ymax - Win.ymin) * coord - ych * sideshift;
 
          /* find the distance from the y axis */
          x = Win.xmax + (xch * displacment);

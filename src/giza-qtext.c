@@ -90,10 +90,10 @@ _giza_text_box (double x, double y, double angle, double just, const char *text,
   /*cairo_matrix_rotate (&mat, theta); */
   /*cairo_set_font_matrix (Dev[id].context, &mat); */
 
-  double width, height, depth;
+  double left, width, height, depth;
   _giza_set_trans (GIZA_TRANS_IDEN);
   cairo_move_to (Dev[id].context, 0., 0.);
-  _giza_measure_text (text, &width, &height, &depth);
+  _giza_measure_text (text, &left, &width, &height, &depth);
 
   double cosangle = cos(angle * GIZA_DEG_TO_RAD);
   double sinangle = sin(angle * GIZA_DEG_TO_RAD);
@@ -107,13 +107,13 @@ _giza_text_box (double x, double y, double angle, double just, const char *text,
 
   /* lower corners are below the baseline by depth, upper ones above by height
      (either can be negative) */
-  xbox[0] = *xstart + depth * sinangle;
-  xbox[1] = *xstart - height * sinangle;
+  xbox[0] = *xstart + left * cosangle + depth * sinangle;
+  xbox[1] = *xstart + left * cosangle - height * sinangle;
   xbox[2] = xend - height * sinangle;
   xbox[3] = xend + depth * sinangle;
 
-  ybox[0] = *ystart + depth * cosangle;
-  ybox[1] = *ystart - height * cosangle;
+  ybox[0] = *ystart - left * sinangle + depth * cosangle;
+  ybox[1] = *ystart - left * sinangle - height * cosangle;
   ybox[2] = yend - height * cosangle;
   ybox[3] = yend + depth * cosangle;
 
@@ -195,8 +195,8 @@ giza_qtextlen (int units, const char *text, double *xlen, double *ylen)
 
   _giza_set_trans (GIZA_TRANS_IDEN);
   cairo_move_to (Dev[id].context, 0., 0.);
-  double length, height, depth;
-  _giza_measure_text (text, &length, &height, &depth);
+  double left, length, height, depth;
+  _giza_measure_text (text, &left, &length, &height, &depth);
   *xlen = length;
   *ylen = length;
 

@@ -234,9 +234,10 @@ giza_axis (const char *opt, double x1, double y1, double x2, double y2,
     }
   else if (_giza_equal(tick,0.))
     {
-      intervalMaj = 7. * Dev[id].fontExtents.max_x_advance /
+      intervalMaj = 7. * _giza_char_width () /
         ((Dev[id].VP.xmax - Dev[id].VP.xmin)*Dev[id].width);
-      if (intervalMaj > 0.2)
+      /* pgaxis.f always starts from a fifth of the axis */
+      if (intervalMaj > 0.2 || Dev[id].page.units_per_inch > 0.)
              intervalMaj = 0.2;
       if (intervalMaj < 0.05)
              intervalMaj = 0.05;
@@ -366,7 +367,7 @@ _giza_axis_tick_vectors (double x1, double y1, double x2, double y2,
     return 0;
 
   *theta_deg = -atan2 (axis_dy, axis_dx) / GIZA_DEG_TO_RAD;
-  character_height = _giza_character_height_device ();
+  character_height = _giza_char_height ();
   *tick_perp_x = axis_dy / axis_length * character_height;
   *tick_perp_y = -axis_dx / axis_length * character_height;
   cairo_device_to_user_distance (Dev[id].context, tick_perp_x, tick_perp_y);

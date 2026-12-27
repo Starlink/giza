@@ -78,6 +78,7 @@ typedef struct
    * in _giza_cache_get_font() */
   unsigned int        refCount;
   cairo_font_face_t*  font;
+  double              capital; /* height of a capital H at font size 1, 0 until measured */
 } giza_font_t;
 
 /* type definition for the motion callback function */
@@ -167,12 +168,15 @@ int _giza_check_device_open (char *source);
 int _giza_check_device_ready (char *source);
 void _giza_init_character_height (void);
 void _giza_scale_character_size (double scalefac);
+double _giza_char_height (void);
+double _giza_char_width (void);
 int _giza_nint (double x);
 int _giza_equal (double x1, double x2);
 void _giza_init_save (void);
 void _giza_set_font (const char *font, cairo_font_slant_t slant, cairo_font_weight_t weight);
 double _giza_set_in_range (double val, double val1, double val2);
 void _giza_get_markerheight (double *mheight);
+double _giza_symbol_width (int symbol);
 double _giza_line_thickness (double lw);
 void _giza_draw_symbol_device (double xd, double yd, int symbol);
 void _giza_set_alpha (double alpha);

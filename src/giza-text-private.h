@@ -26,6 +26,10 @@
 #define GIZA_RAISE_SUPERS 0.4
 #define GIZA_SCALE_SUBS   0.65
 #define GIZA_LOWER_SUBS   0.2
+/* the same on PGPLOT's pages, where the shift is in units of the grid of its
+ * characters: grtext.f */
+#define GIZA_SCALE_PGPLOT_SCRIPT 0.75
+#define GIZA_SHIFT_PGPLOT_SCRIPT 16.
 #define GIZA_FONT_LEN     24
 
 #include <stddef.h>
@@ -37,7 +41,7 @@ void _giza_set_default_font (void);
 void _giza_scale_character_size (double scalefac);
 
 void _giza_action_get_size (const char *text, double *width, double *height);
-void _giza_measure_text (const char *text, double *width, double *height, double *depth);
+void _giza_measure_text (const char *text, double *left, double *width, double *height, double *depth);
 void _giza_text_box (double x, double y, double angle, double just, const char *text,
                      double xbox[4], double ybox[4], double *xstart, double *ystart);
 void _giza_action_print (const char *text, double *width, double *height);
@@ -47,6 +51,8 @@ void _giza_stop_super (void);
 void _giza_start_sub (void);
 void _giza_stop_sub (void);
 void _giza_switch_font (int fonttype);
+double _giza_get_advance (double x, double y);
+void _giza_backspace (double advance);
 
 void _giza_glyph_cache_invalidate (void);
 int _giza_font_has_glyph (uint32_t unicode_value);

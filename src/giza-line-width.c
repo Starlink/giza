@@ -25,6 +25,7 @@
 #include "giza-private.h"
 #include "giza-transforms-private.h"
 #include "giza-io-private.h"
+#include "giza-line-style-private.h"
 #include <giza.h>
 #define GIZA_SMALLEST_LW 1.e-6
 
@@ -72,6 +73,10 @@ giza_set_line_width (double lw)
   _giza_set_trans(GIZA_TRANS_IDEN);
   cairo_set_line_width (Dev[id].context, lwDevice);
   _giza_set_trans (oldTrans);
+
+  /* the dashes of PGPLOT's pages are longer in thicker lines */
+  if (Dev[id].page.units_per_inch > 0.)
+    _giza_set_line_style (Dev[id].ls, Dev[id].context);
 }
 
 /**

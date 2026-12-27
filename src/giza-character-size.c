@@ -25,16 +25,50 @@
 #include "giza-private.h"
 #include "giza-drivers-private.h"
 #include "giza-io-private.h"
+#include "giza-set-font-private.h"
 #include "giza-transforms-private.h"
 #include <giza.h>
 #include <stddef.h>
+
+/**
+ * The height of a character in device units, by which text is placed.
+ *
+ * On PGPLOT's pages it is PGYSP of pgsch.f, which is 1/40 of the smaller side of
+ * the panel at size 1, whatever the font. In Giza's own style it is the ascent
+ * of the font.
+ */
+double
+_giza_char_height (void)
+{
+  if (Dev[id].page.units_per_inch > 0.)
+    return Dev[id].ch * MIN (Dev[id].panelwidth, Dev[id].panelheight) / 40.;
+
+  return Dev[id].fontExtents.ascent;
+}
+
+/**
+ * The width of a character in device units, by which ticks are drawn.
+ *
+ * On PGPLOT's pages it is PGXSP of pgsch.f. In Giza's own style it is that of the
+ * widest character of the font.
+ */
+double
+_giza_char_width (void)
+{
+  if (Dev[id].page.units_per_inch > 0.)
+    return _giza_char_height () * 10. / 13.;
+
+  return Dev[id].fontExtents.max_x_advance;
+}
 
 /**
  * Settings: giza_set_character_height
  *
  * Synopsis: Sets the font size in units of character height.
  *           A character height of 1.0 corresponds to 1/37th
- *           of the plotting surface height by default
+ *           of the plotting surface height by default, or
+ *           to 1/40th of the smaller side of the panel on a
+ *           device with GIZA_PAGE_STYLE_PGPLOT
  *
  * Input:
  *  -ch :- the new character height
@@ -56,10 +90,14 @@ giza_set_character_height (double ch)
 
   double chDevice = ch * Dev[id].panelheight * .027;
   /*double chDevice = ch * Dev[id].height * .027;*/
+  Dev[id].ch = ch;
+  /* PGPLOT's capital letters are 21 units high on a grid that has 32.5 to the
+   * character height, as in grtext.f */
+  if (Dev[id].page.units_per_inch > 0.)
+    chDevice = _giza_char_height () * 21. / 32.5 / _giza_font_capital ();
   cairo_set_font_size (Dev[id].context, chDevice);
   /* query font extents and store this */
   cairo_font_extents (Dev[id].context, &Dev[id].fontExtents);
-  Dev[id].ch = ch;
 
   _giza_set_trans (oldTrans);
 
@@ -150,12 +188,19 @@ giza_get_character_size (int units, double *heightx, double *heighty)
 
   int oldTrans = _giza_get_trans ();
 
-  *heighty = Dev[id].fontExtents.ascent;
+  *heighty = _giza_char_height ();
   *heightx = *heighty;
 
   switch (units)
     {
     case GIZA_UNITS_NORMALIZED:
+      if (Dev[id].page.units_per_inch > 0.)
+        {
+          /* relative to the panel, as the viewport is */
+          *heightx = *heightx / Dev[id].panelwidth;
+          *heighty = *heighty / Dev[id].panelheight;
+          break;
+        }
       _giza_set_trans (GIZA_TRANS_NORM);
       cairo_device_to_user_distance (Dev[id].context, heightx, heighty);
       *heighty = -*heighty;

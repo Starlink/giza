@@ -21,6 +21,7 @@ program test_page_style
  call check_paper(4., 1.5, 4., 6., 1.)
  call check_paper(-1., 1., 10.5, 7.8, 2.)    ! ignored
  call check_paper(4., 0., 10.5, 7.8, 2.)
+ call check_line_styles
 
  ierr = giza_set_page_style(giza_page_style_giza)
  call check(ierr == 0, 'set Giza style')
@@ -114,5 +115,23 @@ contains
   call PGCLOS
 
  end subroutine check_paper
+
+ ! PGQLS returns the number that was given to PGSLS
+ subroutine check_line_styles
+  integer, external :: PGOPEN
+  integer :: i, ls
+
+  if (PGOPEN('page-style-d.ps/CPS') <= 0) then
+     call check(.false., 'open for line styles')
+     return
+  endif
+  do i=1,5
+     call PGSLS(i)
+     call PGQLS(ls)
+     call check(ls == i, 'line style')
+  enddo
+  call PGCLOS
+
+ end subroutine check_line_styles
 
 end program test_page_style

@@ -26,6 +26,7 @@
 #include "giza-text-private.h"
 #include "giza-io-private.h"
 #include "giza-set-font-private.h"
+#include "giza-transforms-private.h"
 #include <giza.h>
 #include <stdlib.h>
 #include <string.h>
@@ -122,6 +123,45 @@ giza_set_font_bold_italic (const char *font)
 }
 
 
+/**
+ * The height of a capital H of the current font, as a fraction of the font size.
+ *
+ * It is measured at a large size, as Cairo rounds what it measures on an image
+ * to whole pixels.
+ */
+double
+_giza_font_capital (void)
+{
+  const double size = 1000.;
+  giza_font_t *current = Dev[id].Font;
+
+  if (current == NULL)
+    return 1.;
+
+  if (current->capital <= 0.)
+    {
+      cairo_matrix_t font_matrix, identity;
+      cairo_font_options_t *options = cairo_font_options_create ();
+      cairo_scaled_font_t *scaled;
+      cairo_text_extents_t extents = { 0., 0., 0., 0., 0., 0. };
+
+      cairo_font_options_set_hint_style (options, CAIRO_HINT_STYLE_NONE);
+      cairo_font_options_set_hint_metrics (options, CAIRO_HINT_METRICS_OFF);
+      cairo_matrix_init_scale (&font_matrix, size, size);
+      cairo_matrix_init_identity (&identity);
+      scaled = cairo_scaled_font_create (current->font, &font_matrix, &identity, options);
+      if (cairo_scaled_font_status (scaled) == CAIRO_STATUS_SUCCESS)
+        cairo_scaled_font_text_extents (scaled, "H", &extents);
+      cairo_scaled_font_destroy (scaled);
+      cairo_font_options_destroy (options);
+
+      /* a font whose H is blank has no height to go by */
+      current->capital = extents.height > 0. ? extents.height / size : 1.;
+    }
+
+  return current->capital;
+}
+
 void
 _giza_set_font (const char *font, cairo_font_slant_t slant, cairo_font_weight_t weight)
 {
@@ -146,6 +186,9 @@ _giza_set_font (const char *font, cairo_font_slant_t slant, cairo_font_weight_t 
    cairo_matrix_t     mat;
    cairo_get_font_matrix (Dev[id].context, &mat);
 
+   const int          firstFont = Dev[id].Font==NULL;
+   const double       oldCapital = _giza_font_capital ();
+
    /* Release the Dev's current font and install the new one */
    _giza_cache_release_font(Dev[id].Font);
    Dev[id].Font = fontptr;
@@ -158,8 +201,24 @@ _giza_set_font (const char *font, cairo_font_slant_t slant, cairo_font_weight_t 
    giza_get_character_height (&oldCh);
    giza_set_character_height (oldCh);
 
-   /* restore font matrix */
-   cairo_set_font_matrix (Dev[id].context, &mat);
+   if( Dev[id].page.units_per_inch<=0. )
+     {
+       /* restore font matrix */
+       cairo_set_font_matrix (Dev[id].context, &mat);
+     }
+   else if( !firstFont )
+     {
+       /* As in PGPLOT capital letters are equally high in all fonts. The old
+        * matrix also has the angle of the text, and the size of a superscript. */
+       const double scale = oldCapital / _giza_font_capital ();
+       const int oldTrans = _giza_get_trans ();
+
+       cairo_matrix_scale (&mat, scale, scale);
+       _giza_set_trans (GIZA_TRANS_IDEN);
+       cairo_set_font_matrix (Dev[id].context, &mat);
+       cairo_font_extents (Dev[id].context, &Dev[id].fontExtents);
+       _giza_set_trans (oldTrans);
+     }
 
    _giza_glyph_cache_invalidate ();
 }

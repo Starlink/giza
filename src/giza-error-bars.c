@@ -31,6 +31,14 @@
 static void _giza_error_bar_vert (double x, double y, double error, double term);
 static void _giza_error_bar_hori (double x, double y, double error, double term);
 
+/* Half the length of the end of an error bar, in character heights. It is that
+ * of pgtikl.f on PGPLOT's pages, and the caller's own in Giza's style. */
+static double
+_giza_error_bar_end (double own)
+{
+  return Dev[id].page.units_per_inch > 0. ? 0.15 * 10. / 13. : own;
+}
+
 /**
  * Drawing: giza_error_bars
  *
@@ -347,7 +355,7 @@ giza_error_bars_vert (int n, const double *xpts, const double *ypts1, const doub
 
   double endWidth, dummy;
   giza_get_character_size (GIZA_UNITS_WORLD, &endWidth, &dummy);
-  endWidth = 0.5 * endWidth * term;
+  endWidth = _giza_error_bar_end (0.5) * endWidth * term;
   int oldTrans = _giza_get_trans ();
   _giza_set_trans (GIZA_TRANS_WORLD);
 
@@ -389,7 +397,7 @@ giza_error_bars_vert_float (int n, const float *xpts, const float *ypts1, const 
 
   double endWidth, dummy, currentX, currentY1, currentY2;
   giza_get_character_size (GIZA_UNITS_WORLD, &endWidth, &dummy);
-  endWidth = 0.5 * endWidth * (double)term;
+  endWidth = _giza_error_bar_end (0.5) * endWidth * (double)term;
   int oldTrans = _giza_get_trans ();
   _giza_set_trans (GIZA_TRANS_WORLD);
 
@@ -438,7 +446,7 @@ giza_error_bars_hori (int n, const double *xpts1, const double *xpts2, const dou
 
   double endWidth, dummy;
   giza_get_character_size (GIZA_UNITS_WORLD, &dummy, &endWidth);
-  endWidth = 0.5 * endWidth * term;
+  endWidth = _giza_error_bar_end (0.5) * endWidth * term;
   int oldTrans = _giza_get_trans ();
   _giza_set_trans (GIZA_TRANS_WORLD);
 
@@ -478,7 +486,7 @@ giza_error_bars_hori_float (int n, const float *xpts1, const float *xpts2, const
 
   double endWidth, dummy, currentX1, currentX2, currentY;
   giza_get_character_size (GIZA_UNITS_WORLD, &dummy, &endWidth);
-  endWidth = 0.5 * endWidth * term;
+  endWidth = _giza_error_bar_end (0.5) * endWidth * term;
   int oldTrans = _giza_get_trans ();
   _giza_set_trans (GIZA_TRANS_WORLD);
 
@@ -517,7 +525,7 @@ _giza_error_bar_vert (double x, double y, double error, double term)
 {
   double endWidth, dummy;
   giza_get_character_size (GIZA_UNITS_WORLD, &dummy, &endWidth);
-  endWidth = 0.5 * endWidth * term;
+  endWidth = 2. * _giza_error_bar_end (0.25) * endWidth * term;
 
   /* draw the bar */
   cairo_move_to (Dev[id].context, x, y);
@@ -540,7 +548,7 @@ _giza_error_bar_hori (double x, double y, double error, double term)
 {
   double endWidth, dummy;
   giza_get_character_size (GIZA_UNITS_WORLD, &endWidth, &dummy);
-  endWidth = 0.5 * endWidth * term;
+  endWidth = 2. * _giza_error_bar_end (0.25) * endWidth * term;
 
   /* draw the bar */
   cairo_move_to (Dev[id].context, x, y);

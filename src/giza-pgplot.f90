@@ -1418,11 +1418,18 @@ end subroutine PGQITF
 ! Status: IMPLEMENTED
 !------------------------------------------------------------------------
 subroutine PGQLS (LS)
- use giza, only:giza_get_line_style
+ use, intrinsic :: iso_c_binding, only:c_int
  implicit none
  integer, intent(out) :: LS
 
- call giza_get_line_style(LS)
+ interface
+    subroutine get_line_style(ls) bind(C, name="_giza_get_pgplot_line_style")
+      import :: c_int
+      integer(kind=c_int), intent(out) :: ls
+    end subroutine get_line_style
+ end interface
+
+ call get_line_style(LS)
 
 end subroutine PGQLS
 
