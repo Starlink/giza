@@ -27,6 +27,7 @@
 #include "giza-stroke-private.h"
 #include "giza-transforms-private.h"
 #include "giza-fill-private.h"
+#include "giza-colour-private.h"
 #include <giza.h>
 #include <math.h>
 
@@ -96,9 +97,8 @@ _giza_fill (void)
   int oldTrans = _giza_get_trans ();
   _giza_set_trans (GIZA_TRANS_IDEN);
 
-  double ri,gi,bi,alphai;
   int ci;
-  int hatch_size;
+  double hatch_size;
   double lw;
   double xoffset,dx,dy,dr;
   double pi = 3.1415926536;
@@ -118,9 +118,9 @@ _giza_fill (void)
         {
           /* as pghtch.f: a spacing of 1 is 1/100 of the smaller side of the
            * view surface, and the lines have the current width */
-          hatch_size = _giza_nint (0.01 * Dev[id].hatch_spacing
-                                   * MIN (Dev[id].panelwidth, Dev[id].panelheight));
-          lw = Dev[id].lw * Dev[id].deviceUnitsPermm * Dev[id].page.line_unit_mm;
+          hatch_size = 0.01 * Dev[id].hatch_spacing
+            * MIN (Dev[id].panelwidth, Dev[id].panelheight);
+          lw = _giza_line_thickness (Dev[id].lw);
         }
       else
         {
@@ -157,19 +157,16 @@ _giza_fill (void)
       ymax = y0 + 0.5*dr;
 
       cairo_identity_matrix(Dev[id].context);
-      /* fill with a transparent background */
-      giza_get_colour_representation_alpha(GIZA_BACKGROUND_COLOUR,&ri,&gi,&bi,&alphai);
-      cairo_set_source_rgba(Dev[id].context, ri, gi, bi, 0.);
-      cairo_fill(Dev[id].context);
+      /* what is between the lines is not drawn */
+      cairo_new_path(Dev[id].context);
 
       /* draw lines making the pattern with current colour index */
       giza_get_colour_index(&ci);
-      giza_get_colour_representation_alpha(ci,&ri,&gi,&bi,&alphai);
-      cairo_set_source_rgba(Dev[id].context, ri, gi, bi, alphai);
+      _giza_set_source(ci);
       cairo_set_line_width(Dev[id].context, lw);
 
       xoffset = hatch_size*Dev[id].hatch_phase;
-      nlines = (int) (xmax - xmin)/hatch_size + 1;
+      nlines = (int) ((xmax - xmin)/hatch_size) + 1;
       if (Dev[id].fs == GIZA_FILL_CROSSHATCH)
         {
           /* draw vertical or / lines */

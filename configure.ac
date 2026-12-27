@@ -193,7 +193,7 @@ AC_SUBST(OSXCOCOA_CFLAGS)
 AC_SUBST(OSXCOCOA_LIBS)
 AM_CONDITIONAL([HAVE_OSXCOCOA],[test "x$HAVE_OSXCOCOA" = "xyes"])
 
-# --- pages of PostScript, PDF and SVG files ---
+# --- pages of PostScript, PDF, SVG and PNG files ---
 AC_ARG_ENABLE([pgplot-pages],
     [AS_HELP_STRING([--enable-pgplot-pages],
         [use the page size, position and file names of PGPLOT unless a program calls giza_set_page_style])],

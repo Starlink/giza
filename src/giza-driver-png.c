@@ -37,8 +37,36 @@
 #define GIZA_DEVICE_INTERACTIVE 0
 #define GIZA_DEVICE_EXTENSION ".png"
 
+/* Write the current page to a file of its own */
+static void
+_giza_write_page_png (void)
+{
+  char name[GIZA_MAX_PAGE_NAME];
+  cairo_status_t status;
+
+  /* put the background under the drawing, also where color 0 left holes */
+  if (!Dev[id].kind->transparent)
+    {
+      cairo_t *context = cairo_create (Dev[id].surface);
+      double red, green, blue;
+
+      giza_get_colour_representation (GIZA_BACKGROUND_COLOUR, &red, &green, &blue);
+      cairo_set_operator (context, CAIRO_OPERATOR_DEST_OVER);
+      cairo_set_source_rgb (context, red, green, blue);
+      cairo_paint (context);
+      cairo_destroy (context);
+    }
+
+  _giza_next_page_filename (name, sizeof (name));
+  status = cairo_surface_write_to_png (Dev[id].surface, name);
+  if (status != CAIRO_STATUS_SUCCESS)
+    _giza_error ("giza_close_device", "Error writing output file \"%s\": %s",
+                 name, cairo_status_to_string (status));
+}
+
 /**
- * Creates a png device to be drawn to.
+ * Creates a png device to be drawn to. The frames of an mp4 device are always
+ * in Giza's style.
  *
  * The routine does the following:
  *  -Set variables in the GIZA_Device structure.
@@ -47,6 +75,13 @@
 int
 _giza_open_device_png (double width, double height, int units)
 {
+  int style;
+
+  giza_get_page_style (&style);
+  if (style == GIZA_PAGE_STYLE_PGPLOT && Dev[id].type == GIZA_DEVICE_PNG)
+    return _giza_open_paged_device (GIZA_DEVICE_EXTENSION, width, height, units,
+                                    _giza_write_page_png);
+
   Dev[id].deviceUnitsPermm    = GIZA_DEVICE_UNITS_PER_MM;
   Dev[id].deviceUnitsPerPixel = GIZA_DEVICE_UNITS_PER_PIXEL;
   Dev[id].isInteractive       = GIZA_DEVICE_INTERACTIVE;
@@ -87,6 +122,12 @@ _giza_flush_device_png (void)
 void
 _giza_change_page_png (void)
 {
+  if (Dev[id].paint_page)
+    {
+      _giza_change_paged_device ();
+      return;
+    }
+
   /* Destroy old context */
   cairo_destroy (Dev[id].context);
 
@@ -121,6 +162,12 @@ _giza_change_page_png (void)
 void
 _giza_close_device_png (int last)
 {
+  if (Dev[id].paint_page)
+    {
+      _giza_end_paged_device ();
+      return;
+    }
+
   if( Dev[id].surface==NULL ) {
       return;
   }

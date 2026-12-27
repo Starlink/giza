@@ -25,6 +25,7 @@
 #include "giza-private.h"
 #include "giza-io-private.h"
 #include "giza-drivers-private.h"
+#include "giza-colour-private.h"
 #include <giza.h>
 
 /**
@@ -49,15 +50,18 @@ giza_draw_background (void)
    * Only paint the background colour if it is not transparent
    * This is to avoid bounding box issues
    * (i.e., eps is tightly cropped)
+   * Where the background is clear, so is an erased page.
    */
   double r,g,b,a;
   giza_get_colour_representation_alpha(0,&r,&g,&b,&a);
-  if (a > 0.) {
+  if (a > 0. || _giza_background_is_clear ()) {
      cairo_paint (Dev[id].context);
      /* one of PGPLOT's pages which has been erased is output, like any other
       * with something on it */
-     if (Dev[id].paint_page)
+     if (Dev[id].paint_page) {
        Dev[id].drawn = 1;
+       Dev[id].page.erased = 1;
+     }
   }
   cairo_restore (Dev[id].context);
 
@@ -67,11 +71,12 @@ giza_draw_background (void)
 
 /**
  * Draws the background of a page on which nothing has been drawn. That of one
- * of PGPLOT's pages is the paper, which is not painted.
+ * of PGPLOT's pages is the paper, or for a PNG file is put under the drawing
+ * when the page is written, and that of a transparent device is clear already.
  */
 void
 _giza_draw_new_background (void)
 {
-  if (!Dev[id].paint_page)
+  if (!Dev[id].paint_page && !_giza_background_is_clear ())
     giza_draw_background ();
 }

@@ -517,8 +517,10 @@ check_names (void)
 {
   static const char *files[] = {
     "pgplot.ps", "pgplot.pdf", "pgplot.svg", "plain", "plain.pdf", "x.pdf",
-    "s.svg", "s.svg_1", "s.svg_2", "s_0000.svg", "s_0001.svg", "my plot.v2"
+    "s.svg", "s.svg_1", "s.svg_2", "s_0000.svg", "s_0001.svg", "my plot.v2",
+    "h.svg", "h.svg_2"
   };
+  const float data[] = { 1.f, 3.f, 3.f, 5.f, 7.f };
   char name[64];
   int length = sizeof (name);
   size_t i;
@@ -556,6 +558,15 @@ check_names (void)
   CHECK (exists ("s.svg") && exists ("s.svg_2") && !exists ("s.svg_1"));
   CHECK (!exists ("s_0000.svg") && !exists ("s_0001.svg"));
   CHECK (count_in ("s.svg", "</svg>") == 1 && count_in ("s.svg_2", "</svg>") == 1);
+
+  /* a histogram is something on the first page */
+  open_new ("h.svg/SVG");
+  cpgswin (0., 10., 0., 5.);
+  cpghist (5, data, 0., 10., 5, 1);
+  cpgpage ();
+  draw_full ();
+  cpgclos ();
+  CHECK (exists ("h.svg") && exists ("h.svg_2"));
 }
 
 /* A file that cannot be written leaves the other device in use */

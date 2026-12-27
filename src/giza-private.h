@@ -139,7 +139,7 @@ typedef struct
   cairo_t *context;
   cairo_surface_t *surface;
   giza_page_t page;
-  /* set if surface is a drawing of one of PGPLOT's pages: paints it on file */
+  /* set if surface is one of PGPLOT's pages: puts it in its file */
   void (*paint_page) (void);
   cairo_surface_t *file;  /* the file's surface, or NULL between files */
   int pages;              /* number of pages painted */
@@ -172,6 +172,7 @@ void _giza_init_save (void);
 void _giza_set_font (const char *font, cairo_font_slant_t slant, cairo_font_weight_t weight);
 double _giza_set_in_range (double val, double val1, double val2);
 void _giza_get_markerheight (double *mheight);
+double _giza_line_thickness (double lw);
 void _giza_draw_symbol_device (double xd, double yd, int symbol);
 void _giza_set_alpha (double alpha);
 void _giza_get_alpha (double *alpha);

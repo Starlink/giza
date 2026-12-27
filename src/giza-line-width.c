@@ -29,13 +29,29 @@
 #define GIZA_SMALLEST_LW 1.e-6
 
 /**
+ * The thickness of a line of the given width on the current device, in its
+ * units
+ */
+double
+_giza_line_thickness (double lw)
+{
+  /* On pixels PGPLOT draws a thicker line as several strokes, each one pixel
+   * thick and one unit of width from the next, as in grlin3.f */
+  if (Dev[id].page.raster)
+    return 1. + MAX (0., lw - 1.) * Dev[id].deviceUnitsPermm * Dev[id].page.line_unit_mm;
+
+  return lw * Dev[id].deviceUnitsPermm * Dev[id].page.line_unit_mm;
+}
+
+/**
  * Settings: giza_set_line_width
  *
  * Synopsis: Sets the line width for all subsequent drawing.
  *
  * Input:
  *  -lw :- The new line width. 1 is 1/4 of a millimetre, or 1/200 of an inch
- *         on a device with GIZA_PAGE_STYLE_PGPLOT.
+ *         on a device with GIZA_PAGE_STYLE_PGPLOT. If that is a PNG file 1 is
+ *         one pixel, and each unit more is 1/200 of an inch.
  */
 void
 giza_set_line_width (double lw)
@@ -50,7 +66,7 @@ giza_set_line_width (double lw)
   Dev[id].lw = lw;
 
   /* adjust the line width so it is uniform across devices and 1 is a good size */
-  double lwDevice = lw * Dev[id].deviceUnitsPermm * Dev[id].page.line_unit_mm;
+  double lwDevice = _giza_line_thickness (lw);
 
   int oldTrans = _giza_get_trans ();
   _giza_set_trans(GIZA_TRANS_IDEN);

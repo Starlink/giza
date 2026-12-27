@@ -37,6 +37,44 @@ int _giza_colour_index_min;
 int _giza_colour_index_max;
 
 /**
+ * Whether the background of the current device is clear while it is drawn on, so
+ * that what is drawn in color 0 leaves a hole. This is so on a transparent
+ * device, and on a PNG file with PGPLOT's page, where the background is put
+ * under the drawing when the page is written.
+ */
+int
+_giza_background_is_clear (void)
+{
+  return Dev[id].page.raster || (Dev[id].kind && Dev[id].kind->transparent);
+}
+
+/**
+ * Sets the source that cairo draws lines, shapes and text with to the color of
+ * an index, and on a device whose background is clear also the way it is drawn.
+ *
+ * It is the index that makes color 0 clear, whatever color it has.
+ */
+void
+_giza_set_source (int ci)
+{
+  cairo_t *context = Dev[id].context;
+
+  if (_giza_background_is_clear ())
+    {
+      if (ci == GIZA_BACKGROUND_COLOUR)
+        {
+          cairo_set_operator (context, CAIRO_OPERATOR_SOURCE);
+          cairo_set_source_rgba (context, 0., 0., 0., 0.);
+          return;
+        }
+      cairo_set_operator (context, CAIRO_OPERATOR_OVER);
+    }
+
+  cairo_set_source_rgba (context, colourIndex[ci][0], colourIndex[ci][1],
+                         colourIndex[ci][2], colourIndex[ci][3]);
+}
+
+/**
  * Settings: giza_set_colour_index
  *
  * Synopsis: Sets the colour to that represented by the colour index ci.
@@ -59,10 +97,7 @@ giza_set_colour_index (int ci)
     }
 
   Dev[id].ci = ci;
-
-  cairo_set_source_rgba (Dev[id].context, colourIndex[ci][0],
-                      colourIndex[ci][1], colourIndex[ci][2],
-                      colourIndex[ci][3]);
+  _giza_set_source (ci);
 }
 
 /**
@@ -392,7 +427,9 @@ giza_get_colour_representation_alpha_float (int ci, float *red, float *green,
 void
 _giza_init_colour_index (void)
 {
-  giza_set_colour_palette(GIZA_COLOUR_PALETTE_DEFAULT);
+  /* PGPLOT's PNG file has PGPLOT's colors, which are white on black */
+  giza_set_colour_palette(Dev[id].page.raster ? GIZA_COLOUR_PALETTE_PGPLOT
+                                              : GIZA_COLOUR_PALETTE_DEFAULT);
 
   /* All alpha default to 1 */
   colourIndex[0][3] = Dev[id].defaultBackgroundAlpha;

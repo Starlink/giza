@@ -27,8 +27,10 @@
 #include "giza-transforms-private.h"
 #include "giza-itf.h"
 #include "giza-render-private.h"
+#include "giza-colour-private.h"
 #include <giza.h>
 #include <stdlib.h>
+#include <string.h>
 #include <math.h>
 
 /**
@@ -49,6 +51,48 @@ _giza_clip_to_window (void)
                    Dev[id].Win.xmax - Dev[id].Win.xmin,
                    Dev[id].Win.ymax - Dev[id].Win.ymin);
   cairo_clip (Dev[id].context);
+}
+
+/**
+ * Paints an image, one unit to a pixel of it, on the current device.
+ *
+ * If the background is clear it replaces what is there, so that its pixels in
+ * color 0 leave holes. An image which has transparent pixels of its own
+ * (see_through) is painted over what is there, as on any other device.
+ */
+static void
+_giza_paint_image (cairo_surface_t *image, cairo_extend_t extend,
+                   cairo_filter_t filter, int see_through)
+{
+  cairo_t *context = Dev[id].context;
+  cairo_pattern_t *pattern;
+
+  cairo_set_source_surface (context, image, 0, 0);
+  pattern = cairo_get_source (context);
+  cairo_pattern_set_extend (pattern, extend);
+  cairo_pattern_set_filter (pattern, filter);
+
+  if (_giza_background_is_clear ())
+    cairo_set_operator (context, see_through ? CAIRO_OPERATOR_OVER : CAIRO_OPERATOR_SOURCE);
+
+  if (_giza_background_is_clear () && !see_through && extend == CAIRO_EXTEND_NONE)
+    {
+      /* What is beside the image has to stay as it is, so only the pixels of
+       * the device that are in it are painted. The path, which holds the
+       * position of the pen, is kept. */
+      cairo_path_t *path = cairo_copy_path (context);
+
+      cairo_new_path (context);
+      cairo_rectangle (context, 0., 0., cairo_image_surface_get_width (image),
+                       cairo_image_surface_get_height (image));
+      cairo_set_antialias (context, CAIRO_ANTIALIAS_NONE);
+      cairo_pattern_set_extend (pattern, CAIRO_EXTEND_PAD);
+      cairo_fill (context);
+      cairo_append_path (context, path);
+      cairo_path_destroy (path);
+    }
+  else
+    cairo_paint (context);
 }
 
 /**
@@ -247,13 +291,7 @@ _giza_render (int sizex, int sizey, const double* data, int i1, int i2,
                                           width, height, stride);
 
   /* paint the pixmap to the primary surface */
-  cairo_set_source_surface (Dev[id].context, pixmap, 0, 0);
-  cairo_pattern_set_extend (cairo_get_source (Dev[id].context), cairoextendtype);
-
-  /* Set the interpolation filter */
-  cairo_pattern_set_filter (cairo_get_source(Dev[id].context), cairofiltertype);
-
-  cairo_paint (Dev[id].context);
+  _giza_paint_image (pixmap, cairoextendtype, cairofiltertype, transparent);
 
   /* clean up and restore settings */
   cairo_restore (Dev[id].context);
@@ -431,11 +469,7 @@ _giza_render_float (int sizex, int sizey, const float* data, int i1,
   pixmap = cairo_image_surface_create_for_data (pixdata, format,
                                           width, height, stride);
 
-  cairo_set_source_surface (Dev[id].context, pixmap, 0, 0);
-  cairo_pattern_set_extend (cairo_get_source (Dev[id].context), cairoextendtype);
-  cairo_pattern_set_filter (cairo_get_source(Dev[id].context), cairofiltertype);
-
-  cairo_paint (Dev[id].context);
+  _giza_paint_image (pixmap, cairoextendtype, cairofiltertype, transparent);
 
   cairo_restore (Dev[id].context);
   _giza_set_trans (oldTrans);
@@ -548,6 +582,20 @@ giza_render_gray_shade_float (int sizex, int sizey, const float* data, int i1,
 }
 
 /**
+ * Makes a given pixel clear if its colour index is the background's and that is
+ * clear, and returns whether it did
+ */
+static int
+_giza_clear_pixel (unsigned char *array, int pixNum, int ci)
+{
+  if (ci != GIZA_BACKGROUND_COLOUR || !_giza_background_is_clear ())
+    return 0;
+
+  memset (array + pixNum * 4, 0, 4);
+  return 1;
+}
+
+/**
  * Sets the rgb for a given pixel, given the colour index
  *
  * Input:
@@ -559,6 +607,7 @@ static void
 _giza_colour_pixel_index (unsigned char *array, int pixNum, int ci)
 {
   double r, g, b,alpha;
+  if (_giza_clear_pixel (array, pixNum, ci)) return;
   giza_get_colour_representation_alpha(ci, &r, &g, &b, &alpha);
   /* set the alpha */
   array[pixNum * 4 + 3] = (unsigned char) (alpha * 255.);
@@ -582,6 +631,7 @@ static void
 _giza_colour_pixel_index_alpha (unsigned char *array, int pixNum, int ci, double alpha)
 {
   double r, g, b,dummy;
+  if (_giza_clear_pixel (array, pixNum, ci)) return;
   giza_get_colour_representation_alpha(ci, &r, &g, &b, &dummy);
   /* set the alpha */
   array[pixNum * 4 + 3] = (unsigned char) (alpha * 255.);
@@ -695,10 +745,7 @@ giza_draw_pixels (int sizex, int sizey, const int* idata, int i1, int i2,
                                           width, height, stride);
 
   /* paint the pixmap to the primary surface */
-  cairo_set_source_surface (Dev[id].context, pixmap, 0, 0);
-  cairo_pattern_set_extend (cairo_get_source (Dev[id].context), cairoextendtype);
-  cairo_pattern_set_filter (cairo_get_source (Dev[id].context), cairofiltertype);
-  cairo_paint (Dev[id].context);
+  _giza_paint_image (pixmap, cairoextendtype, cairofiltertype, 0);
 
   /* clean up and restore settings */
   cairo_restore (Dev[id].context);

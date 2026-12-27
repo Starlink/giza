@@ -77,7 +77,7 @@ giza_get_line_style (int *ls)
 void
 _giza_set_line_style (int ls, cairo_t *ct)
 {
-  double longDash, shortDash, lw, dot;
+  double longDash, shortDash, shortSpace, lw, dot;
 
   /* This number of mm is taken as a number of pixels or points. The units of
    * PGPLOT's pages are much smaller, so there it is converted. */
@@ -89,7 +89,13 @@ _giza_set_line_style (int ls, cairo_t *ct)
 
   /* a dot is as long as the line is thick */
   giza_get_line_width (&lw);
-  dot = lw * Dev[id].deviceUnitsPermm * Dev[id].page.line_unit_mm;
+  dot = _giza_line_thickness (lw);
+
+  /* The round ends of two dashes take up a line's thickness of the space
+   * between them, which on PGPLOT's pixels would leave little of it */
+  shortSpace = 0.5 * shortDash;
+  if (Dev[id].page.raster)
+    shortSpace += dot;
 
   double _giza_dashes[8];
   int _giza_n;
@@ -100,13 +106,13 @@ _giza_set_line_style (int ls, cairo_t *ct)
     case GIZA_LS_LONG_DASH:
       _giza_n = 2;
       _giza_dashes[0] = longDash;
-      _giza_dashes[1] = 0.5 * shortDash;
+      _giza_dashes[1] = shortSpace;
       _giza_dash_offset = 0.375 * longDash;
       break;
     case GIZA_LS_SHORT_DASH:
       _giza_n = 2;
       _giza_dashes[0] = shortDash;
-      _giza_dashes[1] = 0.5 * shortDash;
+      _giza_dashes[1] = shortSpace;
       _giza_dash_offset = 0.5 * shortDash;
       break;
     case GIZA_LS_DOT:

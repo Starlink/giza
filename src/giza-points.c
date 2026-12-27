@@ -25,6 +25,7 @@
 #include "giza-private.h"
 #include "giza-transforms-private.h"
 #include "giza-stroke-private.h"
+#include "giza-viewport-private.h"
 #include "giza-io-private.h"
 #include <giza.h>
 #include <math.h>
@@ -35,6 +36,7 @@
 
 /* Internal functions */
 static void _giza_point        (double x, double y, double radius);
+static void _giza_dot          (double x, double y);
 static void _giza_rect         (double x, double y, int fill, double scale);
 static void _giza_rect_concave (double x, double y, int fill, double scale, double bulge_fraction);
 static void _giza_plus_size    (double x, double y, double size);
@@ -60,6 +62,10 @@ static double markerHeight;
 /* Stores the radius of a dot, and of symbol 1, in device units */
 static double dotRadius;
 static double smallPointRadius;
+/* Stores the limits that a dot has to be in on PGPLOT's pixels. PGPLOT has them
+ * and the point in single precision, in which rounding does not put a point on
+ * an edge outside it. */
+static float dotLeft, dotRight, dotTop, dotBottom;
 
 /**
  * Drawing: giza_points
@@ -254,8 +260,20 @@ _giza_start_draw_symbols (int *oldTrans, int *oldLineStyle, int *oldLineCap,
     {
       /* as psdriv.f draws them: a dot is as wide as a line, and symbol 1 is in
        * proportion to the character height of pgsch.f and grmker.f */
-      dotRadius = 0.5 * *oldLineWidth * Dev[id].deviceUnitsPermm * Dev[id].page.line_unit_mm;
+      dotRadius = 0.5 * _giza_line_thickness (*oldLineWidth);
       smallPointRadius = *oldCh * MIN (Dev[id].panelwidth, Dev[id].panelheight) / (40. * 13. * 2.5);
+      /* pndriv.c has no symbols, so there grmker.f draws the outline with a line */
+      if (Dev[id].page.raster)
+        {
+          double left, right, top, bottom;
+
+          smallPointRadius += dotRadius;
+          _giza_get_clip_limits (&left, &right, &top, &bottom);
+          dotLeft = (float) left;
+          dotRight = (float) right;
+          dotTop = (float) top;
+          dotBottom = (float) bottom;
+        }
     }
   else
     dotRadius = smallPointRadius = 1.;
@@ -395,7 +413,7 @@ _giza_draw_symbol (double xd, double yd, int symbol)
           break;
         case -1: /* single small point */
         case -2:
-          _giza_point (xd, yd, dotRadius);
+          _giza_dot (xd, yd);
           break;
         case -3: /* solid polygons */
         case -4:
@@ -407,7 +425,7 @@ _giza_draw_symbol (double xd, double yd, int symbol)
           _giza_polygon (xd, yd, -symbol, 1, 2.5);
           break;
         default:
-          _giza_point (xd, yd, dotRadius);
+          _giza_dot (xd, yd);
           break;
         }
     }
@@ -423,6 +441,40 @@ _giza_point (double x, double y, double radius)
   cairo_arc (Dev[id].context, x, y, radius, 0., 2.* M_PI);
   cairo_fill (Dev[id].context);
   _giza_stroke();
+}
+
+/**
+ * Draws a dot at x, y
+ *
+ * On PGPLOT's pixels, where the point is on or inside the limits, the dot is the
+ * whole pixel that the point is in, unless lines are thicker than that.
+ */
+static void
+_giza_dot (double x, double y)
+{
+  if (Dev[id].page.raster)
+    {
+      const float xp = (float) x, yp = (float) y;
+
+      if (!(xp >= dotLeft && xp <= dotRight && yp >= dotTop && yp <= dotBottom))
+        return;
+
+      if (dotRadius <= 0.5)
+        {
+          /* on the right and bottom edges it is the last pixel inside them */
+          const double column = MIN (floor (xp), ceil (dotRight) - 1.);
+          const double row = MIN (floor (yp), ceil (dotBottom) - 1.);
+
+          cairo_save (Dev[id].context);
+          cairo_reset_clip (Dev[id].context);
+          cairo_rectangle (Dev[id].context, column, row, 1., 1.);
+          cairo_fill (Dev[id].context);
+          cairo_restore (Dev[id].context);
+          return;
+        }
+    }
+
+  _giza_point (x, y, dotRadius);
 }
 
 /**

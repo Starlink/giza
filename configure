@@ -21831,7 +21831,7 @@ else
 fi
 
 
-# --- pages of PostScript, PDF and SVG files ---
+# --- pages of PostScript, PDF, SVG and PNG files ---
 # Check whether --enable-pgplot-pages was given.
 if test ${enable_pgplot_pages+y}
 then :

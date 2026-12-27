@@ -36,6 +36,8 @@ typedef struct
 
 void _giza_set_range_from_colour_table (int cimin, int cimax);
 void _giza_init_colour_index (void);
+int _giza_background_is_clear (void);
+void _giza_set_source (int ci);
 void _giza_init_colour_table (void);
 void _giza_free_colour_table (void);
 void _giza_hls_to_rgb (double hue, double lightness, double saturation,

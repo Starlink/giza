@@ -24,11 +24,13 @@
 typedef struct {
   double width, height;              /* drawing area as the caller sees it, inches */
   double default_width, default_height; /* that which PGPAP starts from, inches */
-  double area_width, area_height;    /* PGPLOT_PS_WIDTH and _HEIGHT, inches */
+  double area_width, area_height;    /* PGPLOT_PS_WIDTH and _HEIGHT, inches; not PNG */
   double paper_width, paper_height;  /* PostScript only, inches */
   double hoffset, voffset;           /* PostScript only, inches */
   double units_per_inch;             /* 1000, or 85 for PNG */
   double line_unit_mm;               /* thickness of line width 1: 0.127, or 0.25 in Giza style */
+  int raster;                        /* PNG: drawn on its pixels, and not recorded */
+  int erased;                        /* the page has been erased, so it is output if blank */
   int rotated;                       /* landscape PostScript */
   int full_bbox;                     /* PGPLOT_PS_BBOX=MAX */
 } giza_page_t;
@@ -37,10 +39,11 @@ typedef struct {
  * and a page number */
 #define GIZA_MAX_PAGE_NAME (GIZA_MAX_DEVSTRING + GIZA_MAX_EXTENSION + 16)
 
-/* The page, and a drawing of it */
+/* The page, and a drawing of it. All but the first two and the last are only
+ * for one that is recorded. */
 void _giza_page_init (giza_page_t *page, const giza_device_kind_t *kind,
                       double width, double height, int units); /* 0, 0, 0 for the default size */
-cairo_surface_t *_giza_page_begin (const giza_page_t *page);  /* recording surface */
+cairo_surface_t *_giza_page_begin (const giza_page_t *page);  /* recording or image */
 void _giza_page_file_size (const giza_page_t *page, double *width, double *height); /* points */
 void _giza_page_paint (const giza_page_t *page, cairo_surface_t *drawing, cairo_surface_t *file);
 void _giza_page_extend_box (const giza_page_t *page, cairo_surface_t *drawing, int box[4]);
@@ -54,6 +57,7 @@ void _giza_change_paged_device (void);
 void _giza_end_paged_device (void);
 void _giza_next_page_filename (char *out, int len);
 void _giza_finish_page_file (void);
+int _giza_page_is_drawn (void);
 void _giza_default_page_size (double *width, double *height); /* inches */
 
 #endif

@@ -32,6 +32,22 @@
 #include <stddef.h>
 #include <stdio.h>
 
+/* The viewport of the current panel, in normalised coordinates of the whole
+ * surface */
+static void
+_giza_viewport_rectangle (double *x, double *y, double *width, double *height)
+{
+  const double x0 = (Dev[id].ix - 1)*Dev[id].panelwidth/Dev[id].width;
+  const double y0 = (Dev[id].ny - Dev[id].iy)*Dev[id].panelheight/Dev[id].height;
+  const double xfac = Dev[id].panelwidth/Dev[id].width;
+  const double yfac = Dev[id].panelheight/Dev[id].height;
+
+  *x = Dev[id].VP.xmin*xfac + x0;
+  *y = Dev[id].VP.ymin*yfac + y0;
+  *width = (Dev[id].VP.xmax - Dev[id].VP.xmin)*xfac;
+  *height = (Dev[id].VP.ymax - Dev[id].VP.ymin)*yfac;
+}
+
 /**
  * Settings: giza_set_viewport
  *
@@ -104,25 +120,57 @@ giza_set_viewport (double xleft, double xright, double ybottom, double ytop)
 
   _giza_set_trans (GIZA_TRANS_NORM);
   cairo_reset_clip (Dev[id].context);
-  
-  double x0 = (Dev[id].ix - 1)*Dev[id].panelwidth/Dev[id].width;
-  double y0 = (Dev[id].ny - Dev[id].iy)*Dev[id].panelheight/Dev[id].height;
-  double xfac = Dev[id].panelwidth/Dev[id].width;
-  double yfac = Dev[id].panelheight/Dev[id].height;
-  
+
   cairo_new_path (Dev[id].context);
 
   int clip;
   giza_get_clipping(&clip);
   if (clip)
     {
-      cairo_rectangle (Dev[id].context, xmin*xfac + x0, ymin*yfac + y0, (xmax - xmin)*xfac, (ymax - ymin)*yfac);
+      double x, y, width, height;
+
+      _giza_viewport_rectangle (&x, &y, &width, &height);
+      cairo_rectangle (Dev[id].context, x, y, width, height);
       cairo_clip (Dev[id].context);
     }
 
   giza_set_window(Dev[id].Win.xmin,Dev[id].Win.xmax,
                   Dev[id].Win.ymin,Dev[id].Win.ymax);
 
+}
+
+/**
+ * The part of the current device in which a point has to be for its symbol to be
+ * drawn on PGPLOT's pages, in the units of the device with y downwards. It is the
+ * viewport, or the whole surface if clipping is off, and never goes beyond the
+ * surface, as in PGPLOT's grarea.f.
+ */
+void
+_giza_get_clip_limits (double *left, double *right, double *top, double *bottom)
+{
+  *left = 0.;
+  *right = Dev[id].width;
+  *top = 0.;
+  *bottom = Dev[id].height;
+
+  if (Dev[id].clip)
+    {
+      const int oldTrans = _giza_get_trans ();
+      double x1, y1, x2, y2, width, height;
+
+      _giza_viewport_rectangle (&x1, &y1, &width, &height);
+      x2 = x1 + width;
+      y2 = y1 + height;
+      _giza_set_trans (GIZA_TRANS_NORM);
+      cairo_user_to_device (Dev[id].context, &x1, &y1);
+      cairo_user_to_device (Dev[id].context, &x2, &y2);
+      _giza_set_trans (oldTrans);
+
+      *left = MAX (*left, x1);
+      *right = MIN (*right, x2);
+      *top = MAX (*top, y2);
+      *bottom = MIN (*bottom, y1);
+    }
 }
 
 /**

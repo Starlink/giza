@@ -528,7 +528,8 @@ giza_change_page (void)
   }
 
    /* allow resizing of the device if nothing has been drawn */
-  if (!Dev[id].drawn && !Dev[id].resize) {
+  if (!Dev[id].drawn && !Dev[id].resize
+      && !(Dev[id].paint_page && _giza_page_is_drawn ())) {
 
     /* if nothing has changed, safe to redraw/reset the background colour */
     if (Dev[id].type != GIZA_DEVICE_CAIRO || Dev[id].context != NULL)

@@ -23,3 +23,5 @@
  */
 void _giza_get_default_viewport (double *xmin, double *xmax, 
                                  double *ymin, double *ymax);
+void _giza_get_clip_limits (double *left, double *right,
+                             double *top, double *bottom);
