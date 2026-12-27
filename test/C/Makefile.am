@@ -25,7 +25,8 @@ auto_ctests = test-format-number test-giza-round test-glyph-fallback test-pdf te
 	test-qtext-extent test-cpglen test-no-window-device test-contour-lines test-cpgcons test-device-names \
 	test-page-pgplot test-select-device test-png-pgplot test-sizes-pgplot test-text-pgplot \
 	test-print-colours test-print-render test-ps-font test-box-axes test-cpgbin \
-	test-first-text test-cpgvsiz test-output-files test-colour-limits
+	test-first-text test-cpgvsiz test-output-files test-colour-limits \
+	test-histogram
 
 noinst_HEADERS = check.h
 

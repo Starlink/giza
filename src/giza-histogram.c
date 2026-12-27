@@ -72,9 +72,13 @@ giza_histogram (int n, const double *dat, double min, double max, int nbin, int 
 
   for (i=0;i<n;i++)
     {
-      ibin = (int) ((dat[i] - min)/bin_width);
-      if (ibin >= 0 && ibin < nbin)
+      const double bin = (dat[i] - min)/bin_width;
+
+      /* the conversion to int turns -0.5 into 0, and is not defined for a
+         number that is too large or not a number */
+      if (bin >= 0. && bin < nbin)
         {
+          ibin = (int) bin;
           ninbin[ibin] += 1;
           if (ninbin[ibin] > nmax) nmax = ninbin[ibin];
         }
