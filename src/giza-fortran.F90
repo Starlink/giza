@@ -70,6 +70,8 @@ module giza
       giza_open, &
       giza_open_device, &
       giza_open_device_size, &
+      giza_set_page_style, &
+      giza_get_page_style, &
       giza_get_device_id, &
       giza_select_device, &
       giza_flush_device, &
@@ -218,6 +220,8 @@ module giza
   integer, parameter, public :: giza_extend_repeat = GIZA_EXTEND_REPEAT
   integer, parameter, public :: giza_extend_reflect = GIZA_EXTEND_REFLECT
   integer, parameter, public :: giza_extend_pad = GIZA_EXTEND_PAD
+  integer, parameter, public :: giza_page_style_giza = GIZA_PAGE_STYLE_GIZA
+  integer, parameter, public :: giza_page_style_pgplot = GIZA_PAGE_STYLE_PGPLOT
   integer, parameter, public :: giza_filter_default = GIZA_FILTER_DEFAULT
   integer, parameter, public :: giza_filter_fast = GIZA_FILTER_FAST
   integer, parameter, public :: giza_filter_good = GIZA_FILTER_GOOD
@@ -760,6 +764,20 @@ private
       real(kind=c_float),intent(in),value     :: height,width
       integer(kind=c_int),intent(in),value    :: units
     end function giza_open_device_size_float_c
+ end interface
+
+ interface giza_set_page_style
+    integer(kind=c_int) function giza_set_page_style_c(style) bind(C, name="giza_set_page_style")
+      import
+      integer(kind=c_int),intent(in),value :: style
+    end function giza_set_page_style_c
+ end interface
+
+ interface giza_get_page_style
+    subroutine giza_get_page_style_c(style) bind(C, name="giza_get_page_style")
+      import
+      integer(kind=c_int),intent(out) :: style
+    end subroutine giza_get_page_style_c
  end interface
 
 ! device_has_cursor is logical in Fortran but int in c

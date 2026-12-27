@@ -77,11 +77,19 @@ giza_get_line_style (int *ls)
 void
 _giza_set_line_style (int ls, cairo_t *ct)
 {
-  double longDash, shortDash, lw;
+  double longDash, shortDash, lw, dot;
 
+  /* This number of mm is taken as a number of pixels or points. The units of
+   * PGPLOT's pages are much smaller, so there it is converted. */
   giza_get_character_size (GIZA_UNITS_MM, &longDash, &shortDash);
+  if (Dev[id].page.units_per_inch > 0.)
+    longDash = longDash * Dev[id].deviceUnitsPermm;
   longDash = 0.5 * longDash;
   shortDash = 0.5 * longDash;
+
+  /* a dot is as long as the line is thick */
+  giza_get_line_width (&lw);
+  dot = lw * Dev[id].deviceUnitsPermm * Dev[id].page.line_unit_mm;
 
   double _giza_dashes[8];
   int _giza_n;
@@ -103,29 +111,26 @@ _giza_set_line_style (int ls, cairo_t *ct)
       break;
     case GIZA_LS_DOT:
       _giza_n = 2;
-      giza_get_line_width (&lw);
-      _giza_dashes[0] = Dev[id].deviceUnitsPermm * 0.25 * lw;
+      _giza_dashes[0] = dot;
       _giza_dashes[1] = Dev[id].deviceUnitsPermm * lw;
       break;
     case GIZA_LS_DASH_DOT:
       _giza_n = 4;
-      giza_get_line_width (&lw);
       _giza_dashes[0] = longDash; /* dash */
       _giza_dashes[1] = Dev[id].deviceUnitsPermm * lw; /* space */
-      _giza_dashes[2] = Dev[id].deviceUnitsPermm * 0.25 * lw; /* dot */
+      _giza_dashes[2] = dot;
       _giza_dashes[3] = Dev[id].deviceUnitsPermm * lw; /* space */
       _giza_dash_offset = 0.5 * longDash;
       break;
     case GIZA_LS_DASH_DOT_DOT_DOT:
       _giza_n = 8;
-      giza_get_line_width (&lw);
       _giza_dashes[0] = longDash; /* dash */
       _giza_dashes[1] = Dev[id].deviceUnitsPermm * lw; /* space */
-      _giza_dashes[2] = Dev[id].deviceUnitsPermm * 0.25 * lw; /* dot */
+      _giza_dashes[2] = dot;
       _giza_dashes[3] = Dev[id].deviceUnitsPermm * lw; /* space */
-      _giza_dashes[4] = Dev[id].deviceUnitsPermm * 0.25 * lw; /* dot */
+      _giza_dashes[4] = dot;
       _giza_dashes[5] = Dev[id].deviceUnitsPermm * lw; /* space */
-      _giza_dashes[6] = Dev[id].deviceUnitsPermm * 0.25 * lw; /* dot */
+      _giza_dashes[6] = dot;
       _giza_dashes[7] = Dev[id].deviceUnitsPermm * lw; /* space */
       _giza_dash_offset = 0.75 * longDash;
       break;

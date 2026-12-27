@@ -970,14 +970,21 @@ end subroutine PGOLIN
 !------------------------------------------------------------------------
 integer function PGOPEN (DEVICE)
  use giza, only:giza_open_device,giza_set_colour_palette,giza_colour_palette_pgplot,giza_draw_background,giza_query_device
+ use giza, only:giza_get_page_style,giza_page_style_pgplot
 ! use giza, only:giza_open_device_size,giza_units_mm,giza_units_inches
  implicit none
  character*(*), intent(in) :: DEVICE
  character(len=16) :: is_hardcopy
+ integer :: style
 
 ! print*,'giza units mm = ',giza_units_mm
 ! pgopen = giza_open_device_size(device,'giza',11.0,8.5,giza_units_inches)
- pgopen = giza_open_device(device,'giza')
+ call giza_get_page_style(style)
+ if (style == giza_page_style_pgplot) then
+    pgopen = giza_open_device(device,'pgplot')
+ else
+    pgopen = giza_open_device(device,'giza')
+ endif
 
  if (pgopen > 0) then
     call giza_set_colour_palette(giza_colour_palette_pgplot)
@@ -1019,11 +1026,18 @@ end subroutine PGPANL
 ! Status: IMPLEMENTED
 !------------------------------------------------------------------------
 subroutine PGPAP (WIDTH, ASPECT)
- use giza, only:giza_set_paper_size, giza_units_inches
+ use, intrinsic :: iso_c_binding, only:c_float
  implicit none
  real, intent(in) :: WIDTH, ASPECT
 
- call giza_set_paper_size(giza_units_inches,WIDTH,WIDTH*ASPECT)
+ interface
+    subroutine set_paper_shape(width,aspect) bind(C, name="_giza_set_paper_shape")
+      import
+      real(kind=c_float), intent(in), value :: width,aspect
+    end subroutine set_paper_shape
+ end interface
+
+ call set_paper_shape(real(WIDTH,kind=c_float),real(ASPECT,kind=c_float))
 
 end subroutine PGPAP
 

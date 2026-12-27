@@ -1,0 +1,508 @@
+/* giza - a scientific plotting library built on cairo
+ *
+ * This library is free software; and you are welcome to redistribute
+ * it under the terms of the GNU Lesser General Public License
+ * (LGPL, see COPYING.LESSER file for details) and the provision that
+ * this notice remains intact. If you modify this file, please
+ * note section 2 of the LGPLv3 states that:
+ *
+ *  a) The work must carry prominent notices stating that you modified
+ *  it, and giving a relevant date.
+ *
+ * This software is distributed "AS IS", with ABSOLUTELY NO WARRANTY.
+ * See the LGPL for specific language governing rights and limitations.
+ *
+ * PGPLOT's pages for PostScript, PDF and SVG files.
+ *
+ * What is drawn on such a page is recorded, in units of 1/1000 inch, and
+ * painted on the file when the page is complete. The rules for the size of
+ * the page and its place on the paper are those of PGPLOT's psdriv.f.
+ */
+
+#ifdef HAVE_CONFIG_H
+#include "config.h"
+#endif
+
+#include "giza-private.h"
+#include "giza-drivers-private.h"
+#include "giza-io-private.h"
+#include <giza.h>
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+
+#define POINTS_PER_INCH 72.
+#define MM_PER_INCH 25.4
+
+/* The defaults of psdriv.f, in inches */
+#define DEFAULT_AREA_WIDTH 7.8
+#define DEFAULT_AREA_HEIGHT 10.5
+#define DEFAULT_HOFFSET 0.35
+#define DEFAULT_VOFFSET 0.25
+#define UNITS_PER_INCH 1000.
+#define LINE_UNIT_INCHES 0.005
+
+/* The resolution of a recording. Cairo measures what is on a recording in
+ * whole units of its own, and rounds the scale at which it is painted to 1/256
+ * when it finds the part of a PostScript page to clip to, so this has to be a
+ * power of 2 no larger than 256. */
+#define RECORDED_PER_POINT 16.
+
+#define LETTER_WIDTH 8.5
+#define LETTER_HEIGHT 11.
+
+#ifdef GIZA_PGPLOT_PAGES
+static int _giza_page_style = GIZA_PAGE_STYLE_PGPLOT;
+#else
+static int _giza_page_style = GIZA_PAGE_STYLE_GIZA;
+#endif
+
+/**
+ * Device: giza_set_page_style
+ *
+ * Synopsis: Sets the style of page used by the next PostScript, PDF or SVG
+ * device to be opened. Devices that are already open keep their own.
+ *
+ * Input:
+ *  -style :- the new style
+ *
+ * Styles:
+ *  -GIZA_PAGE_STYLE_GIZA   :- 8.5 by 6.375 inches, in units of a point
+ *  -GIZA_PAGE_STYLE_PGPLOT :- the page of PGPLOT's PostScript driver: 10.5 by
+ *                             7.8 inches, in units of 1/1000 inch, or as set by
+ *                             PGPLOT_PS_WIDTH, PGPLOT_PS_HEIGHT,
+ *                             PGPLOT_PS_HOFFSET, PGPLOT_PS_VOFFSET and
+ *                             PGPLOT_PS_BBOX. File names are used as given.
+ *
+ * Return value:
+ *  -0 :- the style exists
+ *  -1 :- it does not, and the style is unchanged
+ *
+ * See Also: giza_get_page_style, giza_open_device
+ */
+int
+giza_set_page_style (int style)
+{
+  if (style != GIZA_PAGE_STYLE_GIZA && style != GIZA_PAGE_STYLE_PGPLOT)
+    {
+      _giza_warning ("giza_set_page_style", "Invalid page style, style not set");
+      return 1;
+    }
+
+  _giza_page_style = style;
+  return 0;
+}
+
+/**
+ * Device: giza_get_page_style
+ *
+ * Synopsis: Queries the style of page used by the next device to be opened.
+ *
+ * Output:
+ *  -style :- gets set to the current style
+ *
+ * See Also: giza_set_page_style
+ */
+void
+giza_get_page_style (int *style)
+{
+  *style = _giza_page_style;
+}
+
+/* A length in inches from an environment variable that holds a whole number
+ * of thousandths of an inch, or the default if it is not set */
+static double
+_giza_length_from_environment (const char *name, double length)
+{
+  const char *text = getenv (name);
+
+  if (!text || strspn (text, " ") == strlen (text))
+    return length;
+  return (double) strtol (text, NULL, 10) / 1000.;
+}
+
+/* The same for a length which must be positive to be used */
+static double
+_giza_size_from_environment (const char *name, double size)
+{
+  const double length = _giza_length_from_environment (name, size);
+
+  return length > 0. ? length : size;
+}
+
+/* A size in whole units of the page, in inches. The meaning of units is that
+ * of _giza_get_specified_size. */
+static double
+_giza_page_length (const giza_page_t *page, double size, int units)
+{
+  switch (units)
+    {
+    case GIZA_UNITS_INCHES:
+      size *= page->units_per_inch;
+      break;
+    case GIZA_UNITS_MM:
+      size *= page->units_per_inch / MM_PER_INCH;
+      break;
+    case GIZA_UNITS_PIXELS:
+    case GIZA_UNITS_DEVICE:
+      break;
+    default:
+      size *= 10. * page->units_per_inch / MM_PER_INCH;
+      break;
+    }
+  return _giza_nint (size) / page->units_per_inch;
+}
+
+/**
+ * Sets up the page for a kind of device, with the size given or, if that is
+ * 0, 0, 0, the default for the device
+ */
+void
+_giza_page_init (giza_page_t *page, const giza_device_kind_t *kind,
+                 double width, double height, int units)
+{
+  const int landscape = kind->type == GIZA_DEVICE_PS
+    || kind->type == GIZA_DEVICE_PDF || kind->type == GIZA_DEVICE_SVG;
+
+  memset (page, 0, sizeof (*page));
+  page->units_per_inch = UNITS_PER_INCH;
+  page->line_unit_mm = LINE_UNIT_INCHES * MM_PER_INCH;
+  page->area_width =
+    _giza_size_from_environment ("PGPLOT_PS_WIDTH", DEFAULT_AREA_WIDTH);
+  page->area_height =
+    _giza_size_from_environment ("PGPLOT_PS_HEIGHT", DEFAULT_AREA_HEIGHT);
+
+  if (kind->type == GIZA_DEVICE_PS || kind->type == GIZA_DEVICE_VPS)
+    {
+      const char *bbox = getenv ("PGPLOT_PS_BBOX");
+
+      page->hoffset =
+        _giza_length_from_environment ("PGPLOT_PS_HOFFSET", DEFAULT_HOFFSET);
+      page->voffset =
+        _giza_length_from_environment ("PGPLOT_PS_VOFFSET", DEFAULT_VOFFSET);
+      page->paper_width = MAX (LETTER_WIDTH, page->hoffset + page->area_width);
+      page->paper_height = MAX (LETTER_HEIGHT, page->voffset + page->area_height);
+      page->rotated = landscape;
+      page->full_bbox = bbox && strncasecmp (bbox, "MAX", 3) == 0;
+    }
+
+  if (width > 0. && height > 0. && units > 0)
+    {
+      page->width = _giza_page_length (page, width, units);
+      page->height = _giza_page_length (page, height, units);
+    }
+  else
+    {
+      page->width = landscape ? page->area_height : page->area_width;
+      page->height = landscape ? page->area_width : page->area_height;
+    }
+  page->default_width = page->width;
+  page->default_height = page->height;
+}
+
+/**
+ * A surface that records what is drawn on a page, in the units of the page
+ */
+cairo_surface_t *
+_giza_page_begin (const giza_page_t *page)
+{
+  const double resolution = RECORDED_PER_POINT * POINTS_PER_INCH;
+  const double scale = resolution / page->units_per_inch;
+  const cairo_rectangle_t extents = {
+    0., 0., resolution * page->width, resolution * page->height
+  };
+  cairo_surface_t *drawing =
+    cairo_recording_surface_create (CAIRO_CONTENT_COLOR_ALPHA, &extents);
+
+  cairo_surface_set_device_scale (drawing, scale, scale);
+  return drawing;
+}
+
+/**
+ * The size of the page in the file, in points. For PostScript this is the
+ * paper, or as much more as a page set by the caller needs.
+ */
+void
+_giza_page_file_size (const giza_page_t *page, double *width, double *height)
+{
+  const double across = page->rotated ? page->height : page->width;
+  const double up = page->rotated ? page->width : page->height;
+
+  *width = POINTS_PER_INCH * MAX (page->paper_width, page->hoffset + across);
+  *height = POINTS_PER_INCH * MAX (page->paper_height, page->voffset + up);
+}
+
+/* The transformation from the units of the page to points in the file, both
+ * with y downwards.
+ *
+ * psdriv.f turns a landscape page by 90 degrees after moving the origin to
+ * (WIDTH+OFFW, OFFH), where WIDTH is the height of the page as the caller sees
+ * it, so the top of the page is always at the horizontal offset. */
+static void
+_giza_page_matrix (const giza_page_t *page, cairo_matrix_t *matrix)
+{
+  const double scale = POINTS_PER_INCH / page->units_per_inch;
+  const double left = POINTS_PER_INCH * page->hoffset;
+  double width, height;
+
+  _giza_page_file_size (page, &width, &height);
+  if (page->rotated)
+    cairo_matrix_init (matrix, 0., -scale, scale, 0.,
+                       left, height - POINTS_PER_INCH * page->voffset);
+  else
+    cairo_matrix_init (matrix, scale, 0., 0., scale,
+                       left, height - POINTS_PER_INCH * (page->voffset + page->height));
+}
+
+/**
+ * Extends a box, which is empty if box[2] is 0, around what is drawn on a
+ * page. As in psdriv.f it is in whole points, with y upwards.
+ */
+void
+_giza_page_extend_box (const giza_page_t *page, cairo_surface_t *drawing, int box[4])
+{
+  const double scale =
+    page->units_per_inch / (RECORDED_PER_POINT * POINTS_PER_INCH);
+  cairo_matrix_t matrix;
+  double x, y, width, height, file_width, file_height;
+  double x1, y1, x2, y2;
+  int left, bottom, right, top;
+
+  cairo_recording_surface_ink_extents (drawing, &x, &y, &width, &height);
+  if (width <= 0. && height <= 0.)
+    return;
+
+  _giza_page_file_size (page, &file_width, &file_height);
+  _giza_page_matrix (page, &matrix);
+  cairo_matrix_scale (&matrix, scale, scale);
+  x1 = x;
+  y1 = y;
+  x2 = x + width;
+  y2 = y + height;
+  cairo_matrix_transform_point (&matrix, &x1, &y1);
+  cairo_matrix_transform_point (&matrix, &x2, &y2);
+
+  /* on the paper, with y upwards */
+  left = (int) MAX (0., MIN (x1, x2));
+  bottom = (int) MAX (0., file_height - MAX (y1, y2));
+  right = 1 + (int) MAX (0., MAX (x1, x2));
+  top = 1 + (int) MAX (0., file_height - MIN (y1, y2));
+
+  if (box[2] == 0)
+    {
+      box[0] = left;
+      box[1] = bottom;
+    }
+  box[0] = MIN (box[0], left);
+  box[1] = MIN (box[1], bottom);
+  box[2] = MAX (box[2], right);
+  box[3] = MAX (box[3], top);
+}
+
+/**
+ * Paints a drawing of the page on a file whose page has the size given by
+ * _giza_page_file_size
+ */
+void
+_giza_page_paint (const giza_page_t *page, cairo_surface_t *drawing, cairo_surface_t *file)
+{
+  cairo_t *context = cairo_create (file);
+  cairo_matrix_t matrix;
+
+  _giza_page_matrix (page, &matrix);
+  cairo_set_matrix (context, &matrix);
+  cairo_set_source_surface (context, drawing, 0., 0.);
+  cairo_paint (context);
+  cairo_destroy (context);
+}
+
+/**
+ * The name of the file for a page, counting from 1, of a device with one page
+ * to a file. The rule is that of PGPLOT's pndriv.c.
+ */
+void
+_giza_page_filename (const char *name, int page_number, char *out, int len)
+{
+  if (page_number > 1)
+    snprintf (out, (size_t) len, "%s_%d", name, page_number);
+  else
+    snprintf (out, (size_t) len, "%s", name);
+}
+
+/* The name of the device's file: the name given, or the default */
+static void
+_giza_paged_device_name (char *out, int len)
+{
+  snprintf (out, (size_t) len, "%s%s", Dev[id].prefix, Dev[id].extension);
+}
+
+/**
+ * The name of the file for the next page, if it is to have its own
+ */
+void
+_giza_next_page_filename (char *out, int len)
+{
+  char name[GIZA_MAX_PAGE_NAME];
+
+  _giza_paged_device_name (name, sizeof (name));
+  _giza_page_filename (name, Dev[id].pages + 1, out, len);
+}
+
+/* Cairo's SVG surface does not release its reference to a recording that it
+ * has painted, so what the recording holds is freed by finishing it */
+static void
+_giza_free_drawing (void)
+{
+  cairo_surface_finish (Dev[id].surface);
+  cairo_surface_destroy (Dev[id].surface);
+}
+
+/* Replace the drawing by an empty one of the device's current size */
+static void
+_giza_new_drawing (void)
+{
+  giza_page_t *page = &Dev[id].page;
+
+  if (Dev[id].surface)
+    {
+      cairo_destroy (Dev[id].context);
+      _giza_free_drawing ();
+    }
+
+  page->width = Dev[id].width / page->units_per_inch;
+  page->height = Dev[id].height / page->units_per_inch;
+  Dev[id].surface = _giza_page_begin (page);
+  Dev[id].context = cairo_create (Dev[id].surface);
+
+  /* the ends and corners of lines, as set for each page by psdriv.f */
+  cairo_set_line_cap (Dev[id].context, CAIRO_LINE_CAP_ROUND);
+  cairo_set_line_join (Dev[id].context, CAIRO_LINE_JOIN_ROUND);
+}
+
+/* Whether there is anything in the drawing */
+static int
+_giza_page_is_drawn (void)
+{
+  double x, y, width, height;
+
+  cairo_recording_surface_ink_extents (Dev[id].surface, &x, &y, &width, &height);
+  return width > 0. || height > 0.;
+}
+
+/* Paint the drawing on the file */
+static void
+_giza_paint_page (void)
+{
+  giza_page_t *page = &Dev[id].page;
+
+  Dev[id].paint_page ();
+  Dev[id].pages++;
+  page->default_width = page->width;
+  page->default_height = page->height;
+}
+
+/**
+ * Opens the current device with one of PGPLOT's pages. Its file is checked
+ * here, and written when a page is complete, as the size can be set until then.
+ *
+ * Returns 0, or -1 if the file cannot be written.
+ */
+int
+_giza_open_paged_device (const char *extension, double width, double height,
+                         int units, void (*paint_page) (void))
+{
+  giza_page_t *page = &Dev[id].page;
+  char name[GIZA_MAX_PAGE_NAME];
+  FILE *fp;
+
+  if (!Dev[id].named)
+    snprintf (Dev[id].extension, sizeof (Dev[id].extension), "%s", extension);
+  _giza_paged_device_name (name, sizeof (name));
+
+  fp = fopen (name, "wb");
+  if (!fp)
+    {
+      _giza_error ("giza_open_device", "Cannot open output file \"%s\": %s",
+                   name, strerror (errno));
+      return -1;
+    }
+  fclose (fp);
+
+  _giza_page_init (page, Dev[id].kind, width, height, units);
+  Dev[id].width = _giza_nint (page->width * page->units_per_inch);
+  Dev[id].height = _giza_nint (page->height * page->units_per_inch);
+  Dev[id].deviceUnitsPermm = page->units_per_inch / MM_PER_INCH;
+  Dev[id].deviceUnitsPerPixel = 1.;
+  Dev[id].isInteractive = 0;
+  Dev[id].paint_page = paint_page;
+
+  _giza_new_drawing ();
+  return 0;
+}
+
+/**
+ * Ends the current page and starts one of the device's current size, with a
+ * new cairo context. As in PGPLOT, a page with nothing on it is not output.
+ */
+void
+_giza_change_paged_device (void)
+{
+  if (_giza_page_is_drawn ())
+    _giza_paint_page ();
+  _giza_new_drawing ();
+}
+
+/**
+ * Completes the current file, if there is one
+ */
+void
+_giza_finish_page_file (void)
+{
+  cairo_status_t status;
+
+  if (!Dev[id].file)
+    return;
+
+  cairo_surface_finish (Dev[id].file);
+  status = cairo_surface_status (Dev[id].file);
+  if (status != CAIRO_STATUS_SUCCESS)
+    {
+      char name[GIZA_MAX_PAGE_NAME];
+
+      _giza_paged_device_name (name, sizeof (name));
+      _giza_error ("giza_close_device", "Error writing output file \"%s\": %s",
+                   name, cairo_status_to_string (status));
+    }
+  cairo_surface_destroy (Dev[id].file);
+  Dev[id].file = NULL;
+}
+
+/**
+ * Ends the last page of the current device, whose context has been destroyed.
+ * If nothing was drawn on any page, its file has one blank page.
+ */
+void
+_giza_end_paged_device (void)
+{
+  if (_giza_page_is_drawn () || Dev[id].pages == 0)
+    _giza_paint_page ();
+  _giza_free_drawing ();
+}
+
+/**
+ * The size in inches that PGPAP takes as the default for the current device,
+ * which has one of PGPLOT's pages. In psdriv.f beginning a page replaces the
+ * default by the size of that page, so this is the size of the last page that
+ * was drawn on, if there is one.
+ */
+void
+_giza_default_page_size (double *width, double *height)
+{
+  const giza_page_t *page = &Dev[id].page;
+  const int drawn = Dev[id].paint_page && _giza_page_is_drawn ();
+
+  *width = drawn ? page->width : page->default_width;
+  *height = drawn ? page->height : page->default_height;
+}

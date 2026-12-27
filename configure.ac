@@ -90,6 +90,20 @@ PKG_CHECK_MODULES([CAIRO], [cairo],
         AC_SUBST(CAIRO_CFLAGS,$cairo_cflags_osx)
     ])
 
+# cairo_surface_set_device_scale is new in cairo 1.14
+AC_MSG_CHECKING([for cairo 1.14 or later])
+giza_save_CPPFLAGS=$CPPFLAGS
+CPPFLAGS="$CPPFLAGS $CAIRO_CFLAGS"
+AC_COMPILE_IFELSE(
+    [AC_LANG_SOURCE([[#include <cairo/cairo.h>
+#if CAIRO_VERSION < CAIRO_VERSION_ENCODE(1, 14, 0)
+#error cairo is too old
+#endif]])],
+    [AC_MSG_RESULT([yes])],
+    [AC_MSG_RESULT([no])
+     AC_MSG_ERROR([giza needs cairo 1.14 or later, whose header was not found with $CAIRO_CFLAGS])])
+CPPFLAGS=$giza_save_CPPFLAGS
+
 # --- X11 library support ---
 # --without-x leaves out the /xw driver and everything that links with libX11
 AC_ARG_WITH([x],
@@ -178,6 +192,14 @@ esac
 AC_SUBST(OSXCOCOA_CFLAGS)
 AC_SUBST(OSXCOCOA_LIBS)
 AM_CONDITIONAL([HAVE_OSXCOCOA],[test "x$HAVE_OSXCOCOA" = "xyes"])
+
+# --- pages of PostScript, PDF and SVG files ---
+AC_ARG_ENABLE([pgplot-pages],
+    [AS_HELP_STRING([--enable-pgplot-pages],
+        [use the page size, position and file names of PGPLOT unless a program calls giza_set_page_style])],
+    [], [enable_pgplot_pages=no])
+AS_IF([test "x$enable_pgplot_pages" != "xno"],
+    [AC_DEFINE([GIZA_PGPLOT_PAGES],[1],[Use PGPLOT's page style by default])])
 
 AC_CONFIG_FILES([
  Makefile

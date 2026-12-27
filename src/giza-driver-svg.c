@@ -38,6 +38,21 @@
 #define GIZA_DEVICE_INTERACTIVE 0
 #define GIZA_DEVICE_EXTENSION ".svg"
 
+/* Paint the drawing on the next file, as each page has its own */
+static void
+_giza_paint_page_svg (void)
+{
+  const giza_page_t *page = &Dev[id].page;
+  char name[GIZA_MAX_PAGE_NAME];
+  double width, height;
+
+  _giza_page_file_size (page, &width, &height);
+  _giza_next_page_filename (name, sizeof (name));
+  Dev[id].file = cairo_svg_surface_create (name, width, height);
+  _giza_page_paint (page, Dev[id].surface, Dev[id].file);
+  _giza_finish_page_file ();
+}
+
 /**
  * Opens an svg device for drawing to.
  *
@@ -51,6 +66,13 @@
 int
 _giza_open_device_svg (double width, double height, int units, int vert)
 {
+  int style;
+
+  giza_get_page_style (&style);
+  if (style == GIZA_PAGE_STYLE_PGPLOT)
+    return _giza_open_paged_device (GIZA_DEVICE_EXTENSION, width, height, units,
+                                    _giza_paint_page_svg);
+
   int lenext = strlen (GIZA_DEVICE_EXTENSION);
   int length = strlen (Dev[id].prefix) + lenext + 5;
   char fileName[length + 1];
@@ -103,6 +125,13 @@ _giza_flush_device_svg (void)
 void
 _giza_close_device_svg (void)
 {
+  if (Dev[id].paint_page)
+    {
+      _giza_end_paged_device ();
+      _giza_finish_page_file ();
+      return;
+    }
+
   if( Dev[id].surface==NULL )
       return;
   cairo_surface_finish (Dev[id].surface);
@@ -118,6 +147,12 @@ _giza_close_device_svg (void)
 void
 _giza_change_page_svg (void)
 {
+  if (Dev[id].paint_page)
+    {
+      _giza_change_paged_device ();
+      return;
+    }
+
   /* Close the old svg */
   cairo_destroy (Dev[id].context);
   _giza_close_device_svg();

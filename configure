@@ -820,6 +820,7 @@ with_sysroot
 enable_libtool_lock
 with_x
 enable_cocoa
+enable_pgplot_pages
 '
       ac_precious_vars='build_alias
 host_alias
@@ -1497,6 +1498,8 @@ Optional Features:
                           provide on AIX, [default=aix].
   --disable-libtool-lock  avoid locking (might break parallel builds)
   --disable-cocoa         build without the macOS native /osx device
+  --enable-pgplot-pages   use the page size, position and file names of PGPLOT
+                          unless a program calls giza_set_page_style
 
 Optional Packages:
   --with-PACKAGE[=ARG]    use PACKAGE [ARG=yes]
@@ -21405,6 +21408,31 @@ printf '%s\n' "yes" >&6; }
 
 fi
 
+# cairo_surface_set_device_scale is new in cairo 1.14
+{ printf '%s\n' "$as_me:${as_lineno-$LINENO}: checking for cairo 1.14 or later" >&5
+printf %s "checking for cairo 1.14 or later... " >&6; }
+giza_save_CPPFLAGS=$CPPFLAGS
+CPPFLAGS="$CPPFLAGS $CAIRO_CFLAGS"
+cat confdefs.h - <<_ACEOF >conftest.$ac_ext
+/* end confdefs.h.  */
+#include <cairo/cairo.h>
+#if CAIRO_VERSION < CAIRO_VERSION_ENCODE(1, 14, 0)
+#error cairo is too old
+#endif
+_ACEOF
+if ac_fn_c_try_compile "$LINENO"
+then :
+  { printf '%s\n' "$as_me:${as_lineno-$LINENO}: result: yes" >&5
+printf '%s\n' "yes" >&6; }
+else case e in #(
+  e) { printf '%s\n' "$as_me:${as_lineno-$LINENO}: result: no" >&5
+printf '%s\n' "no" >&6; }
+     as_fn_error $? "giza needs cairo 1.14 or later, whose header was not found with $CAIRO_CFLAGS" "$LINENO" 5 ;;
+esac
+fi
+rm -f core conftest.err conftest.$ac_objext conftest.beam conftest.$ac_ext
+CPPFLAGS=$giza_save_CPPFLAGS
+
 # --- X11 library support ---
 # --without-x leaves out the /xw driver and everything that links with libX11
 
@@ -21802,6 +21830,23 @@ else
   HAVE_OSXCOCOA_FALSE=
 fi
 
+
+# --- pages of PostScript, PDF and SVG files ---
+# Check whether --enable-pgplot-pages was given.
+if test ${enable_pgplot_pages+y}
+then :
+  enableval=$enable_pgplot_pages;
+else case e in #(
+  e) enable_pgplot_pages=no ;;
+esac
+fi
+
+if test "x$enable_pgplot_pages" != "xno"
+then :
+
+printf '%s\n' "#define GIZA_PGPLOT_PAGES 1" >>confdefs.h
+
+fi
 
 ac_config_files="$ac_config_files Makefile src/Makefile src/cpgplot.pc src/giza.pc src/pgplot.pc src/giza-version.h test/Makefile test/C/Makefile test/F90/Makefile"
 

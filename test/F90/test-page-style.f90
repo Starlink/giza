@@ -1,0 +1,118 @@
+!
+! The style of page, set from Fortran: the names that PGOPEN gives to files,
+! the size of the view surface, and the changes that PGPAP makes
+!
+program test_page_style
+ use giza, only:giza_set_page_style,giza_get_page_style,giza_page_style_giza,giza_page_style_pgplot
+ implicit none
+ integer :: nfail, ierr, style
+
+ nfail = 0
+
+ ierr = giza_set_page_style(giza_page_style_pgplot)
+ call check(ierr == 0, 'set PGPLOT style')
+ call giza_get_page_style(style)
+ call check(style == giza_page_style_pgplot, 'get PGPLOT style')
+ call check_page('/CPS', 'pgplot.ps', 10.5, 7.8)
+ call check_page('page-style-a.ps/VCPS', 'page-style-a.ps', 7.8, 10.5)
+ call check_paper(0., 0.5, 10.5, 5.25, 1.)
+ call check_paper(0., 1., 7.8, 7.8, 1.)
+ call check_paper(0., 2., 3.9, 7.8, 1.)
+ call check_paper(4., 1.5, 4., 6., 1.)
+ call check_paper(-1., 1., 10.5, 7.8, 2.)    ! ignored
+ call check_paper(4., 0., 10.5, 7.8, 2.)
+
+ ierr = giza_set_page_style(giza_page_style_giza)
+ call check(ierr == 0, 'set Giza style')
+ call giza_get_page_style(style)
+ call check(style == giza_page_style_giza, 'get Giza style')
+ call check_page('/CPS', 'giza.ps', 8.5, 6.375)
+ call check_page('page-style-b/VCPS', 'page-style-b.ps', 6.375, 8.5)
+ call check_paper(4., 1.5, 4., 6., 2.)
+ call check_paper(0., 1., 8., 6., 2.)
+
+ ! an unknown style is refused
+ ierr = giza_set_page_style(99)
+ call check(ierr /= 0, 'refuse a style')
+ call giza_get_page_style(style)
+ call check(style == giza_page_style_giza, 'keep the style')
+
+ if (nfail > 0) then
+    print*,'test-page-style: ',nfail,' checks failed'
+    stop 1
+ endif
+
+contains
+
+ subroutine check(ok, what)
+  logical, intent(in) :: ok
+  character(len=*), intent(in) :: what
+
+  if (ok) return
+  print*,'check failed: ',what
+  nfail = nfail + 1
+
+ end subroutine check
+
+ ! open and close a device, whose file and size in inches are given
+ subroutine check_page(device, file, width, height)
+  character(len=*), intent(in) :: device, file
+  real, intent(in) :: width, height
+  integer, external :: PGOPEN
+  integer :: unit, ios
+  real :: x1, x2, y1, y2
+  logical :: there
+
+  open(newunit=unit, file=file, status='old', iostat=ios)
+  if (ios == 0) close(unit, status='delete')
+
+  if (PGOPEN(device) <= 0) then
+     call check(.false., 'open '//device)
+     return
+  endif
+  call PGQVSZ(1, x1, x2, y1, y2)
+  call check(abs(x2 - x1 - width) < 0.001, 'width of '//device)
+  call check(abs(y2 - y1 - height) < 0.001, 'height of '//device)
+  call PGCLOS
+
+  inquire(file=file, exist=there)
+  call check(there, 'file '//file)
+
+ end subroutine check_page
+
+ ! PGPAP, and the size in inches and character height after it. When the
+ ! height is 1 the viewport is the standard one.
+ subroutine check_paper(paper_width, aspect, width, height, ch)
+  real, intent(in) :: paper_width, aspect, width, height, ch
+  integer, external :: PGOPEN
+  real :: x1, x2, y1, y2, size, before(4), after(4)
+  character(len=40) :: what
+
+  write(what, '(a,f5.1,a,f5.1)') ' of PGPAP', paper_width, ',', aspect
+  if (PGOPEN('page-style-c.ps/CPS') <= 0) then
+     call check(.false., 'open'//what)
+     return
+  endif
+  call PGSCH(2.)
+  call PGSVP(0.2, 0.3, 0.4, 0.5)
+  call PGPAP(paper_width, aspect)
+  call PGQVSZ(1, x1, x2, y1, y2)
+  call check(abs(x2 - x1 - width) < 0.01, 'width'//what)
+  call check(abs(y2 - y1 - height) < 0.01, 'height'//what)
+  call PGQCH(size)
+  call check(abs(size - ch) < 0.001, 'character height'//what)
+
+  call PGQVP(0, before(1), before(2), before(3), before(4))
+  if (ch < 1.5) then
+     call PGSCH(1.)
+     call PGVSTD
+     call PGQVP(0, after(1), after(2), after(3), after(4))
+  else
+     after = (/0.2, 0.3, 0.4, 0.5/)
+  endif
+  call check(all(abs(after - before) < 0.001), 'viewport'//what)
+  call PGCLOS
+
+ end subroutine check_paper
+
+end program test_page_style

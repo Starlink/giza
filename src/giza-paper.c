@@ -54,6 +54,10 @@ giza_set_paper_size (int units, double width, double height)
       height = 6.;
     }
 
+  /* what is set on the context has to be set again on that of a new drawing */
+  if (Dev[id].paint_page)
+    giza_save ();
+
   _giza_get_specified_size(width, height, units,
                            &Dev[id].width, &Dev[id].height);
   
@@ -62,8 +66,21 @@ giza_set_paper_size (int units, double width, double height)
   Dev[id].panelheight = Dev[id].height/Dev[id].ny;
 
   Dev[id].resize = 1;
+
+  /* On one of PGPLOT's pages what has been drawn is complete, as in grsets.f,
+   * and a new page of the new size starts here */
+  if (Dev[id].paint_page)
+    _giza_change_paged_device ();
+
   /* already change the coordinate transform */
   _giza_init_norm();
+
+  if (Dev[id].paint_page)
+    {
+      /* the next page advance is to the first panel, as in pgpap.f */
+      giza_set_panel (Dev[id].nx, Dev[id].ny); /* also calls set_viewport */
+      giza_restore ();
+    }
 }
 /**
  * Same as giza_get_paper_size but takes floats
@@ -72,6 +89,55 @@ void
 giza_set_paper_size_float (int units, float width, float height)
 {
   giza_set_paper_size(units, (double) width, (double) height);
+}
+
+/**
+ * PGPAP: change the size of the view surface to a width in inches and an
+ * aspect ratio, which is the height divided by the width.
+ *
+ * For a device with one of PGPLOT's pages this is pgpap.f: a width of 0 gives
+ * the largest page of that shape which fits in the default size, the character
+ * height is set to 1, and the viewport to the standard one. The limit to the
+ * maximum size of the device is left out, as psdriv.f and pndriv.c have none.
+ */
+void
+_giza_set_paper_shape (float width, float aspect)
+{
+  double page_width = width;
+  double page_height = (double) width * aspect;
+
+  if (!_giza_check_device_ready ("PGPAP"))
+    return;
+
+  if (!(Dev[id].page.units_per_inch > 0.))
+    {
+      giza_set_paper_size_float (GIZA_UNITS_INCHES, width, width * aspect);
+      return;
+    }
+
+  if (width < 0.f || aspect <= 0.f)
+    {
+      _giza_warning ("PGPAP", "Invalid arguments, page size not changed");
+      return;
+    }
+
+  if (!(width > 0.f))
+    {
+      double default_width, default_height;
+
+      _giza_default_page_size (&default_width, &default_height);
+      page_width = default_width;
+      page_height = default_width * aspect;
+      if (page_height > default_height)
+        {
+          page_width = default_height / aspect;
+          page_height = default_height;
+        }
+    }
+
+  giza_set_paper_size (GIZA_UNITS_INCHES, page_width, page_height);
+  giza_set_character_height (1.);
+  giza_set_viewport_default ();
 }
 
 /**

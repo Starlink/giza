@@ -24,7 +24,7 @@ libgiza_la_SOURCES = giza-annotate.c giza-arrow-style.c giza-arrow.c giza-axis.c
        giza-band-style.c giza-band.c giza-box-time.c giza-box.c \
        giza-buffering.c giza-character-size.c giza-circle.c \
        giza-clipping.c giza-colour-bar.c giza-colour-index.c \
-       giza-device-names.c giza-device-names-private.h \
+       giza-device-names.c giza-device-names-private.h giza-page.c giza-page-private.h \
        giza-colour-palette.c giza-colour-table.c giza-contour.c giza-contour-trace.c \
        giza-cursor-routines.c giza-device-has-cursor.c \
        giza-draw-background.c giza-draw.c giza-driver-eps.c \

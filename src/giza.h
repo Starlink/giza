@@ -170,6 +170,8 @@ int giza_open_device_size (const char *newDeviceName, const char *newPrefix, dou
 			   double height, int units);
 int giza_open_device_size_float (const char *newDeviceName, const char *newPrefix,
 				 float width, float height, int units);
+int giza_set_page_style (int style);
+void giza_get_page_style (int *style);
 int giza_open_device_cairo (void);
 int giza_open_device_size_cairo (double width, double height, int units);
 int giza_open_device_size_cairo_float (float width, float height, int units);

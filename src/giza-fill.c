@@ -114,13 +114,24 @@ _giza_fill (void)
        * because the hatching needs to be done
        * with the current colour index
        */
-      hatch_size = (int) (8.*Dev[id].hatch_spacing);
+      if (Dev[id].page.units_per_inch > 0.)
+        {
+          /* as pghtch.f: a spacing of 1 is 1/100 of the smaller side of the
+           * view surface, and the lines have the current width */
+          hatch_size = _giza_nint (0.01 * Dev[id].hatch_spacing
+                                   * MIN (Dev[id].panelwidth, Dev[id].panelheight));
+          lw = Dev[id].lw * Dev[id].deviceUnitsPermm * Dev[id].page.line_unit_mm;
+        }
+      else
+        {
+          hatch_size = (int) (8.*Dev[id].hatch_spacing);
+          lw = 1.5;
+        }
       if (hatch_size <= 0)
         {
           _giza_error("giza_fill","hatch spacing <= 0, ignoring fill attributes");
           return;
         }
-      lw = 1.5;
       angle = -pi*Dev[id].hatch_angle/180.;
       cairo_save(Dev[id].context);
       /* clip plotting to within the fill area

@@ -24,6 +24,7 @@
 
 #include "giza-private.h"
 #include "giza-io-private.h"
+#include "giza-drivers-private.h"
 #include <giza.h>
 
 /**
@@ -53,9 +54,24 @@ giza_draw_background (void)
   giza_get_colour_representation_alpha(0,&r,&g,&b,&a);
   if (a > 0.) {
      cairo_paint (Dev[id].context);
+     /* one of PGPLOT's pages which has been erased is output, like any other
+      * with something on it */
+     if (Dev[id].paint_page)
+       Dev[id].drawn = 1;
   }
   cairo_restore (Dev[id].context);
 
   giza_set_colour_index (oldCi);
   return;
+}
+
+/**
+ * Draws the background of a page on which nothing has been drawn. That of one
+ * of PGPLOT's pages is the paper, which is not painted.
+ */
+void
+_giza_draw_new_background (void)
+{
+  if (!Dev[id].paint_page)
+    giza_draw_background ();
 }

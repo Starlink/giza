@@ -32,6 +32,7 @@
 #define GIZA_MAX_DEVSTRING 256
 
 #include "giza-device-names-private.h"
+#include "giza-page-private.h"
 
 #define MIN(X,Y) ((X) < (Y) ? (X) : (Y))
 #define MAX(X,Y) ((X) < (Y) ? (Y) : (X))
@@ -94,8 +95,10 @@ typedef struct
   double deviceUnitsPerPixel;
   int isInteractive;
   char prefix[GIZA_MAX_DEVSTRING];  /* the name that file names are made from */
-  /* the extension which gave the type, removed from prefix, or "" */
+  /* the extension which gave the type, removed from prefix, or "". With one
+   * of PGPLOT's pages, also the extension of a default name. */
   char extension[GIZA_MAX_EXTENSION];
+  int named;       /* prefix was given with the type, and is not a default */
   int pgNum;
   int CurrentTrans;
   double defaultBackgroundAlpha;
@@ -134,6 +137,12 @@ typedef struct
   /* cairo objects and settings */
   cairo_t *context;
   cairo_surface_t *surface;
+  giza_page_t page;
+  /* set if surface is a drawing of one of PGPLOT's pages: paints it on file */
+  void (*paint_page) (void);
+  cairo_surface_t *file;  /* the file's surface, or NULL between files */
+  int pages;              /* number of pages painted */
+  int bbox[4];            /* PostScript only: the box around what is on them */
   cairo_font_extents_t fontExtents;
   double fontAngle;
   int number_format;

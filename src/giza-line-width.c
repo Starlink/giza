@@ -34,7 +34,8 @@
  * Synopsis: Sets the line width for all subsequent drawing.
  *
  * Input:
- *  -lw :- The new line width. 1 is 1/4 of a millimetre.
+ *  -lw :- The new line width. 1 is 1/4 of a millimetre, or 1/200 of an inch
+ *         on a device with GIZA_PAGE_STYLE_PGPLOT.
  */
 void
 giza_set_line_width (double lw)
@@ -49,7 +50,7 @@ giza_set_line_width (double lw)
   Dev[id].lw = lw;
 
   /* adjust the line width so it is uniform across devices and 1 is a good size */
-  double lwDevice = lw * Dev[id].deviceUnitsPermm * 0.25;
+  double lwDevice = lw * Dev[id].deviceUnitsPermm * Dev[id].page.line_unit_mm;
 
   int oldTrans = _giza_get_trans ();
   _giza_set_trans(GIZA_TRANS_IDEN);

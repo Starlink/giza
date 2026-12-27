@@ -110,7 +110,7 @@ am__EXEEXT_1 = test-2D$(EXEEXT) test-fortran$(EXEEXT) \
 	test-pgconx$(EXEEXT) test-pghi2d$(EXEEXT) test-pgscrl$(EXEEXT) \
 	test-pglen$(EXEEXT) test-pgqvp$(EXEEXT) \
 	test-pgcont-large$(EXEEXT) test-pgcons$(EXEEXT) \
-	test-pgbeg$(EXEEXT)
+	test-pgbeg$(EXEEXT) test-page-style$(EXEEXT)
 am__EXEEXT_2 = test-pgaxis$(EXEEXT)
 test_2D_SOURCES = test-2D.f90
 test_2D_OBJECTS = test-2D.$(OBJEXT)
@@ -122,6 +122,9 @@ am__v_lt_1 =
 test_fortran_SOURCES = test-fortran.f90
 test_fortran_OBJECTS = test-fortran.$(OBJEXT)
 test_fortran_LDADD = $(LDADD)
+test_page_style_SOURCES = test-page-style.f90
+test_page_style_OBJECTS = test-page-style.$(OBJEXT)
+test_page_style_LDADD = $(LDADD)
 test_pgaxis_SOURCES = test-pgaxis.f90
 test_pgaxis_OBJECTS = test-pgaxis.$(OBJEXT)
 test_pgaxis_LDADD = $(LDADD)
@@ -166,6 +169,8 @@ test_unicode_OBJECTS = test-unicode.$(OBJEXT)
 test_unicode_LDADD = $(LDADD)
 test_2D_DEPENDENCIES = ../../src/libpgplot.la ../../src/libgiza.la
 test_fortran_DEPENDENCIES = ../../src/libpgplot.la \
+	../../src/libgiza.la
+test_page_style_DEPENDENCIES = ../../src/libpgplot.la \
 	../../src/libgiza.la
 test_pgaxis_DEPENDENCIES = ../../src/libpgplot.la ../../src/libgiza.la
 test_pgbeg_DEPENDENCIES = ../../src/libpgplot.la ../../src/libgiza.la
@@ -212,16 +217,16 @@ AM_V_FCLD = $(am__v_FCLD_@AM_V@)
 am__v_FCLD_ = $(am__v_FCLD_@AM_DEFAULT_V@)
 am__v_FCLD_0 = @echo "  FCLD    " $@;
 am__v_FCLD_1 = 
-SOURCES = test-2D.f90 test-fortran.f90 test-pgaxis.f90 test-pgbeg.f90 \
-	test-pgconb.f90 test-pgconf.f90 test-pgconl.f90 \
-	test-pgcons.f90 test-pgcont-large.f90 test-pgconx.f90 \
-	test-pghi2d.f90 test-pglen.f90 test-pgpnts.f90 test-pgqvp.f90 \
-	test-pgscrl.f90 test-unicode.f90
-DIST_SOURCES = test-2D.f90 test-fortran.f90 test-pgaxis.f90 \
-	test-pgbeg.f90 test-pgconb.f90 test-pgconf.f90 test-pgconl.f90 \
-	test-pgcons.f90 test-pgcont-large.f90 test-pgconx.f90 \
-	test-pghi2d.f90 test-pglen.f90 test-pgpnts.f90 test-pgqvp.f90 \
-	test-pgscrl.f90 test-unicode.f90
+SOURCES = test-2D.f90 test-fortran.f90 test-page-style.f90 \
+	test-pgaxis.f90 test-pgbeg.f90 test-pgconb.f90 test-pgconf.f90 \
+	test-pgconl.f90 test-pgcons.f90 test-pgcont-large.f90 \
+	test-pgconx.f90 test-pghi2d.f90 test-pglen.f90 test-pgpnts.f90 \
+	test-pgqvp.f90 test-pgscrl.f90 test-unicode.f90
+DIST_SOURCES = test-2D.f90 test-fortran.f90 test-page-style.f90 \
+	test-pgaxis.f90 test-pgbeg.f90 test-pgconb.f90 test-pgconf.f90 \
+	test-pgconl.f90 test-pgcons.f90 test-pgcont-large.f90 \
+	test-pgconx.f90 test-pghi2d.f90 test-pglen.f90 test-pgpnts.f90 \
+	test-pgqvp.f90 test-pgscrl.f90 test-unicode.f90
 am__can_run_installinfo = \
   case $$AM_UPDATE_INFO_DIR in \
     n|no|NO) false;; \
@@ -618,7 +623,7 @@ CLEANFILES = *.png *.pdf *.ps *.svg
 # Tests that run non-interactively (file-based devices only)
 auto_ftests = test-2D test-fortran test-unicode \
 	test-pgpnts test-pgconb test-pgconf test-pgconl test-pgconx test-pghi2d test-pgscrl \
-	test-pglen test-pgqvp test-pgcont-large test-pgcons test-pgbeg
+	test-pglen test-pgqvp test-pgcont-large test-pgcons test-pgbeg test-page-style
 
 
 # Tests that need an X display
@@ -670,6 +675,10 @@ test-2D$(EXEEXT): $(test_2D_OBJECTS) $(test_2D_DEPENDENCIES) $(EXTRA_test_2D_DEP
 test-fortran$(EXEEXT): $(test_fortran_OBJECTS) $(test_fortran_DEPENDENCIES) $(EXTRA_test_fortran_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-fortran$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_FCLD)$(FCLINK) $(test_fortran_OBJECTS) $(test_fortran_LDADD) $(LIBS)
+
+test-page-style$(EXEEXT): $(test_page_style_OBJECTS) $(test_page_style_DEPENDENCIES) $(EXTRA_test_page_style_DEPENDENCIES) 
+	$(AM_JOBSERVER)@rm -f test-page-style$(EXEEXT)
+	$(AM_JOBSERVER)$(AM_V_FCLD)$(FCLINK) $(test_page_style_OBJECTS) $(test_page_style_LDADD) $(LIBS)
 
 test-pgaxis$(EXEEXT): $(test_pgaxis_OBJECTS) $(test_pgaxis_DEPENDENCIES) $(EXTRA_test_pgaxis_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-pgaxis$(EXEEXT)
@@ -1067,6 +1076,13 @@ test-pgcons.log: test-pgcons$(EXEEXT)
 test-pgbeg.log: test-pgbeg$(EXEEXT)
 	@p='test-pgbeg$(EXEEXT)'; \
 	b='test-pgbeg'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test-page-style.log: test-page-style$(EXEEXT)
+	@p='test-page-style$(EXEEXT)'; \
+	b='test-page-style'; \
 	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
 	--log-file $$b.log --trs-file $$b.trs \
 	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \

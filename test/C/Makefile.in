@@ -125,7 +125,7 @@ am__EXEEXT_2 = test-format-number$(EXEEXT) test-giza-round$(EXEEXT) \
 	test-qtext-extent$(EXEEXT) test-cpglen$(EXEEXT) \
 	test-no-window-device$(EXEEXT) test-contour-lines$(EXEEXT) \
 	test-cpgcons$(EXEEXT) test-device-names$(EXEEXT) \
-	$(am__EXEEXT_1)
+	test-page-pgplot$(EXEEXT) $(am__EXEEXT_1)
 @HAVE_CAIRO_XLIB_TRUE@am__EXEEXT_3 = test-cairo-xw$(EXEEXT)
 @HAVE_X11_TRUE@am__EXEEXT_4 = test-XOpenDisplay$(EXEEXT)
 am__EXEEXT_5 = test-arrow$(EXEEXT) test-box$(EXEEXT) \
@@ -225,6 +225,8 @@ test_no_window_device_LDADD = $(LDADD)
 test_openclose_SOURCES = test-openclose.c
 test_openclose_OBJECTS = test-openclose.$(OBJEXT)
 test_openclose_LDADD = $(LDADD)
+test_page_pgplot_SOURCES = test-page-pgplot.c
+test_page_pgplot_OBJECTS = test-page-pgplot.$(OBJEXT)
 test_page_semantics_SOURCES = test-page-semantics.c
 test_page_semantics_OBJECTS = test-page-semantics.$(OBJEXT)
 test_page_semantics_LDADD = $(LDADD)
@@ -306,6 +308,7 @@ test_mirrored_window_DEPENDENCIES = $(LDADD) $(am__DEPENDENCIES_1)
 test_no_window_device_DEPENDENCIES = ../../src/libgiza.la \
 	$(am__append_1)
 test_openclose_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
+test_page_pgplot_DEPENDENCIES = $(CPGPLOT_LDADD)
 test_page_semantics_DEPENDENCIES = ../../src/libgiza.la \
 	$(am__append_1)
 test_pdf_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
@@ -357,7 +360,7 @@ am__depfiles_remade = ./$(DEPDIR)/test-XOpenDisplay.Po \
 	./$(DEPDIR)/test-line-cap.Po ./$(DEPDIR)/test-line-style.Po \
 	./$(DEPDIR)/test-mirrored-window.Po \
 	./$(DEPDIR)/test-no-window-device.Po \
-	./$(DEPDIR)/test-openclose.Po \
+	./$(DEPDIR)/test-openclose.Po ./$(DEPDIR)/test-page-pgplot.Po \
 	./$(DEPDIR)/test-page-semantics.Po ./$(DEPDIR)/test-pdf.Po \
 	./$(DEPDIR)/test-pggray.Po ./$(DEPDIR)/test-png.Po \
 	./$(DEPDIR)/test-points.Po ./$(DEPDIR)/test-qtext-extent.Po \
@@ -396,8 +399,8 @@ SOURCES = test-XOpenDisplay.c test-arrow.c test-band.c test-box.c \
 	test-format-number.c test-giza-round.c test-giza-xw.c \
 	test-glyph-fallback.c test-line-cap.c test-line-style.c \
 	test-mirrored-window.c test-no-window-device.c \
-	test-openclose.c test-page-semantics.c test-pdf.c \
-	test-pggray.c test-png.c test-points.c test-qtext.c \
+	test-openclose.c test-page-pgplot.c test-page-semantics.c \
+	test-pdf.c test-pggray.c test-png.c test-points.c test-qtext.c \
 	test-qtext-extent.c test-rectangle.c test-render.c \
 	test-set-line-width.c test-streamplot.c test-svg.c \
 	test-unicode.c test-vector.c test-window.c \
@@ -412,8 +415,8 @@ DIST_SOURCES = test-XOpenDisplay.c test-arrow.c test-band.c test-box.c \
 	test-format-number.c test-giza-round.c test-giza-xw.c \
 	test-glyph-fallback.c test-line-cap.c test-line-style.c \
 	test-mirrored-window.c test-no-window-device.c \
-	test-openclose.c test-page-semantics.c test-pdf.c \
-	test-pggray.c test-png.c test-points.c test-qtext.c \
+	test-openclose.c test-page-pgplot.c test-page-semantics.c \
+	test-pdf.c test-pggray.c test-png.c test-points.c test-qtext.c \
 	test-qtext-extent.c test-rectangle.c test-render.c \
 	test-set-line-width.c test-streamplot.c test-svg.c \
 	test-unicode.c test-vector.c test-window.c \
@@ -824,7 +827,7 @@ auto_ctests = test-format-number test-giza-round test-glyph-fallback \
 	test-page-semantics test-streamplot test-mirrored-window \
 	test-qtext-extent test-cpglen test-no-window-device \
 	test-contour-lines test-cpgcons test-device-names \
-	$(am__append_4)
+	test-page-pgplot $(am__append_4)
 noinst_HEADERS = check.h
 
 # Tests that need an X display (use /xw or "?" which defaults to /xw)
@@ -844,6 +847,7 @@ test_cpgconx_LDADD = $(CPGPLOT_LDADD)
 test_cpghi2d_LDADD = $(CPGPLOT_LDADD)
 test_cpgscrl_LDADD = $(CPGPLOT_LDADD)
 test_device_names_LDADD = $(CPGPLOT_LDADD)
+test_page_pgplot_LDADD = $(CPGPLOT_LDADD)
 test_pggray_LDADD = $(CPGPLOT_LDADD)
 test_cairo_xw_LDADD = $(LDADD) $(CAIRO_LIBS) $(X11_LIBS)
 test_cairo_device_LDADD = $(LDADD) $(CAIRO_LIBS)
@@ -1017,6 +1021,10 @@ test-openclose$(EXEEXT): $(test_openclose_OBJECTS) $(test_openclose_DEPENDENCIES
 	$(AM_JOBSERVER)@rm -f test-openclose$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_openclose_OBJECTS) $(test_openclose_LDADD) $(LIBS)
 
+test-page-pgplot$(EXEEXT): $(test_page_pgplot_OBJECTS) $(test_page_pgplot_DEPENDENCIES) $(EXTRA_test_page_pgplot_DEPENDENCIES) 
+	$(AM_JOBSERVER)@rm -f test-page-pgplot$(EXEEXT)
+	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_page_pgplot_OBJECTS) $(test_page_pgplot_LDADD) $(LIBS)
+
 test-page-semantics$(EXEEXT): $(test_page_semantics_OBJECTS) $(test_page_semantics_DEPENDENCIES) $(EXTRA_test_page_semantics_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-page-semantics$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_page_semantics_OBJECTS) $(test_page_semantics_LDADD) $(LIBS)
@@ -1119,6 +1127,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-mirrored-window.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-no-window-device.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-openclose.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-page-pgplot.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-page-semantics.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-pdf.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-pggray.Po@am__quote@ # am--include-marker
@@ -1562,6 +1571,13 @@ test-device-names.log: test-device-names$(EXEEXT)
 	--log-file $$b.log --trs-file $$b.trs \
 	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
 	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test-page-pgplot.log: test-page-pgplot$(EXEEXT)
+	@p='test-page-pgplot$(EXEEXT)'; \
+	b='test-page-pgplot'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
 test-xw-render-shm.log: test-xw-render-shm$(EXEEXT)
 	@p='test-xw-render-shm$(EXEEXT)'; \
 	b='test-xw-render-shm'; \
@@ -1698,7 +1714,7 @@ maintainer-clean-generic:
 	@echo "it deletes files that may require special tools to rebuild."
 clean: clean-am
 
-clean-am: clean-checkPROGRAMS clean-generic clean-libtool \
+clean-am: clean-checkPROGRAMS clean-generic clean-libtool clean-local \
 	mostlyclean-am
 
 distclean: distclean-am
@@ -1734,6 +1750,7 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/test-mirrored-window.Po
 	-rm -f ./$(DEPDIR)/test-no-window-device.Po
 	-rm -f ./$(DEPDIR)/test-openclose.Po
+	-rm -f ./$(DEPDIR)/test-page-pgplot.Po
 	-rm -f ./$(DEPDIR)/test-page-semantics.Po
 	-rm -f ./$(DEPDIR)/test-pdf.Po
 	-rm -f ./$(DEPDIR)/test-pggray.Po
@@ -1827,6 +1844,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/test-mirrored-window.Po
 	-rm -f ./$(DEPDIR)/test-no-window-device.Po
 	-rm -f ./$(DEPDIR)/test-openclose.Po
+	-rm -f ./$(DEPDIR)/test-page-pgplot.Po
 	-rm -f ./$(DEPDIR)/test-page-semantics.Po
 	-rm -f ./$(DEPDIR)/test-pdf.Po
 	-rm -f ./$(DEPDIR)/test-pggray.Po
@@ -1865,21 +1883,24 @@ uninstall-am:
 
 .PHONY: CTAGS GTAGS TAGS all all-am am--depfiles check check-TESTS \
 	check-am clean clean-checkPROGRAMS clean-generic clean-libtool \
-	cscopelist-am ctags ctags-am distclean distclean-compile \
-	distclean-generic distclean-libtool distclean-tags distdir dvi \
-	dvi-am html html-am info info-am install install-am \
-	install-data install-data-am install-dvi install-dvi-am \
-	install-exec install-exec-am install-html install-html-am \
-	install-info install-info-am install-man install-pdf \
-	install-pdf-am install-ps install-ps-am install-strip \
-	installcheck installcheck-am installdirs maintainer-clean \
-	maintainer-clean-generic mostlyclean mostlyclean-compile \
-	mostlyclean-generic mostlyclean-libtool pdf pdf-am \
-	print-distfiles print-distfiles-am ps ps-am recheck tags \
-	tags-am uninstall uninstall-am
+	clean-local cscopelist-am ctags ctags-am distclean \
+	distclean-compile distclean-generic distclean-libtool \
+	distclean-tags distdir dvi dvi-am html html-am info info-am \
+	install install-am install-data install-data-am install-dvi \
+	install-dvi-am install-exec install-exec-am install-html \
+	install-html-am install-info install-info-am install-man \
+	install-pdf install-pdf-am install-ps install-ps-am \
+	install-strip installcheck installcheck-am installdirs \
+	maintainer-clean maintainer-clean-generic mostlyclean \
+	mostlyclean-compile mostlyclean-generic mostlyclean-libtool \
+	pdf pdf-am print-distfiles print-distfiles-am ps ps-am recheck \
+	tags tags-am uninstall uninstall-am
 
 .PRECIOUS: Makefile
 
+
+clean-local:
+	-rm -rf test-page-pgplot.dir
 
 # Tell versions [3.59,3.63) of GNU make to not export all variables.
 # Otherwise a system limit (for SysV at least) may be exceeded.

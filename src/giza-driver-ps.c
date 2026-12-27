@@ -45,6 +45,56 @@
 #define GIZA_DEVICE_INTERACTIVE 0
 #define GIZA_DEVICE_EXTENSION ".ps"
 
+/* Paint the drawing as the next page of the file, which is encapsulated */
+static void
+_giza_paint_page_ps (void)
+{
+  const giza_page_t *page = &Dev[id].page;
+  double width, height;
+
+  _giza_page_file_size (page, &width, &height);
+  if (Dev[id].file)
+    cairo_ps_surface_set_size (Dev[id].file, width, height);
+  else
+    {
+      char name[GIZA_MAX_PAGE_NAME];
+
+      _giza_next_page_filename (name, sizeof (name));
+      Dev[id].file = cairo_ps_surface_create (name, width, height);
+      cairo_ps_surface_set_eps (Dev[id].file, 1);
+      cairo_ps_surface_dsc_comment (Dev[id].file, page->rotated
+                                    ? "%%Orientation: Landscape"
+                                    : "%%Orientation: Portrait");
+    }
+
+  _giza_page_paint (page, Dev[id].surface, Dev[id].file);
+  cairo_surface_show_page (Dev[id].file);
+  _giza_page_extend_box (page, Dev[id].surface, Dev[id].bbox);
+}
+
+/* Write the bounding box of the file, once all of its pages are painted. Cairo
+ * uses this in place of its own, which for more than one page is not a box
+ * around all of them. */
+static void
+_giza_set_bounding_box_ps (void)
+{
+  const giza_page_t *page = &Dev[id].page;
+  const int *box = Dev[id].bbox;
+  const int area[4] = {
+    _giza_nint (72. * page->hoffset),
+    _giza_nint (72. * page->voffset),
+    _giza_nint (72. * (page->area_width + page->hoffset)),
+    _giza_nint (72. * (page->area_height + page->voffset))
+  };
+  char comment[80];
+
+  if (page->full_bbox)
+    box = area;
+  snprintf (comment, sizeof (comment), "%%%%BoundingBox: %d %d %d %d",
+            box[0], box[1], box[2], box[3]);
+  cairo_ps_surface_dsc_comment (Dev[id].file, comment);
+}
+
 /**
  * Opens a postscript device for drawing to.
  *
@@ -58,6 +108,13 @@
 int
 _giza_open_device_ps (double width, double height, int units, int vert)
 {
+  int style;
+
+  giza_get_page_style (&style);
+  if (style == GIZA_PAGE_STYLE_PGPLOT)
+    return _giza_open_paged_device (GIZA_DEVICE_EXTENSION, width, height, units,
+                                    _giza_paint_page_ps);
+
   int lenext = strlen(GIZA_DEVICE_EXTENSION);
   int length = strlen (Dev[id].prefix) + lenext;
   char fileName[length + 1];
@@ -111,6 +168,12 @@ _giza_flush_device_ps (void)
 void
 _giza_change_page_ps (void)
 {
+  if (Dev[id].paint_page)
+    {
+      _giza_change_paged_device ();
+      return;
+    }
+
   cairo_show_page (Dev[id].context);
 }
 
@@ -122,6 +185,14 @@ _giza_change_page_ps (void)
 void
 _giza_close_device_ps (void)
 {
+  if (Dev[id].paint_page)
+    {
+      _giza_end_paged_device ();
+      _giza_set_bounding_box_ps ();
+      _giza_finish_page_file ();
+      return;
+    }
+
   if( Dev[id].surface==NULL )
       return;
   cairo_surface_finish (Dev[id].surface);

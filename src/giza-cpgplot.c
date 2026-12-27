@@ -752,7 +752,9 @@ void cpgolin(int maxpt, int *npt, float *x, float *y, int symbol)
  ***************************************************************/
 int cpgopen(const char *device)
 {
-  int pgopen = giza_open_device(device,"giza");
+  int style;
+  giza_get_page_style(&style);
+  int pgopen = giza_open_device(device, style == GIZA_PAGE_STYLE_PGPLOT ? "pgplot" : "giza");
   if (pgopen > 0)
     {
       char is_hardcopy[16];
@@ -768,7 +770,7 @@ int cpgopen(const char *device)
            * PGPLOT's PNG driver, which renders white-on-black like /xw) */
           giza_set_colour_representation(GIZA_BACKGROUND_COLOUR, 0., 0., 0.);
           giza_set_colour_representation(GIZA_FOREGROUND_COLOUR, 1., 1., 1.);
-          giza_draw_background();
+          _giza_draw_new_background();
         }
       else
         {
@@ -778,7 +780,7 @@ int cpgopen(const char *device)
            * white on giza's white page: invisible ink */
           giza_set_colour_representation(GIZA_BACKGROUND_COLOUR, 1., 1., 1.);
           giza_set_colour_representation(GIZA_FOREGROUND_COLOUR, 0., 0., 0.);
-          giza_draw_background();
+          _giza_draw_new_background();
         }
     }
   return pgopen;
@@ -809,7 +811,7 @@ void cpgpanl(int nxc, int nyc)
 void cpgpap(float width, float aspect)
 {
 
- giza_set_paper_size_float(GIZA_UNITS_INCHES,width,width*aspect);
+ _giza_set_paper_shape(width,aspect);
 
 }
 

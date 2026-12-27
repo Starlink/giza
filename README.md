@@ -31,7 +31,7 @@ Type:
 ./configure
 make install
 ```
-You will need a C compiler, cairo and X11 development packages.
+You will need a C compiler, cairo (1.14 or later) and X11 development packages.
 On macOS, the native Cocoa window driver (/osx) is built automatically.
 To use it, rename your main() to giza_main() and link with -lgiza-osxcocoa-main
 in addition to -lgiza. See src/giza-osxcocoa-main.h for details.
@@ -52,6 +52,12 @@ If you have X11 or cairo installed in a custom location, or you don't have pkg-c
             CAIRO_CFLAGS='-I/usr/X11/include/cairo' CAIRO_LIBS='-L/usr/X11/lib/cairo -lcairo'
 make install
 ```
+These options of ./configure choose what is built:
+
+- `--without-x` leaves out the X window device, /xw.
+- `--disable-cocoa` leaves out the native window of macOS, /osx.
+- `--enable-pgplot-pages` gives PostScript, PDF, SVG and PNG files the page size, position and file names of PGPLOT unless a program chooses with `giza_set_page_style`.
+
 You can find out more configuration options using ./configure --help
 
 Basic usage (using giza directly, not via pgplot interface)

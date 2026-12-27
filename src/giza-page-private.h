@@ -1,0 +1,59 @@
+/* giza - a scientific plotting library built on cairo
+ *
+ * This library is free software; and you are welcome to redistribute
+ * it under the terms of the GNU Lesser General Public License
+ * (LGPL, see COPYING.LESSER file for details) and the provision that
+ * this notice remains intact. If you modify this file, please
+ * note section 2 of the LGPLv3 states that:
+ *
+ *  a) The work must carry prominent notices stating that you modified
+ *  it, and giving a relevant date.
+ *
+ * This software is distributed "AS IS", with ABSOLUTELY NO WARRANTY.
+ * See the LGPL for specific language governing rights and limitations.
+ *
+ * PGPLOT's pages. Included by giza-private.h, which defines giza_device_t.
+ */
+#ifndef GIZA_PAGE_PRIVATE_H
+#define GIZA_PAGE_PRIVATE_H
+
+/* Thickness of line width 1 unless the device has one of PGPLOT's pages */
+#define GIZA_LINE_UNIT_MM 0.25
+
+/* The page of a device. All but line_unit_mm is zero in Giza's own style. */
+typedef struct {
+  double width, height;              /* drawing area as the caller sees it, inches */
+  double default_width, default_height; /* that which PGPAP starts from, inches */
+  double area_width, area_height;    /* PGPLOT_PS_WIDTH and _HEIGHT, inches */
+  double paper_width, paper_height;  /* PostScript only, inches */
+  double hoffset, voffset;           /* PostScript only, inches */
+  double units_per_inch;             /* 1000, or 85 for PNG */
+  double line_unit_mm;               /* thickness of line width 1: 0.127, or 0.25 in Giza style */
+  int rotated;                       /* landscape PostScript */
+  int full_bbox;                     /* PGPLOT_PS_BBOX=MAX */
+} giza_page_t;
+
+/* Buffer size for the name of a page's file: a prefix, an extension
+ * and a page number */
+#define GIZA_MAX_PAGE_NAME (GIZA_MAX_DEVSTRING + GIZA_MAX_EXTENSION + 16)
+
+/* The page, and a drawing of it */
+void _giza_page_init (giza_page_t *page, const giza_device_kind_t *kind,
+                      double width, double height, int units); /* 0, 0, 0 for the default size */
+cairo_surface_t *_giza_page_begin (const giza_page_t *page);  /* recording surface */
+void _giza_page_file_size (const giza_page_t *page, double *width, double *height); /* points */
+void _giza_page_paint (const giza_page_t *page, cairo_surface_t *drawing, cairo_surface_t *file);
+void _giza_page_extend_box (const giza_page_t *page, cairo_surface_t *drawing, int box[4]);
+void _giza_page_filename (const char *name, int page_number, char *out, int len);
+
+/* The current device, when its file is made of such pages. Its paint_page
+ * paints the drawing on its file as the next page. */
+int  _giza_open_paged_device (const char *extension, double width, double height,
+                              int units, void (*paint_page) (void));
+void _giza_change_paged_device (void);
+void _giza_end_paged_device (void);
+void _giza_next_page_filename (char *out, int len);
+void _giza_finish_page_file (void);
+void _giza_default_page_size (double *width, double *height); /* inches */
+
+#endif

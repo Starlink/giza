@@ -34,7 +34,7 @@
 #define GIZA_POINT_UP   ((int)-1)
 
 /* Internal functions */
-static void _giza_point        (double x, double y);
+static void _giza_point        (double x, double y, double radius);
 static void _giza_rect         (double x, double y, int fill, double scale);
 static void _giza_rect_concave (double x, double y, int fill, double scale, double bulge_fraction);
 static void _giza_plus_size    (double x, double y, double size);
@@ -57,6 +57,9 @@ static void _giza_draw_symbol (double xd, double yd, int symbol);
 
 /* Stores the height of the markers */
 static double markerHeight;
+/* Stores the radius of a dot, and of symbol 1, in device units */
+static double dotRadius;
+static double smallPointRadius;
 
 /**
  * Drawing: giza_points
@@ -247,6 +250,16 @@ _giza_start_draw_symbols (int *oldTrans, int *oldLineStyle, int *oldLineCap,
   /* Set the height for manually drawn markers */
   _giza_get_markerheight(&markerHeight);
 
+  if (Dev[id].page.units_per_inch > 0.)
+    {
+      /* as psdriv.f draws them: a dot is as wide as a line, and symbol 1 is in
+       * proportion to the character height of pgsch.f and grmker.f */
+      dotRadius = 0.5 * *oldLineWidth * Dev[id].deviceUnitsPermm * Dev[id].page.line_unit_mm;
+      smallPointRadius = *oldCh * MIN (Dev[id].panelwidth, Dev[id].panelheight) / (40. * 13. * 2.5);
+    }
+  else
+    dotRadius = smallPointRadius = 1.;
+
   /* Set the line width for manually drawn markers */
   /*_giza_set_trans (GIZA_TRANS_IDEN); */
 
@@ -372,7 +385,7 @@ _giza_draw_symbol (double xd, double yd, int symbol)
           break;
         case 1: /* single small point that scales w/ character height */
           /*_giza_circle_size (xd, yd, 0.5, 1);*/
-          _giza_point (xd, yd);
+          _giza_point (xd, yd, smallPointRadius);
           break;
         case 19: /* slightly larger open rect (just shy of 3x size of #6 */
         case 16: /* filled square */
@@ -382,7 +395,7 @@ _giza_draw_symbol (double xd, double yd, int symbol)
           break;
         case -1: /* single small point */
         case -2:
-          _giza_point (xd, yd);
+          _giza_point (xd, yd, dotRadius);
           break;
         case -3: /* solid polygons */
         case -4:
@@ -394,7 +407,7 @@ _giza_draw_symbol (double xd, double yd, int symbol)
           _giza_polygon (xd, yd, -symbol, 1, 2.5);
           break;
         default:
-          _giza_point (xd, yd);
+          _giza_point (xd, yd, dotRadius);
           break;
         }
     }
@@ -404,10 +417,10 @@ _giza_draw_symbol (double xd, double yd, int symbol)
  * Draws a small circle at x, y
  */
 static void
-_giza_point (double x, double y)
+_giza_point (double x, double y, double radius)
 {
   cairo_new_sub_path (Dev[id].context);
-  cairo_arc (Dev[id].context, x, y, 1.0, 0., 2.* M_PI);
+  cairo_arc (Dev[id].context, x, y, radius, 0., 2.* M_PI);
   cairo_fill (Dev[id].context);
   _giza_stroke();
 }

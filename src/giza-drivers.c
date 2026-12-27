@@ -251,6 +251,7 @@ giza_open_device_size (const char *newDeviceName, const char *newPrefix, double 
     }
   if (spec.kind && spec.file[0] != '\0')
     _giza_set_prefix (spec.file);
+  Dev[id].named = spec.file[0] != '\0';
   Dev[id].kind = spec.kind;
   Dev[id].append = spec.append;
   Dev[id].type = spec.kind ? spec.kind->type : GIZA_DEVICE_IV;
@@ -318,8 +319,9 @@ giza_open_device_size (const char *newDeviceName, const char *newPrefix, double 
       id = prevId;
       return -1;
   }
-  /* bind the created surface to our Dev[id].context */
-  Dev[id].context = cairo_create (Dev[id].surface);
+  /* bind the created surface to our Dev[id].context, unless its driver has */
+  if (!Dev[id].context)
+    Dev[id].context = cairo_create (Dev[id].surface);
   if (!Dev[id].context)
     {
       _giza_error ("giza_open_device", "Could not create cairo context.");
@@ -359,7 +361,7 @@ _giza_complete_device_open (int draw_background)
     _giza_init_colour_index ();
 
   if (draw_background)
-    giza_draw_background ();
+    _giza_draw_new_background ();
 
   if (Dev[id].type == GIZA_DEVICE_CAIRO && Dev[id].context == NULL)
     Dev[id].cairo_deferred_init = 1;
@@ -530,7 +532,7 @@ giza_change_page (void)
 
     /* if nothing has changed, safe to redraw/reset the background colour */
     if (Dev[id].type != GIZA_DEVICE_CAIRO || Dev[id].context != NULL)
-      giza_draw_background ();
+      _giza_draw_new_background ();
 
     /* do nothing */
     return;
@@ -615,7 +617,7 @@ giza_change_page (void)
 
   Dev[id].drawn = 0;
   Dev[id].resize = 0;
-  giza_draw_background ();
+  _giza_draw_new_background ();
   giza_flush_device ();
   return;
 }
@@ -756,7 +758,8 @@ _giza_close_device_unchecked (void) {
 
 /**
  * Resets the contents of a giza_device_t to a known state:
- * the whole struct is zeroed out and .type is set to GIZA_DEVICE_IV.
+ * the whole struct is zeroed out, .type is set to GIZA_DEVICE_IV and
+ * .page.line_unit_mm to its value in Giza's style.
  *
  * Note: this approach was chosen over having a static/const/global
  * giza_device_t using a compond struct initializer like this:
@@ -772,6 +775,7 @@ void
 _giza_init_device_struct(giza_device_t* ptrDev) {
     memset(ptrDev, 0x0, sizeof(giza_device_t));
     ptrDev->type = GIZA_DEVICE_IV;
+    ptrDev->page.line_unit_mm = GIZA_LINE_UNIT_MM;
 }
 
 /**
