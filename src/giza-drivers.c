@@ -821,7 +821,7 @@ _giza_init_device_struct(giza_device_t* ptrDev) {
  *  "type"     :- returns device type of the current device (e.g. /png,/xw)
  *  "dev/type" :- returns device name and type for current device (e.g. giza.png/png)
  *  "file"     :- returns filename if device is non-interactive
- *  "user"     :- returns current username
+ *  "user"     :- returns current username, or nothing if the system has none
  *  "cursor"   :- returns whether or not device has a cursor (returns "YES" or "NO")
  *  "hardcopy" :- returns whether device is a hardcopy device (returns "YES" or "NO")
  *  "pgplot type" :- returns PGPLOT's name for the device type (e.g. PNG,VCPS)
@@ -890,7 +890,10 @@ giza_query_device (const char *querytype, char *returnval, int* rlen)
   /* Query current user */
   else if (!strcasecmp(querytype,"user"))
     {
-       strncpy(returnval,getlogin(),max_chars);
+       /* a program without a terminal may have none */
+       const char *user = getlogin();
+
+       strncpy(returnval, user ? user : "", max_chars);
     }
   /* Query current device name */
   else if (!strcasecmp(querytype,"device"))
