@@ -382,8 +382,9 @@ giza_contour_fill (int sizex, int sizey, const double* data, int i1,
   if (!_giza_check_device_ready ("giza_contour_fill"))
     return;
 
-  /* sizey is the row count. Cells are addressed with stride sizex. */
-  if (sizex < 1 || sizey < 1)
+  /* sizey is the row count. Cells are addressed with stride sizex.
+   * Like PGCONF, there is no warning if the range is not valid. */
+  if (!_giza_check_contour_range (NULL, sizex, sizey, i1, i2, j1, j2))
     return;
 
   cairo_matrix_t mat;
@@ -502,6 +503,9 @@ void
 giza_contour_fill_float (int sizex, int sizey, const float* data, int i1,
              int i2, int j1, int j2, float c1, float c2, const float *affine)
 {
+  if (!_giza_check_contour_range (NULL, sizex, sizey, i1, i2, j1, j2))
+    return;
+
   double *ddata = malloc(sizeof(double) * sizex * sizey);
   double daffine[6];
   int i, j;
