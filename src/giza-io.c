@@ -78,79 +78,55 @@ _giza_error (const char* source, const char *message, ...)
    fprintf(stderr, "\n");
 }
 /**
- * NOTE: should have a default.
- * Prompts the user to enter a device
+ * Asks for a device until the answer names one that is available. An empty
+ * answer selects the default device. If there is no more input an error is
+ * reported and the kind of the device is NULL.
  */
 void
 _giza_prompt_for_device (giza_device_spec_t *spec)
 {
   char input[GIZA_MAX_DEVSTRING + 5]; /* allow enough for prefix + 5 char extension */
-  int count = 0;
-  /*int err;*/
 
   spec->file[0] = '\0';
   spec->kind = NULL;
   spec->append = 0;
   spec->extension = 0;
 
-  do
+  while (!spec->kind)
     {
       char defaultDevice[GIZA_MAX_DEVSTRING];
       _giza_int_to_device (_giza_default_device (), defaultDevice,
                            sizeof (defaultDevice));
       printf ("Graphics device/type (? to see list, default %s):", defaultDevice);
-      /* err = scanf ("%s", input); */
       /*
        *  Use fgets here instead of scanf so that we can accept a
        *  newline character as the default input
        */
-      char *p = fgets(input,sizeof(input)-1,stdin);
-      if (p != NULL)
+      if (!fgets (input, sizeof (input) - 1, stdin))
         {
-          size_t last = strlen(input) - 1;
-          if (input[last] == '\n')
-             {
-               if (last == 0)
-                 {
-                   spec->kind = _giza_device_kind (_giza_default_device ());
-                   break;
-                 }
-               else
-                 {
-                   input[last] = '\0';
-                 }
-             }
-
-          if (!p)
-           {
-             _giza_error ("_giza_prompt_for_device", "Error reading input");
-           }
-          else
-           {
-             const int status = _giza_parse_device (input, spec);
-             /* "?" asks for the list */
-             if (status != 0 && strcmp (input, "?") != 0)
-               _giza_report_device_error ("_giza_prompt_for_device", input, status);
-           }
-
-          if (!spec->kind)
-           {
-             _giza_display_devices ();
-           }
-          else
-           {
-             break;
-           }
+          printf ("\n");
+          _giza_error ("giza_open_device", "No device given, as the input has ended");
+          return;
         }
+
+      input[strcspn (input, "\n")] = '\0';
+      if (input[0] == '\0')
+        {
+          spec->kind = _giza_device_kind (_giza_default_device ());
+        }
+      else
+        {
+          const int status = _giza_parse_device (input, spec);
+          /* "?" asks for the list */
+          if (status != 0 && strcmp (input, "?") != 0)
+            _giza_report_device_error ("giza_open_device", input, status);
+          if (!spec->kind)
+            _giza_display_devices ();
+        }
+
       /* flush stdin here so we don't get repeated entries into fgets */
       fflush(stdin);
-/*
-      int ch;
-      while (((ch = getchar()) != EOF) && (ch != '\n'));
-*/
-      count++;
     }
-  while (count>0); /*(count < 3); */
 }
 
 /**

@@ -499,6 +499,21 @@ check_prompt (void)
   giza_change_page ();
   giza_close_device ();
   CHECK (exists ("test-device-names-p.ps"));
+
+  /* at the end of the input there is no device to open, also after an answer
+   * that is not understood. The signal ends a program that asks for ever. */
+  alarm (10);
+  CHECK (giza_open_device ("?", "unused") <= 0);
+  fp = fopen ("test-device-names.in", "w");
+  CHECK (fp != NULL);
+  if (fp)
+    {
+      fputs ("x/nosuch\n", fp);
+      fclose (fp);
+      CHECK (freopen ("test-device-names.in", "r", stdin) != NULL);
+      CHECK (giza_open_device ("?", "unused") <= 0);
+    }
+  alarm (0);
   remove ("test-device-names.in");
 }
 
