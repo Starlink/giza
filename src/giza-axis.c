@@ -234,8 +234,9 @@ giza_axis (const char *opt, double x1, double y1, double x2, double y2,
     }
   else if (_giza_equal(tick,0.))
     {
+      /* the viewport is a part of the panel */
       intervalMaj = 7. * _giza_char_width () /
-        ((Dev[id].VP.xmax - Dev[id].VP.xmin)*Dev[id].width);
+        ((Dev[id].VP.xmax - Dev[id].VP.xmin)*Dev[id].panelwidth);
       /* pgaxis.f always starts from a fifth of the axis */
       if (intervalMaj > 0.2 || Dev[id].page.units_per_inch > 0.)
              intervalMaj = 0.2;

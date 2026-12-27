@@ -265,7 +265,12 @@ giza_set_cairo_context (cairo_t *cr)
       Dev[id].cairo_deferred_init = 0;
     }
   else
-    _giza_set_trans (Dev[id].CurrentTrans);
+    {
+      /* the size can be another one than that of the last context */
+      giza_set_window (Dev[id].Win.xmin, Dev[id].Win.xmax,
+                       Dev[id].Win.ymin, Dev[id].Win.ymax);
+      _giza_set_trans (Dev[id].CurrentTrans);
+    }
 
   return 0;
 }
@@ -315,10 +320,18 @@ giza_resize_device_cairo (double width, double height, int units)
 
   prevTrans = Dev[id].CurrentTrans;
   _giza_get_specified_size (width, height, units, &Dev[id].width, &Dev[id].height);
+  Dev[id].panelwidth = Dev[id].width / Dev[id].nx;
+  Dev[id].panelheight = Dev[id].height / Dev[id].ny;
   _giza_init_norm ();
 
+  /* Characters, clipping and the world coordinates follow the size of the panel. Without a
+   * context giza_set_cairo_context does that for the coordinates. */
   if (Dev[id].context != NULL)
-    _giza_set_trans (prevTrans);
+    {
+      giza_set_character_height (Dev[id].ch);
+      _giza_apply_viewport ();
+      _giza_set_trans (prevTrans);
+    }
 
   return 0;
 }

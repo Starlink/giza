@@ -394,9 +394,6 @@ giza_box (const char *xopt, double xtick, int nxsub,
   double disp_bottom = 1.2, disp_top = 0.8;
   double disp_left = .7, disp_right = 1.2, disp_vertical = .7;
 
-  /* that which the viewport is a part of */
-  double boxWidth = Dev[id].width, boxHeight = Dev[id].height;
-
   /* how far major ticks extend past each side of the box, in their length */
   double project_bottom = xdraw_project, project_top = xdraw_project;
   double project_left = ydraw_project, project_right = ydraw_project;
@@ -412,9 +409,6 @@ giza_box (const char *xopt, double xtick, int nxsub,
       disp_left = 0.7 + youtside;
       disp_right = 1.2 + youtside;
       disp_vertical = 0.7 + youtside;
-
-      boxWidth = Dev[id].panelwidth;
-      boxHeight = Dev[id].panelheight;
 
       project_bottom = xdraw_project ? -0.5 : 0.;
       project_left = ydraw_project ? -0.5 : 0.;
@@ -461,7 +455,7 @@ giza_box (const char *xopt, double xtick, int nxsub,
   /* set minor tick length as a fraction of the major tick length */
   subTickL = majTickL * 0.5;
 
-  /* Choose x tick intervals */
+  /* Choose x tick intervals. The viewport is a part of the panel. */
   if (xdraw_log)
     {
       nMinTicksx = 1;
@@ -471,7 +465,7 @@ giza_box (const char *xopt, double xtick, int nxsub,
     {
       xintervalMaj =
        7. * _giza_char_width () /
-        ((Dev[id].VP.xmax - Dev[id].VP.xmin)*boxWidth);
+        ((Dev[id].VP.xmax - Dev[id].VP.xmin)*Dev[id].panelwidth);
       if (xintervalMaj > 0.2)
        xintervalMaj = 0.2;
       if (xintervalMaj < 0.05)
@@ -628,7 +622,7 @@ giza_box (const char *xopt, double xtick, int nxsub,
     {
       yintervalMaj =
        7. * _giza_char_width () /
-        ((Dev[id].VP.ymax - Dev[id].VP.ymin) * boxHeight);
+        ((Dev[id].VP.ymax - Dev[id].VP.ymin) * Dev[id].panelheight);
       if (yintervalMaj > 0.2) yintervalMaj = 0.2;
       if (yintervalMaj < 0.05) yintervalMaj = 0.05;
       yintervalMaj = _giza_choose_interval (yintervalMaj, Win.ymin, Win.ymax,

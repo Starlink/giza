@@ -4,7 +4,8 @@
  * of PGQTXT, for the length of PGLEN, and for where text that is not left-justified is
  * drawn, which depends on its length. It is also so after the number of panels or the size
  * of the paper was changed, for what follows the size of characters too: ticks, the
- * distance of labels, and the margins of the standard viewport.
+ * distance of labels, the margins of the standard viewport, and the interval between
+ * numbers.
  */
 #include "check.h"
 
@@ -178,10 +179,12 @@ set_window (void)
 static void
 measure_sizes (sizes_t *sizes)
 {
-  float x[4], y[4], unused;
+  float x[4], y[4], world, unused;
   int i;
 
   cpgqcs (0, &unused, &sizes->height);
+  cpgqcs (4, &unused, &world);
+  CHECK (fabs (sizes->height - 0.6 * world) < 1.e-4);
   cpgqtxt (0.5, 0.5, 0., 1., TEXT, x, y);
   cpglen (1, TEXT, &sizes->length, &unused);
   for (i = 0; i < 2; i++)
@@ -191,7 +194,8 @@ measure_sizes (sizes_t *sizes)
     }
 }
 
-/* The same with the margins of the standard viewport, which are measured first */
+/* The same with the margins of the standard viewport, which are measured first. They are
+ * four characters wide in every panel. */
 static void
 measure_panel (sizes_t *sizes)
 {
@@ -199,6 +203,7 @@ measure_panel (sizes_t *sizes)
   cpgqvp (0, &sizes->margins[0], &sizes->margins[1], &sizes->margins[2], &sizes->margins[3]);
   set_window ();
   measure_sizes (sizes);
+  CHECK (fabs (sizes->margins[2] - 4. * sizes->height) < 1.e-4);
 }
 
 /* The sizes in a panel when the height of characters is set after everything else */
@@ -432,6 +437,110 @@ check_drawn (int change, int text_first)
     }
 }
 
+/* The number of ticks across a part of a row of an image, or of a column */
+static int
+count_ticks (cairo_surface_t *image, int vertical, int across, int first, int last)
+{
+  const unsigned char *pixels = cairo_image_surface_get_data (image);
+  const int stride = cairo_image_surface_get_stride (image);
+  int i, n = 0, in_tick = 0;
+
+  for (i = first; pixels && i <= last; i++)
+    {
+      const int row = vertical ? i : across, column = vertical ? across : i;
+      const int is_tick = pixels[row * stride + 4 * column] > 60;
+
+      n += is_tick && !in_tick;
+      in_tick = is_tick;
+    }
+  return n;
+}
+
+/* The numbers of ticks along x and y in a panel, which PGBOX or PGAXIS has drawn outside
+ * the viewport with an interval that it has chosen */
+typedef struct
+{
+  int x, y;
+} ticks_t;
+
+/* Draw the axes in all panels of a page, whose size is in inches, and count their ticks */
+static void
+find_ticks (panels_t panels, float width, float height, int with_box, ticks_t *ticks)
+{
+  const int n = panels.nx * panels.ny;
+  cairo_surface_t *image;
+  double x, y;
+  int i;
+
+  cpgopen ("a.png/PNG");
+  cpgpap (width, height / width);
+  cpgsubp (panels.nx, panels.ny);
+  for (i = 0; i < n; i++)
+    {
+      cpgpage ();
+      cpgsvp (0.1, 0.9, 0.1, 0.9);
+      /* a fifth of each axis is a little more than 10 or 1, so that a slightly smaller part
+       * of it gives another interval */
+      if (with_box)
+        {
+          cpgswin (2450000., 2450051., 0., 5.1);
+          cpgbox ("BTI", 0., 0, "BTI", 0., 0);
+          continue;
+        }
+      cpgswin (0., 1., 0., 1.);
+      cpgaxis ("", 0., 0., 1., 0., 2450000., 2450051., 0., 0, 0., 1., 0., 0., 0.);
+      cpgaxis ("", 0., 0., 0., 1., 0., 5.1, 0., 0, 1., 0., 0., 0., 0.);
+    }
+  cpgclos ();
+
+  image = cairo_image_surface_create_from_png ("a.png");
+  CHECK (cairo_surface_status (image) == CAIRO_STATUS_SUCCESS);
+  x = (double) cairo_image_surface_get_width (image) / panels.nx;
+  y = (double) cairo_image_surface_get_height (image) / panels.ny;
+  for (i = 0; i < n; i++)
+    {
+      const int left = (int) ((i % panels.nx + 0.1) * x);
+      const int right = (int) ((i % panels.nx + 0.9) * x);
+      const int top = (int) ((i / panels.nx + 0.1) * y);
+      const int bottom = (int) ((i / panels.nx + 0.9) * y);
+
+      ticks[i].x = count_ticks (image, 0, bottom + 3, left - 3, right + 3);
+      ticks[i].y = count_ticks (image, 1, left - 3, top - 3, bottom + 3);
+    }
+  cairo_surface_destroy (image);
+}
+
+/* The interval between numbers in a panel is that on a page of the size of the panel */
+static void
+check_intervals (int own_style)
+{
+  static const panels_t all_panels[] = { { 4, 4 }, { 2, 2 }, { 3, 1 }, { 1, 3 } };
+  static const panels_t one = { 1, 1 };
+  const float width = 16., height = 12.;
+  int i, k, with_box;
+
+  for (with_box = 0; with_box < 2; with_box++)
+    for (i = 0; i < (int) (sizeof (all_panels) / sizeof (all_panels[0])); i++)
+      {
+        const panels_t panels = all_panels[i];
+        ticks_t ticks[16], expected;
+
+        find_ticks (one, width / panels.nx, height / panels.ny, with_box, &expected);
+        find_ticks (panels, width, height, with_box, ticks);
+        /* every 20 and every 2 in a panel that has the shape of the page */
+        if (own_style && panels.nx == panels.ny)
+          CHECK (expected.x == 3 && expected.y == 3);
+        for (k = 0; k < panels.nx * panels.ny; k++)
+          if (ticks[k].x != expected.x || ticks[k].y != expected.y)
+            {
+              fprintf (stderr, "%s, panel %d of %d by %d: %d ticks along x and %d along y,"
+                       " instead of %d and %d\n", with_box ? "PGBOX" : "PGAXIS", k + 1,
+                       panels.nx, panels.ny, ticks[k].x, ticks[k].y, expected.x, expected.y);
+              failures++;
+            }
+      }
+}
+
 int
 main (void)
 {
@@ -484,6 +593,7 @@ main (void)
           check_drawn (i, 0);
           check_drawn (i, 1);
         }
+      check_intervals (styles[style] == GIZA_PAGE_STYLE_GIZA);
 
       /* with a font from the environment, which on PGPLOT's pages is the second one that
        * is selected */

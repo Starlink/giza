@@ -162,7 +162,8 @@ giza_get_character_height_float (float *ch)
  *  -height :- will be set to the height of a character.
  *
  * Units:
- *  -GIZA_UNITS_NORMALIZED :- normalised device coords.
+ *  -GIZA_UNITS_NORMALIZED :- fractions of the width and the height of the panel, as
+ *                            for giza_set_viewport.
  *  -GIZA_UNITS_WORLD      :- world coords.
  *  -GIZA_UNITS_PIXELS     :- pixels
  *  -GIZA_UNITS_DEVICE     :- device coords.
@@ -196,14 +197,14 @@ giza_get_character_size (int units, double *heightx, double *heighty)
     case GIZA_UNITS_NORMALIZED:
       if (Dev[id].page.units_per_inch > 0.)
         {
-          /* relative to the panel, as the viewport is */
           *heightx = *heightx / Dev[id].panelwidth;
           *heighty = *heighty / Dev[id].panelheight;
           break;
         }
       _giza_set_trans (GIZA_TRANS_NORM);
       cairo_device_to_user_distance (Dev[id].context, heightx, heighty);
-      *heighty = -*heighty;
+      *heightx = *heightx * (Dev[id].width / Dev[id].panelwidth);
+      *heighty = -*heighty * (Dev[id].height / Dev[id].panelheight);
       break;
     case GIZA_UNITS_MM:
     case GIZA_UNITS_INCHES:
@@ -221,7 +222,8 @@ giza_get_character_size (int units, double *heightx, double *heighty)
       _giza_warning ("giza_get_character_size", "Invalid units, using normalised device units.");
       _giza_set_trans (GIZA_TRANS_NORM);
       cairo_device_to_user_distance (Dev[id].context, heightx, heighty);
-      *heighty = -*heighty;
+      *heightx = *heightx * (Dev[id].width / Dev[id].panelwidth);
+      *heighty = -*heighty * (Dev[id].height / Dev[id].panelheight);
       break;
     }
 
