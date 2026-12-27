@@ -169,6 +169,9 @@ giza_open_device_size_cairo (double width, double height, int units)
     }
 
   const int prevId = id;
+
+  if (_giza_new_colours (newId) != 0)
+    return -1;
   id = newId;
 
   _giza_init ();

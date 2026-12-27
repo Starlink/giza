@@ -29,10 +29,6 @@
 #include <stdlib.h>
 #include <giza.h>
 
-static giza_ctab _giza_colour_table;
-static giza_ctab _giza_saved_colour_tables[GIZA_CTAB_SAVE_MAX];
-static int _giza_save_ctab_ncalls;
-
 /**
  * Settings: giza_set_colour_table
  *
@@ -64,6 +60,8 @@ giza_set_colour_table (const double *controlPoints, const double *red, const dou
       return 1;
     }
 
+  giza_colours_t *colours = _giza_colours ();
+  giza_ctab *table = &colours->table;
   int i, tmpn = 0;
   int iprev = 0;
 
@@ -79,13 +77,13 @@ giza_set_colour_table (const double *controlPoints, const double *red, const dou
           if (controlPoints[i] >= 0.  && controlPoints[i] <= 1.)
            {
               if (tmpn > 0) iprev = tmpn - 1;
-              if (tmpn <= 0 || controlPoints[i] > _giza_colour_table.controlPoints[iprev])
+              if (tmpn <= 0 || controlPoints[i] > table->controlPoints[iprev])
                {
                  tmpn++;
-                 _giza_colour_table.controlPoints[tmpn-1] = contrast*controlPoints[i];
-                  _giza_colour_table.red[tmpn-1]   = _giza_set_in_range(red[i],0.,1.);
-                  _giza_colour_table.green[tmpn-1] = _giza_set_in_range(green[i],0.,1.);
-                  _giza_colour_table.blue[tmpn-1]  = _giza_set_in_range(blue[i],0.,1.);
+                 table->controlPoints[tmpn-1] = contrast*controlPoints[i];
+                  table->red[tmpn-1]   = _giza_set_in_range(red[i],0.,1.);
+                  table->green[tmpn-1] = _giza_set_in_range(green[i],0.,1.);
+                  table->blue[tmpn-1]  = _giza_set_in_range(blue[i],0.,1.);
                }
             }
         }
@@ -98,19 +96,19 @@ giza_set_colour_table (const double *controlPoints, const double *red, const dou
           if (controlPoints[i] >= 0.  && controlPoints[i] <= 1.)
            {
               if (tmpn > 0) iprev = tmpn - 1;
-              if (tmpn <= 0 || (1. + contrast*controlPoints[i]) > _giza_colour_table.controlPoints[iprev])
+              if (tmpn <= 0 || (1. + contrast*controlPoints[i]) > table->controlPoints[iprev])
                {
                  tmpn++;
-                 _giza_colour_table.controlPoints[tmpn-1] = 1. + contrast*controlPoints[i];
-                  _giza_colour_table.red[tmpn-1]   = _giza_set_in_range(red[i],0.,1.);
-                  _giza_colour_table.green[tmpn-1] = _giza_set_in_range(green[i],0.,1.);
-                  _giza_colour_table.blue[tmpn-1]  = _giza_set_in_range(blue[i],0.,1.);
+                 table->controlPoints[tmpn-1] = 1. + contrast*controlPoints[i];
+                  table->red[tmpn-1]   = _giza_set_in_range(red[i],0.,1.);
+                  table->green[tmpn-1] = _giza_set_in_range(green[i],0.,1.);
+                  table->blue[tmpn-1]  = _giza_set_in_range(blue[i],0.,1.);
                }
             }
         }    
     }
 
-  _giza_colour_table.n = tmpn;
+  table->n = tmpn;
    if (tmpn < n)
    {
        /* require at least two valid control points in our table to remain! */
@@ -123,7 +121,7 @@ giza_set_colour_table (const double *controlPoints, const double *red, const dou
    }
 
   /* use the installed colour table to set the colours of colour indices in the specified range */
-  _giza_set_range_from_colour_table(_giza_colour_index_min,_giza_colour_index_max);
+  _giza_set_range_from_colour_table(colours->index_min,colours->index_max);
 
   return 0;
 }
@@ -180,49 +178,50 @@ giza_rgb_from_table (double pos, double *red, double *green, double *blue)
   if (!_giza_check_device_ready ("giza_rgb_from_table"))
     return;
 
+  const giza_ctab *table = &_giza_colours ()->table;
   *red = -1.;
 
   /* find between which control points pos lies */
   int i;
   /* If it is lower than lowest control point get the lowest colour */
-  if (pos < _giza_colour_table.controlPoints[0])
+  if (pos < table->controlPoints[0])
     {
-      *red   = _giza_colour_table.red[0];
-      *green = _giza_colour_table.green[0];
-      *blue  = _giza_colour_table.blue[0];
+      *red   = table->red[0];
+      *green = table->green[0];
+      *blue  = table->blue[0];
       return;
     }
   /* If it is higher than the highest control point get the highest colour */
-  if (pos >= _giza_colour_table.controlPoints[_giza_colour_table.n - 1])
+  if (pos >= table->controlPoints[table->n - 1])
     {
-      *red = _giza_colour_table.red[_giza_colour_table.n - 1];
-      *green = _giza_colour_table.green[_giza_colour_table.n - 1];
-      *blue = _giza_colour_table.blue[_giza_colour_table.n - 1];
+      *red = table->red[table->n - 1];
+      *green = table->green[table->n - 1];
+      *blue = table->blue[table->n - 1];
       return;
     }
   /* Otherwise look in the table */
-  for (i = 1; i < _giza_colour_table.n; i++)
+  for (i = 1; i < table->n; i++)
     {
-      if (pos < _giza_colour_table.controlPoints[i])
+      if (pos < table->controlPoints[i])
        {
-         double fraction, d_giza_colour_table;
+         double fraction, delta;
          /* find where between the two control points pos lies */
-         d_giza_colour_table = (_giza_colour_table.controlPoints[i] - _giza_colour_table.controlPoints[i - 1]);
-         if (fabs (d_giza_colour_table) > GIZA_TINY)
+         delta = (table->controlPoints[i] - table->controlPoints[i - 1]);
+         if (fabs (delta) > GIZA_TINY)
            {
-             fraction = (pos - _giza_colour_table.controlPoints[i - 1]) / d_giza_colour_table;
+             fraction = (pos - table->controlPoints[i - 1]) / delta;
            }
          else
            {
              fraction = 1.;
            }
          /* set the r,g,b using this fraction */
-         *red = _giza_colour_table.red[i - 1] + fraction * (_giza_colour_table.red[i] - _giza_colour_table.red[i - 1]);
+         *red = table->red[i - 1] + fraction * (table->red[i] - table->red[i - 1]);
          *green =
-           _giza_colour_table.green[i - 1] + fraction * (_giza_colour_table.green[i] -
-                                       _giza_colour_table.green[i - 1]);
+           table->green[i - 1] + fraction * (table->green[i] -
+                                       table->green[i - 1]);
          *blue =
-           _giza_colour_table.blue[i - 1] + fraction * (_giza_colour_table.blue[i] - _giza_colour_table.blue[i - 1]);
+           table->blue[i - 1] + fraction * (table->blue[i] - table->blue[i - 1]);
          return;
        }
     }
@@ -256,22 +255,13 @@ giza_rgb_from_table_float (float pos, float *red, float *green, float *blue)
 }
 
 /**
- * Sets up memory for the main colour table and establishes a grey scale colour table
+ * Establishes a grey scale colour table, with none saved
  */
 void
 _giza_init_colour_table (void)
 {
-  _giza_save_ctab_ncalls = 0;
+  _giza_colours ()->nsaved = 0;
   giza_set_colour_table_gray();
-}
-
-/**
- * Frees the memory associated with the main colour table
- */
-void
-_giza_free_colour_table (void)
-{
-  /*_giza_deallocate_colour_table(&_giza_colour_table);*/
 }
 
 /**
@@ -284,15 +274,16 @@ _giza_free_colour_table (void)
 void 
 giza_save_colour_table (void)
 {
-  _giza_save_ctab_ncalls += 1;
-  if (_giza_save_ctab_ncalls > GIZA_CTAB_SAVE_MAX) {
+  giza_colours_t *colours = _giza_colours ();
+
+  colours->nsaved += 1;
+  if (colours->nsaved > GIZA_CTAB_SAVE_MAX) {
      _giza_warning("giza_save_colour_table","max number of giza_save_colour_table calls exceeded");
      return;
   }
-  int i = _giza_save_ctab_ncalls - 1;
 
   /* save the current colour table to the array */
-  _giza_saved_colour_tables[i] = _giza_colour_table;
+  colours->saved[colours->nsaved - 1] = colours->table;
 }
 
 /**
@@ -305,17 +296,19 @@ giza_save_colour_table (void)
 void 
 giza_restore_colour_table (void)
 {
-  _giza_save_ctab_ncalls -= 1;
-  if (_giza_save_ctab_ncalls < 0) {
+  giza_colours_t *colours = _giza_colours ();
+
+  colours->nsaved -= 1;
+  if (colours->nsaved < 0) {
      _giza_warning("giza_restore_colour_table","unmatched save/restore calls");
-     _giza_save_ctab_ncalls = 0;
+     colours->nsaved = 0;
      return;
   }
 
-  /* Restore the colour table from the saved array */
-  int i = _giza_save_ctab_ncalls;
-  _giza_colour_table = _giza_saved_colour_tables[i];
-
+  /* Restore the colour table from the saved array, unless there was no room
+     to save it */
+  if (colours->nsaved < GIZA_CTAB_SAVE_MAX)
+     colours->table = colours->saved[colours->nsaved];
 }
 
 /**

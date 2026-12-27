@@ -27,14 +27,58 @@
 #include "giza-io-private.h"
 #include "giza-drivers-private.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <giza.h>
 #include <math.h>
 
-static double colourIndex[GIZA_COLOUR_INDEX_MAX - GIZA_COLOUR_INDEX_MIN + 1][4];
+/* The colors of the device that was closed last. They are in use while no
+ * device is open. */
+static giza_colours_t closedColours;
 
-/* these are declared extern in the header file */
-int _giza_colour_index_min;
-int _giza_colour_index_max;
+/**
+ * The colors of the current device
+ */
+giza_colours_t *
+_giza_colours (void)
+{
+  return Dev[id].colours ? Dev[id].colours : &closedColours;
+}
+
+/**
+ * Gives a device that is about to be opened colors of its own. Until they are
+ * set they are the same as those in use now.
+ *
+ * Returns 0, or -1 if there is no memory for them.
+ */
+int
+_giza_new_colours (int newId)
+{
+  giza_colours_t *colours = malloc (sizeof (*colours));
+
+  if (!colours)
+    {
+      _giza_error ("giza_open_device", "Could not allocate memory for the colours");
+      return -1;
+    }
+
+  *colours = *_giza_colours ();
+  Dev[newId].colours = colours;
+  return 0;
+}
+
+/**
+ * Frees the colors of the current device, which is being closed
+ */
+void
+_giza_free_colours (void)
+{
+  /* those of a device that could not be opened were never in use */
+  if (Dev[id].colours && Dev[id].deviceOpen)
+    closedColours = *Dev[id].colours;
+
+  free (Dev[id].colours);
+  Dev[id].colours = NULL;
+}
 
 /**
  * Whether the background of the current device is clear while it is drawn on, so
@@ -58,6 +102,7 @@ void
 _giza_set_source (int ci)
 {
   cairo_t *context = Dev[id].context;
+  const double *colour = _giza_colours ()->index[ci];
 
   if (_giza_background_is_clear ())
     {
@@ -70,8 +115,7 @@ _giza_set_source (int ci)
       cairo_set_operator (context, CAIRO_OPERATOR_OVER);
     }
 
-  cairo_set_source_rgba (context, colourIndex[ci][0], colourIndex[ci][1],
-                         colourIndex[ci][2], colourIndex[ci][3]);
+  cairo_set_source_rgba (context, colour[0], colour[1], colour[2], colour[3]);
 }
 
 /**
@@ -175,10 +219,11 @@ giza_set_colour_representation_alpha (int ci, double red, double green,
       return;
     }
 
-  colourIndex[ci][0] = red;
-  colourIndex[ci][1] = green;
-  colourIndex[ci][2] = blue;
-  colourIndex[ci][3] = alpha;
+  double *colour = _giza_colours ()->index[ci];
+  colour[0] = red;
+  colour[1] = green;
+  colour[2] = blue;
+  colour[3] = alpha;
 
   /* If we are changing the current colour index
      make the change teke effect immediately
@@ -326,9 +371,10 @@ giza_get_colour_representation (int ci, double *red, double *green,
       return;
     }
 
-  *red = colourIndex[ci][0];
-  *green = colourIndex[ci][1];
-  *blue = colourIndex[ci][2];
+  const double *colour = _giza_colours ()->index[ci];
+  *red = colour[0];
+  *green = colour[1];
+  *blue = colour[2];
 }
 
 /**
@@ -389,10 +435,11 @@ giza_get_colour_representation_alpha (int ci, double *red, double *green,
       return;
     }
 
-  *red = colourIndex[ci][0];
-  *green = colourIndex[ci][1];
-  *blue = colourIndex[ci][2];
-  *alpha = colourIndex[ci][3];
+  const double *colour = _giza_colours ()->index[ci];
+  *red = colour[0];
+  *green = colour[1];
+  *blue = colour[2];
+  *alpha = colour[3];
 }
 
 /**
@@ -432,11 +479,12 @@ _giza_init_colour_index (void)
                                               : GIZA_COLOUR_PALETTE_DEFAULT);
 
   /* All alpha default to 1 */
-  colourIndex[0][3] = Dev[id].defaultBackgroundAlpha;
+  giza_colours_t *colours = _giza_colours ();
+  colours->index[0][3] = Dev[id].defaultBackgroundAlpha;
   int i;
   for (i = GIZA_COLOUR_INDEX_MIN + 1; i <= GIZA_COLOUR_INDEX_MAX; ++i)
     {
-      colourIndex[i][3] = 1.;
+      colours->index[i][3] = 1.;
     }
 
   giza_set_colour_index (1);
@@ -456,12 +504,14 @@ _giza_init_colour_index (void)
 void
 giza_set_colour_index_range (int cimin, int cimax)
 {
+  giza_colours_t *colours = _giza_colours ();
+
   /* constrain both colour indices to be within GIZA_COLOUR_INDEX_MIN, GIZA_COLOUR_INDEX_MAX */
-  _giza_colour_index_min = MAX(GIZA_COLOUR_INDEX_MIN, MIN(cimin, GIZA_COLOUR_INDEX_MAX));
-  _giza_colour_index_max = MIN(GIZA_COLOUR_INDEX_MAX, MAX(cimax, GIZA_COLOUR_INDEX_MIN));
-  /* Now make sure that colour_index_min <= colour_index_max */
-  _giza_colour_index_min = MIN(_giza_colour_index_min, _giza_colour_index_max);
-  _giza_colour_index_max = MAX(_giza_colour_index_min, _giza_colour_index_max);
+  colours->index_min = MAX(GIZA_COLOUR_INDEX_MIN, MIN(cimin, GIZA_COLOUR_INDEX_MAX));
+  colours->index_max = MIN(GIZA_COLOUR_INDEX_MAX, MAX(cimax, GIZA_COLOUR_INDEX_MIN));
+  /* Now make sure that index_min <= index_max */
+  colours->index_min = MIN(colours->index_min, colours->index_max);
+  colours->index_max = MAX(colours->index_min, colours->index_max);
 }
 
 /**
@@ -477,8 +527,10 @@ giza_set_colour_index_range (int cimin, int cimax)
 void
 giza_get_colour_index_range (int *cimin, int *cimax)
 {
-  *cimin = _giza_colour_index_min;
-  *cimax = _giza_colour_index_max;
+  const giza_colours_t *colours = _giza_colours ();
+
+  *cimin = colours->index_min;
+  *cimax = colours->index_max;
 }
 
 /**
@@ -492,8 +544,8 @@ giza_get_colour_index_range (int *cimin, int *cimax)
 /*void
 giza_set_range_as_colour_table (int *cimin, int *cimax)
 {
-  *cimin = _giza_colour_index_min;
-  *cimax = _giza_colour_index_max;
+  *cimin = _giza_colours ()->index_min;
+  *cimax = _giza_colours ()->index_max;
 }
 */
 

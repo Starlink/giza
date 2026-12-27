@@ -131,6 +131,7 @@ typedef struct
   double ls;
   double ch;
   int ci;
+  struct giza_colours *colours; /* giza-colour-private.h; NULL if not open */
   int text_background;
   int clip;
   giza_arrow_t Arrow;

@@ -215,6 +215,8 @@ giza_open_device_size (const char *newDeviceName, const char *newPrefix, double 
    * previous current device id */
   const int prevId = id;
 
+  if (_giza_new_colours (newId) != 0)
+    return -1;
   id = newId;
 
   _giza_init();
@@ -751,7 +753,7 @@ _giza_close_device_unchecked (void) {
 
   /* Destroy the font */
   _giza_free_font ();
-  _giza_free_colour_table ();
+  _giza_free_colours ();
 
   /* Return device struct contents to known empty state */
   _giza_init_device_struct( &Dev[id] );

@@ -675,6 +675,136 @@ check_background (void)
   CHECK (is_blank ("d.png", BLUE));
 }
 
+/* Whether a page has the mark and nothing else in the corner around it */
+static int
+has_mark (const char *file, uint32_t background, uint32_t mark)
+{
+  const image_t image = load (file);
+  const uint32_t beside = pixel (image, 5, 5), on = pixel (image, 15, 15);
+
+  unload (image);
+  if (beside == background && on == mark)
+    return 1;
+  fprintf (stderr, "%s: %08x on %08x, not %08x on %08x\n", file, (unsigned) on,
+           (unsigned) beside, (unsigned) mark, (unsigned) background);
+  return 0;
+}
+
+static void
+set_black_on_white (void)
+{
+  cpgscr (0, 1., 1., 1.);
+  cpgscr (1, 0., 0., 0.);
+}
+
+/* Bind a cairo device to a context, which sets its colors, and close it */
+static void
+use_cairo_device (void)
+{
+  cairo_surface_t *surface = cairo_image_surface_create (CAIRO_FORMAT_ARGB32, 50, 50);
+  cairo_t *context = cairo_create (surface);
+
+  CHECK (giza_open_device_cairo () > 0);
+  CHECK (giza_set_cairo_context (context) == 0);
+  set_black_on_white ();
+  giza_close_device ();
+  cairo_destroy (context);
+  cairo_surface_destroy (surface);
+}
+
+/* The colors of a file are its own, whatever is done with another device. The
+ * names are those of its two pages. */
+static void
+check_other_device (const char *page_1, const char *page_2)
+{
+  static const char *const devices[] = { "other.ps/CPS", "other.png/PNG", "other.svg/SVG" };
+  int first, second, closed;
+  size_t i;
+
+  /* another device is opened, and has other colors, between two pages */
+  for (i = 0; i < sizeof (devices) / sizeof (devices[0]); i++)
+    for (closed = 0; closed < 2; closed++)
+      {
+        const int before = failures;
+
+        first = open_device ("two.png/PNG");
+        draw_mark ();
+        second = open_device (devices[i]);
+        set_black_on_white ();
+        draw_mark ();
+        if (closed)
+          cpgclos ();
+        cpgslct (first);
+        cpgpage ();
+        use_pixels ();
+        draw_mark ();
+        cpgclos ();
+        if (!closed)
+          {
+            cpgslct (second);
+            cpgclos ();
+          }
+        CHECK (has_mark (page_1, BLACK, WHITE));
+        CHECK (has_mark (page_2, BLACK, WHITE));
+        if (failures != before)
+          fprintf (stderr, "with %s, %s\n", devices[i], closed ? "closed" : "open");
+      }
+
+  /* and before anything is drawn on the only page */
+  first = open_device ("two.png/PNG");
+  second = open_device ("other.ps/CPS");
+  cpgslct (first);
+  draw_mark ();
+  cpgclos ();
+  cpgslct (second);
+  cpgclos ();
+  CHECK (has_mark ("two.png", BLACK, WHITE));
+
+  /* the colors are changed on the other one only */
+  first = open_device ("other.png/PNG");
+  second = open_device ("two.png/PNG");
+  draw_mark ();
+  cpgslct (first);
+  set_black_on_white ();
+  cpgslct (second);
+  cpgpage ();
+  use_pixels ();
+  draw_mark ();
+  cpgclos ();
+  cpgslct (first);
+  cpgclos ();
+  CHECK (has_mark (page_1, BLACK, WHITE));
+  CHECK (has_mark (page_2, BLACK, WHITE));
+
+  /* or on this one only. The page begins after that, as in Giza's style the
+   * background is painted then. */
+  first = open_device ("two.png/PNG");
+  set_black_on_white ();
+  cpgpage ();
+  use_pixels ();
+  second = open_device ("other.png/PNG");
+  draw_mark ();
+  cpgslct (first);
+  draw_mark ();
+  cpgclos ();
+  cpgslct (second);
+  cpgclos ();
+  CHECK (has_mark ("two.png", WHITE, BLACK));
+  CHECK (has_mark ("other.png", BLACK, WHITE));
+
+  /* a device that draws on a context of the caller's */
+  first = open_device ("two.png/PNG");
+  draw_mark ();
+  use_cairo_device ();
+  cpgslct (first);
+  cpgpage ();
+  use_pixels ();
+  draw_mark ();
+  cpgclos ();
+  CHECK (has_mark (page_1, BLACK, WHITE));
+  CHECK (has_mark (page_2, BLACK, WHITE));
+}
+
 /* Draws a horizontal line */
 static void
 draw_across (float x1, float x2, float y)
@@ -1351,6 +1481,7 @@ check_giza_style (void)
   CHECK (pixel (image, 5, 5) == WHITE && pixel (image, 15, 15) == BLACK);
   unload (image);
 
+  check_other_device ("two_0000.png", "two_0001.png");
   check_holes ();
   check_images ();
   CHECK (giza_set_page_style (GIZA_PAGE_STYLE_PGPLOT) == 0);
@@ -1377,6 +1508,7 @@ main (void)
   check_failure ();
   check_colors ();
   check_background ();
+  check_other_device ("two.png", "two.png_2");
   check_lines ();
   check_long_line ();
   check_dots ();
