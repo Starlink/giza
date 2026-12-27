@@ -15,7 +15,7 @@ endif
 auto_ctests = test-format-number test-giza-round test-glyph-fallback test-pdf test-png test-svg test-unicode test-cairo-device \
 	test-cpgpnts test-cpgconb test-cpgconf test-cpgconl test-cpgconx test-cpghi2d test-cpgscrl test-pggray \
 	test-page-semantics test-streamplot test-mirrored-window \
-	test-qtext-extent test-cpglen test-no-window-device
+	test-qtext-extent test-cpglen test-no-window-device test-contour-lines test-cpgcons
 
 noinst_HEADERS = check.h
 
@@ -50,6 +50,7 @@ test_cpgpnts_LDADD = $(CPGPLOT_LDADD)
 test_cpgconb_LDADD = $(CPGPLOT_LDADD)
 test_cpgconf_LDADD = $(CPGPLOT_LDADD)
 test_cpgconl_LDADD = $(CPGPLOT_LDADD)
+test_cpgcons_LDADD = $(CPGPLOT_LDADD)
 test_cpgconx_LDADD = $(CPGPLOT_LDADD)
 test_cpghi2d_LDADD = $(CPGPLOT_LDADD)
 test_cpgscrl_LDADD = $(CPGPLOT_LDADD)

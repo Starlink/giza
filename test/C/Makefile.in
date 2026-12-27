@@ -123,7 +123,8 @@ am__EXEEXT_2 = test-format-number$(EXEEXT) test-giza-round$(EXEEXT) \
 	test-pggray$(EXEEXT) test-page-semantics$(EXEEXT) \
 	test-streamplot$(EXEEXT) test-mirrored-window$(EXEEXT) \
 	test-qtext-extent$(EXEEXT) test-cpglen$(EXEEXT) \
-	test-no-window-device$(EXEEXT) $(am__EXEEXT_1)
+	test-no-window-device$(EXEEXT) test-contour-lines$(EXEEXT) \
+	test-cpgcons$(EXEEXT) $(am__EXEEXT_1)
 @HAVE_CAIRO_XLIB_TRUE@am__EXEEXT_3 = test-cairo-xw$(EXEEXT)
 @HAVE_X11_TRUE@am__EXEEXT_4 = test-XOpenDisplay$(EXEEXT)
 am__EXEEXT_5 = test-arrow$(EXEEXT) test-box$(EXEEXT) \
@@ -168,12 +169,17 @@ test_colour_index_LDADD = $(LDADD)
 test_contour_SOURCES = test-contour.c
 test_contour_OBJECTS = test-contour.$(OBJEXT)
 test_contour_LDADD = $(LDADD)
+test_contour_lines_SOURCES = test-contour-lines.c
+test_contour_lines_OBJECTS = test-contour-lines.$(OBJEXT)
+test_contour_lines_LDADD = $(LDADD)
 test_cpgconb_SOURCES = test-cpgconb.c
 test_cpgconb_OBJECTS = test-cpgconb.$(OBJEXT)
 test_cpgconf_SOURCES = test-cpgconf.c
 test_cpgconf_OBJECTS = test-cpgconf.$(OBJEXT)
 test_cpgconl_SOURCES = test-cpgconl.c
 test_cpgconl_OBJECTS = test-cpgconl.$(OBJEXT)
+test_cpgcons_SOURCES = test-cpgcons.c
+test_cpgcons_OBJECTS = test-cpgcons.$(OBJEXT)
 test_cpgconx_SOURCES = test-cpgconx.c
 test_cpgconx_OBJECTS = test-cpgconx.$(OBJEXT)
 test_cpghi2d_SOURCES = test-cpghi2d.c
@@ -273,9 +279,11 @@ test_change_page_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_circle_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_colour_index_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_contour_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
+test_contour_lines_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_cpgconb_DEPENDENCIES = $(CPGPLOT_LDADD)
 test_cpgconf_DEPENDENCIES = $(CPGPLOT_LDADD)
 test_cpgconl_DEPENDENCIES = $(CPGPLOT_LDADD)
+test_cpgcons_DEPENDENCIES = $(CPGPLOT_LDADD)
 test_cpgconx_DEPENDENCIES = $(CPGPLOT_LDADD)
 test_cpghi2d_DEPENDENCIES = $(CPGPLOT_LDADD)
 test_cpglen_DEPENDENCIES = $(CPGPLOT_LDADD)
@@ -332,8 +340,9 @@ am__depfiles_remade = ./$(DEPDIR)/test-XOpenDisplay.Po \
 	./$(DEPDIR)/test-box.Po ./$(DEPDIR)/test-cairo-device.Po \
 	./$(DEPDIR)/test-cairo-xw.Po ./$(DEPDIR)/test-change-page.Po \
 	./$(DEPDIR)/test-circle.Po ./$(DEPDIR)/test-colour-index.Po \
-	./$(DEPDIR)/test-contour.Po ./$(DEPDIR)/test-cpgconb.Po \
-	./$(DEPDIR)/test-cpgconf.Po ./$(DEPDIR)/test-cpgconl.Po \
+	./$(DEPDIR)/test-contour-lines.Po ./$(DEPDIR)/test-contour.Po \
+	./$(DEPDIR)/test-cpgconb.Po ./$(DEPDIR)/test-cpgconf.Po \
+	./$(DEPDIR)/test-cpgconl.Po ./$(DEPDIR)/test-cpgcons.Po \
 	./$(DEPDIR)/test-cpgconx.Po ./$(DEPDIR)/test-cpghi2d.Po \
 	./$(DEPDIR)/test-cpglen.Po ./$(DEPDIR)/test-cpgpnts.Po \
 	./$(DEPDIR)/test-cpgscrl.Po ./$(DEPDIR)/test-environment.Po \
@@ -376,11 +385,12 @@ am__v_CCLD_1 =
 SOURCES = test-XOpenDisplay.c test-arrow.c test-band.c test-box.c \
 	test-cairo-device.c test-cairo-xw.c test-change-page.c \
 	test-circle.c test-colour-index.c test-contour.c \
-	test-cpgconb.c test-cpgconf.c test-cpgconl.c test-cpgconx.c \
-	test-cpghi2d.c test-cpglen.c test-cpgpnts.c test-cpgscrl.c \
-	test-environment.c test-error-bars.c test-format-number.c \
-	test-giza-round.c test-giza-xw.c test-glyph-fallback.c \
-	test-line-cap.c test-line-style.c test-mirrored-window.c \
+	test-contour-lines.c test-cpgconb.c test-cpgconf.c \
+	test-cpgconl.c test-cpgcons.c test-cpgconx.c test-cpghi2d.c \
+	test-cpglen.c test-cpgpnts.c test-cpgscrl.c test-environment.c \
+	test-error-bars.c test-format-number.c test-giza-round.c \
+	test-giza-xw.c test-glyph-fallback.c test-line-cap.c \
+	test-line-style.c test-mirrored-window.c \
 	test-no-window-device.c test-openclose.c test-page-semantics.c \
 	test-pdf.c test-pggray.c test-png.c test-points.c test-qtext.c \
 	test-qtext-extent.c test-rectangle.c test-render.c \
@@ -390,11 +400,12 @@ SOURCES = test-XOpenDisplay.c test-arrow.c test-band.c test-box.c \
 DIST_SOURCES = test-XOpenDisplay.c test-arrow.c test-band.c test-box.c \
 	test-cairo-device.c test-cairo-xw.c test-change-page.c \
 	test-circle.c test-colour-index.c test-contour.c \
-	test-cpgconb.c test-cpgconf.c test-cpgconl.c test-cpgconx.c \
-	test-cpghi2d.c test-cpglen.c test-cpgpnts.c test-cpgscrl.c \
-	test-environment.c test-error-bars.c test-format-number.c \
-	test-giza-round.c test-giza-xw.c test-glyph-fallback.c \
-	test-line-cap.c test-line-style.c test-mirrored-window.c \
+	test-contour-lines.c test-cpgconb.c test-cpgconf.c \
+	test-cpgconl.c test-cpgcons.c test-cpgconx.c test-cpghi2d.c \
+	test-cpglen.c test-cpgpnts.c test-cpgscrl.c test-environment.c \
+	test-error-bars.c test-format-number.c test-giza-round.c \
+	test-giza-xw.c test-glyph-fallback.c test-line-cap.c \
+	test-line-style.c test-mirrored-window.c \
 	test-no-window-device.c test-openclose.c test-page-semantics.c \
 	test-pdf.c test-pggray.c test-png.c test-points.c test-qtext.c \
 	test-qtext-extent.c test-rectangle.c test-render.c \
@@ -804,7 +815,7 @@ auto_ctests = test-format-number test-giza-round test-glyph-fallback \
 	test-cpgconx test-cpghi2d test-cpgscrl test-pggray \
 	test-page-semantics test-streamplot test-mirrored-window \
 	test-qtext-extent test-cpglen test-no-window-device \
-	$(am__append_4)
+	test-contour-lines test-cpgcons $(am__append_4)
 noinst_HEADERS = check.h
 
 # Tests that need an X display (use /xw or "?" which defaults to /xw)
@@ -819,6 +830,7 @@ test_cpgpnts_LDADD = $(CPGPLOT_LDADD)
 test_cpgconb_LDADD = $(CPGPLOT_LDADD)
 test_cpgconf_LDADD = $(CPGPLOT_LDADD)
 test_cpgconl_LDADD = $(CPGPLOT_LDADD)
+test_cpgcons_LDADD = $(CPGPLOT_LDADD)
 test_cpgconx_LDADD = $(CPGPLOT_LDADD)
 test_cpghi2d_LDADD = $(CPGPLOT_LDADD)
 test_cpgscrl_LDADD = $(CPGPLOT_LDADD)
@@ -907,6 +919,10 @@ test-contour$(EXEEXT): $(test_contour_OBJECTS) $(test_contour_DEPENDENCIES) $(EX
 	$(AM_JOBSERVER)@rm -f test-contour$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_contour_OBJECTS) $(test_contour_LDADD) $(LIBS)
 
+test-contour-lines$(EXEEXT): $(test_contour_lines_OBJECTS) $(test_contour_lines_DEPENDENCIES) $(EXTRA_test_contour_lines_DEPENDENCIES) 
+	$(AM_JOBSERVER)@rm -f test-contour-lines$(EXEEXT)
+	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_contour_lines_OBJECTS) $(test_contour_lines_LDADD) $(LIBS)
+
 test-cpgconb$(EXEEXT): $(test_cpgconb_OBJECTS) $(test_cpgconb_DEPENDENCIES) $(EXTRA_test_cpgconb_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-cpgconb$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_cpgconb_OBJECTS) $(test_cpgconb_LDADD) $(LIBS)
@@ -918,6 +934,10 @@ test-cpgconf$(EXEEXT): $(test_cpgconf_OBJECTS) $(test_cpgconf_DEPENDENCIES) $(EX
 test-cpgconl$(EXEEXT): $(test_cpgconl_OBJECTS) $(test_cpgconl_DEPENDENCIES) $(EXTRA_test_cpgconl_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-cpgconl$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_cpgconl_OBJECTS) $(test_cpgconl_LDADD) $(LIBS)
+
+test-cpgcons$(EXEEXT): $(test_cpgcons_OBJECTS) $(test_cpgcons_DEPENDENCIES) $(EXTRA_test_cpgcons_DEPENDENCIES) 
+	$(AM_JOBSERVER)@rm -f test-cpgcons$(EXEEXT)
+	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_cpgcons_OBJECTS) $(test_cpgcons_LDADD) $(LIBS)
 
 test-cpgconx$(EXEEXT): $(test_cpgconx_OBJECTS) $(test_cpgconx_DEPENDENCIES) $(EXTRA_test_cpgconx_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-cpgconx$(EXEEXT)
@@ -1062,10 +1082,12 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-change-page.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-circle.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-colour-index.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-contour-lines.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-contour.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-cpgconb.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-cpgconf.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-cpgconl.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-cpgcons.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-cpgconx.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-cpghi2d.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-cpglen.Po@am__quote@ # am--include-marker
@@ -1504,6 +1526,20 @@ test-no-window-device.log: test-no-window-device$(EXEEXT)
 	--log-file $$b.log --trs-file $$b.trs \
 	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
 	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test-contour-lines.log: test-contour-lines$(EXEEXT)
+	@p='test-contour-lines$(EXEEXT)'; \
+	b='test-contour-lines'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test-cpgcons.log: test-cpgcons$(EXEEXT)
+	@p='test-cpgcons$(EXEEXT)'; \
+	b='test-cpgcons'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
 test-xw-render-shm.log: test-xw-render-shm$(EXEEXT)
 	@p='test-xw-render-shm$(EXEEXT)'; \
 	b='test-xw-render-shm'; \
@@ -1653,10 +1689,12 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/test-change-page.Po
 	-rm -f ./$(DEPDIR)/test-circle.Po
 	-rm -f ./$(DEPDIR)/test-colour-index.Po
+	-rm -f ./$(DEPDIR)/test-contour-lines.Po
 	-rm -f ./$(DEPDIR)/test-contour.Po
 	-rm -f ./$(DEPDIR)/test-cpgconb.Po
 	-rm -f ./$(DEPDIR)/test-cpgconf.Po
 	-rm -f ./$(DEPDIR)/test-cpgconl.Po
+	-rm -f ./$(DEPDIR)/test-cpgcons.Po
 	-rm -f ./$(DEPDIR)/test-cpgconx.Po
 	-rm -f ./$(DEPDIR)/test-cpghi2d.Po
 	-rm -f ./$(DEPDIR)/test-cpglen.Po
@@ -1743,10 +1781,12 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/test-change-page.Po
 	-rm -f ./$(DEPDIR)/test-circle.Po
 	-rm -f ./$(DEPDIR)/test-colour-index.Po
+	-rm -f ./$(DEPDIR)/test-contour-lines.Po
 	-rm -f ./$(DEPDIR)/test-contour.Po
 	-rm -f ./$(DEPDIR)/test-cpgconb.Po
 	-rm -f ./$(DEPDIR)/test-cpgconf.Po
 	-rm -f ./$(DEPDIR)/test-cpgconl.Po
+	-rm -f ./$(DEPDIR)/test-cpgcons.Po
 	-rm -f ./$(DEPDIR)/test-cpgconx.Po
 	-rm -f ./$(DEPDIR)/test-cpghi2d.Po
 	-rm -f ./$(DEPDIR)/test-cpglen.Po

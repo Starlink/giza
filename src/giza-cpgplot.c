@@ -203,6 +203,8 @@ void cpgclos(void)
 /***************************************************************
  * cpgconb -- contour map of a 2D data array, with blanking
  * Status: IMPLEMENTED
+ *
+ * The contours have the current line style, whatever the sign of nc.
  ***************************************************************/
 void cpgconb(const float *a, int idim, int jdim, int i1, int i2, \
  int j1, int j2, const float *c, int nc, const float *tr, \
@@ -210,7 +212,7 @@ void cpgconb(const float *a, int idim, int jdim, int i1, int i2, \
 {
   float affine[6];
   convert_tr_to_affine(tr,affine);
-  giza_contour_blanked_float(idim,jdim,a,i1-1,i2-1,j1-1,j2-1,nc,c,affine,blank);
+  giza_contour_blanked_float(idim,jdim,a,i1-1,i2-1,j1-1,j2-1,-abs(nc),c,affine,blank);
 }
 
 /***************************************************************
@@ -242,13 +244,19 @@ void cpgconl(const float *a, int idim, int jdim, int i1, int i2, \
 /***************************************************************
  * cpgcons -- contour map of a 2D data array (fast algorithm)
  * Status: IMPLEMENTED
+ *
+ * The contours have the current line style, whatever the sign of nc.
  ***************************************************************/
 void cpgcons(const float *a, int idim, int jdim, int i1, int i2, \
  int j1, int j2, const float *c, int nc, const float *tr)
 {
+  /* unlike cpgcont, there is no warning for an invalid range */
+  if (i1 < 1 || i2 > idim || i1 >= i2 || j1 < 1 || j2 > jdim || j1 >= j2)
+    return;
+
   float affine[6];
   convert_tr_to_affine(tr,affine);
-  giza_contour_float(idim,jdim,a,i1-1,i2-1,j1-1,j2-1,nc,c,affine);
+  giza_contour_float(idim,jdim,a,i1-1,i2-1,j1-1,j2-1,-abs(nc),c,affine);
 }
 
 /***************************************************************

@@ -24,7 +24,7 @@ libgiza_la_SOURCES = giza-annotate.c giza-arrow-style.c giza-arrow.c giza-axis.c
        giza-band-style.c giza-band.c giza-box-time.c giza-box.c \
        giza-buffering.c giza-character-size.c giza-circle.c \
        giza-clipping.c giza-colour-bar.c giza-colour-index.c \
-       giza-colour-palette.c giza-colour-table.c giza-contour.c \
+       giza-colour-palette.c giza-colour-table.c giza-contour.c giza-contour-trace.c \
        giza-cursor-routines.c giza-device-has-cursor.c \
        giza-draw-background.c giza-draw.c giza-driver-eps.c \
        giza-driver-null.c giza-driver-cairo.c giza-driver-pdf.c giza-driver-png.c \
@@ -43,7 +43,7 @@ libgiza_la_SOURCES = giza-annotate.c giza-arrow-style.c giza-arrow.c giza-axis.c
        giza-arrow-style-private.h giza-driver-svg-private.h giza-stroke-private.h \
        giza-band-private.h giza-driver-xw-private.h giza-subpanel-private.h \
        giza-character-size-private.h giza-drivers-private.h giza-text-background-private.h \
-       giza-colour-private.h giza-fill-private.h giza-text-private.h \
+       giza-colour-private.h giza-contour-trace-private.h giza-fill-private.h giza-text-private.h \
        giza-cursor-private.h giza-io-private.h giza-axis-private.h giza-tick-private.h giza-transforms-private.h \
        giza-driver-eps-private.h giza-line-style-private.h giza-version.h \
        giza-driver-null-private.h giza-driver-cairo-private.h giza-private.h giza-viewport-private.h \

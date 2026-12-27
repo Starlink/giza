@@ -108,7 +108,8 @@ am__EXEEXT_1 = test-2D$(EXEEXT) test-fortran$(EXEEXT) \
 	test-unicode$(EXEEXT) test-pgpnts$(EXEEXT) \
 	test-pgconb$(EXEEXT) test-pgconf$(EXEEXT) test-pgconl$(EXEEXT) \
 	test-pgconx$(EXEEXT) test-pghi2d$(EXEEXT) test-pgscrl$(EXEEXT) \
-	test-pglen$(EXEEXT) test-pgqvp$(EXEEXT)
+	test-pglen$(EXEEXT) test-pgqvp$(EXEEXT) \
+	test-pgcont-large$(EXEEXT) test-pgcons$(EXEEXT)
 am__EXEEXT_2 = test-pgaxis$(EXEEXT)
 test_2D_SOURCES = test-2D.f90
 test_2D_OBJECTS = test-2D.$(OBJEXT)
@@ -132,6 +133,12 @@ test_pgconf_LDADD = $(LDADD)
 test_pgconl_SOURCES = test-pgconl.f90
 test_pgconl_OBJECTS = test-pgconl.$(OBJEXT)
 test_pgconl_LDADD = $(LDADD)
+test_pgcons_SOURCES = test-pgcons.f90
+test_pgcons_OBJECTS = test-pgcons.$(OBJEXT)
+test_pgcons_LDADD = $(LDADD)
+test_pgcont_large_SOURCES = test-pgcont-large.f90
+test_pgcont_large_OBJECTS = test-pgcont-large.$(OBJEXT)
+test_pgcont_large_LDADD = $(LDADD)
 test_pgconx_SOURCES = test-pgconx.f90
 test_pgconx_OBJECTS = test-pgconx.$(OBJEXT)
 test_pgconx_LDADD = $(LDADD)
@@ -160,6 +167,9 @@ test_pgaxis_DEPENDENCIES = ../../src/libpgplot.la ../../src/libgiza.la
 test_pgconb_DEPENDENCIES = ../../src/libpgplot.la ../../src/libgiza.la
 test_pgconf_DEPENDENCIES = ../../src/libpgplot.la ../../src/libgiza.la
 test_pgconl_DEPENDENCIES = ../../src/libpgplot.la ../../src/libgiza.la
+test_pgcons_DEPENDENCIES = ../../src/libpgplot.la ../../src/libgiza.la
+test_pgcont_large_DEPENDENCIES = ../../src/libpgplot.la \
+	../../src/libgiza.la
 test_pgconx_DEPENDENCIES = ../../src/libpgplot.la ../../src/libgiza.la
 test_pghi2d_DEPENDENCIES = ../../src/libpgplot.la ../../src/libgiza.la
 test_pglen_DEPENDENCIES = ../../src/libpgplot.la ../../src/libgiza.la
@@ -198,13 +208,15 @@ am__v_FCLD_ = $(am__v_FCLD_@AM_DEFAULT_V@)
 am__v_FCLD_0 = @echo "  FCLD    " $@;
 am__v_FCLD_1 = 
 SOURCES = test-2D.f90 test-fortran.f90 test-pgaxis.f90 test-pgconb.f90 \
-	test-pgconf.f90 test-pgconl.f90 test-pgconx.f90 \
-	test-pghi2d.f90 test-pglen.f90 test-pgpnts.f90 test-pgqvp.f90 \
-	test-pgscrl.f90 test-unicode.f90
+	test-pgconf.f90 test-pgconl.f90 test-pgcons.f90 \
+	test-pgcont-large.f90 test-pgconx.f90 test-pghi2d.f90 \
+	test-pglen.f90 test-pgpnts.f90 test-pgqvp.f90 test-pgscrl.f90 \
+	test-unicode.f90
 DIST_SOURCES = test-2D.f90 test-fortran.f90 test-pgaxis.f90 \
 	test-pgconb.f90 test-pgconf.f90 test-pgconl.f90 \
-	test-pgconx.f90 test-pghi2d.f90 test-pglen.f90 test-pgpnts.f90 \
-	test-pgqvp.f90 test-pgscrl.f90 test-unicode.f90
+	test-pgcons.f90 test-pgcont-large.f90 test-pgconx.f90 \
+	test-pghi2d.f90 test-pglen.f90 test-pgpnts.f90 test-pgqvp.f90 \
+	test-pgscrl.f90 test-unicode.f90
 am__can_run_installinfo = \
   case $$AM_UPDATE_INFO_DIR in \
     n|no|NO) false;; \
@@ -596,12 +608,12 @@ top_srcdir = @top_srcdir@
 AM_FCFLAGS = $(WERROR_CFLAGS) $(WARN_CFLAGS) -I../../src
 AM_LDFLAGS = -no-install
 LDADD = ../../src/libpgplot.la ../../src/libgiza.la
-CLEANFILES = *.png *.pdf *.ps
+CLEANFILES = *.png *.pdf *.ps *.svg
 
 # Tests that run non-interactively (file-based devices only)
 auto_ftests = test-2D test-fortran test-unicode \
 	test-pgpnts test-pgconb test-pgconf test-pgconl test-pgconx test-pghi2d test-pgscrl \
-	test-pglen test-pgqvp
+	test-pglen test-pgqvp test-pgcont-large test-pgcons
 
 
 # Tests that need an X display
@@ -669,6 +681,14 @@ test-pgconf$(EXEEXT): $(test_pgconf_OBJECTS) $(test_pgconf_DEPENDENCIES) $(EXTRA
 test-pgconl$(EXEEXT): $(test_pgconl_OBJECTS) $(test_pgconl_DEPENDENCIES) $(EXTRA_test_pgconl_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-pgconl$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_FCLD)$(FCLINK) $(test_pgconl_OBJECTS) $(test_pgconl_LDADD) $(LIBS)
+
+test-pgcons$(EXEEXT): $(test_pgcons_OBJECTS) $(test_pgcons_DEPENDENCIES) $(EXTRA_test_pgcons_DEPENDENCIES) 
+	$(AM_JOBSERVER)@rm -f test-pgcons$(EXEEXT)
+	$(AM_JOBSERVER)$(AM_V_FCLD)$(FCLINK) $(test_pgcons_OBJECTS) $(test_pgcons_LDADD) $(LIBS)
+
+test-pgcont-large$(EXEEXT): $(test_pgcont_large_OBJECTS) $(test_pgcont_large_DEPENDENCIES) $(EXTRA_test_pgcont_large_DEPENDENCIES) 
+	$(AM_JOBSERVER)@rm -f test-pgcont-large$(EXEEXT)
+	$(AM_JOBSERVER)$(AM_V_FCLD)$(FCLINK) $(test_pgcont_large_OBJECTS) $(test_pgcont_large_LDADD) $(LIBS)
 
 test-pgconx$(EXEEXT): $(test_pgconx_OBJECTS) $(test_pgconx_DEPENDENCIES) $(EXTRA_test_pgconx_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-pgconx$(EXEEXT)
@@ -1017,6 +1037,20 @@ test-pglen.log: test-pglen$(EXEEXT)
 test-pgqvp.log: test-pgqvp$(EXEEXT)
 	@p='test-pgqvp$(EXEEXT)'; \
 	b='test-pgqvp'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test-pgcont-large.log: test-pgcont-large$(EXEEXT)
+	@p='test-pgcont-large$(EXEEXT)'; \
+	b='test-pgcont-large'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test-pgcons.log: test-pgcons$(EXEEXT)
+	@p='test-pgcons$(EXEEXT)'; \
+	b='test-pgcons'; \
 	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
 	--log-file $$b.log --trs-file $$b.trs \
 	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \

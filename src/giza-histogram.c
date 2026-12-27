@@ -23,9 +23,11 @@
  */
 
 #include "giza-private.h"
+#include "giza-io-private.h"
 #include "giza-transforms-private.h"
 #include "giza-fill-private.h"
 #include <giza.h>
+#include <stdlib.h>
 
 /**
  * Device: giza_histogram
@@ -159,12 +161,19 @@ giza_histogram_float (int n, const float *dat, float min, float max, int nbin, i
   if (!_giza_check_device_ready ("giza_histogram"))
     return;
 
-  double ddat[n];
+  double *ddat = malloc(sizeof(double) * n);
   int i;
+
+  if (!ddat) {
+    _giza_error("giza_histogram_float", "memory allocation failed");
+    return;
+  }
+
   for (i=0;i<n;i++) {
       ddat[i] = (double) dat[i];
   }
   giza_histogram(n, ddat, (double) min, (double) max, nbin, flag);
+  free(ddat);
 
 }
 
@@ -228,8 +237,17 @@ giza_histogram_binned_float (int n, const float *x, const float *dat, int centre
     return;
 
   /* convert arrays to double precision */
-  double ddat[n],dx[n];
+  double *ddat = malloc(sizeof(double) * n);
+  double *dx = malloc(sizeof(double) * n);
   int i;
+
+  if (!ddat || !dx) {
+    _giza_error("giza_histogram_binned_float", "memory allocation failed");
+    free(ddat);
+    free(dx);
+    return;
+  }
+
   for (i=0;i<n;i++) {
       ddat[i] = (double) dat[i];
       dx[i]   = (double) x[i];
@@ -237,5 +255,7 @@ giza_histogram_binned_float (int n, const float *x, const float *dat, int centre
 
   /* call the usual double precision routine */
   giza_histogram_binned(n, dx, ddat, centre);
+  free(ddat);
+  free(dx);
 
 }
