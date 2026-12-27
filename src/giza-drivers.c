@@ -1268,17 +1268,14 @@ void _giza_lowercase(const char *string, char *lowerstring)
 
 
 /**
- * Internal utility to trim strings
- * NB: lots of examples on the web return char*
- *     but this is pointless as they all modify the
- *     input string
+ * Internal utility to remove the blanks at the end of a string,
+ * which is modified
  */
 void _giza_trim(char *str) {
-   int len = strlen(str);
-   int i;
-   for (i=0; i<len && isspace(str[i]); i++, str++);
-   for (i=len-1; i>=0 && isspace(str[i]); str[i]=0, i--);
-   return;
+   size_t len = strlen(str);
+
+   while (len > 0 && isspace((unsigned char) str[len-1]))
+      str[--len] = '\0';
 }
 
 

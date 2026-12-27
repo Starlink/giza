@@ -135,7 +135,7 @@ am__EXEEXT_2 = test-format-number$(EXEEXT) test-giza-round$(EXEEXT) \
 	test-colour-limits$(EXEEXT) test-histogram$(EXEEXT) \
 	test-axis-ends$(EXEEXT) test-save-full$(EXEEXT) \
 	test-save-devices$(EXEEXT) test-query-user$(EXEEXT) \
-	$(am__EXEEXT_1)
+	test-trim$(EXEEXT) $(am__EXEEXT_1)
 @HAVE_CAIRO_XLIB_TRUE@am__EXEEXT_3 = test-cairo-xw$(EXEEXT)
 @HAVE_X11_TRUE@am__EXEEXT_4 = test-XOpenDisplay$(EXEEXT)
 am__EXEEXT_5 = test-arrow$(EXEEXT) test-box$(EXEEXT) \
@@ -312,6 +312,9 @@ test_svg_OBJECTS = test-svg.$(OBJEXT)
 test_svg_LDADD = $(LDADD)
 test_text_pgplot_SOURCES = test-text-pgplot.c
 test_text_pgplot_OBJECTS = test-text-pgplot.$(OBJEXT)
+test_trim_SOURCES = test-trim.c
+test_trim_OBJECTS = test-trim.$(OBJEXT)
+test_trim_LDADD = $(LDADD)
 test_unicode_SOURCES = test-unicode.c
 test_unicode_OBJECTS = test-unicode.$(OBJEXT)
 test_unicode_LDADD = $(LDADD)
@@ -397,6 +400,7 @@ test_sizes_pgplot_DEPENDENCIES = $(CPGPLOT_LDADD) \
 test_streamplot_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_svg_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_text_pgplot_DEPENDENCIES = $(CPGPLOT_LDADD) $(am__DEPENDENCIES_1)
+test_trim_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_unicode_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_vector_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_viewport_clip_DEPENDENCIES = $(LDADD) $(am__DEPENDENCIES_1)
@@ -455,9 +459,10 @@ am__depfiles_remade = ./$(DEPDIR)/test-XOpenDisplay.Po \
 	./$(DEPDIR)/test-set-line-width.Po \
 	./$(DEPDIR)/test-sizes-pgplot.Po \
 	./$(DEPDIR)/test-streamplot.Po ./$(DEPDIR)/test-svg.Po \
-	./$(DEPDIR)/test-text-pgplot.Po ./$(DEPDIR)/test-unicode.Po \
-	./$(DEPDIR)/test-vector.Po ./$(DEPDIR)/test-viewport-clip.Po \
-	./$(DEPDIR)/test-window.Po ./$(DEPDIR)/test-xw-render-shm.Po
+	./$(DEPDIR)/test-text-pgplot.Po ./$(DEPDIR)/test-trim.Po \
+	./$(DEPDIR)/test-unicode.Po ./$(DEPDIR)/test-vector.Po \
+	./$(DEPDIR)/test-viewport-clip.Po ./$(DEPDIR)/test-window.Po \
+	./$(DEPDIR)/test-xw-render-shm.Po
 am__mv = mv -f
 AM_JOBSERVER_no =
 COMPILE = $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) \
@@ -497,9 +502,9 @@ SOURCES = test-XOpenDisplay.c test-arrow.c test-axis-ends.c \
 	test-qtext-extent.c test-query-user.c test-rectangle.c \
 	test-render.c test-save-devices.c test-save-full.c \
 	test-select-device.c test-set-line-width.c test-sizes-pgplot.c \
-	test-streamplot.c test-svg.c test-text-pgplot.c test-unicode.c \
-	test-vector.c test-viewport-clip.c test-window.c \
-	test-xw-render-shm.c
+	test-streamplot.c test-svg.c test-text-pgplot.c test-trim.c \
+	test-unicode.c test-vector.c test-viewport-clip.c \
+	test-window.c test-xw-render-shm.c
 DIST_SOURCES = test-XOpenDisplay.c test-arrow.c test-axis-ends.c \
 	test-band.c test-box.c test-box-axes.c test-cairo-device.c \
 	test-cairo-xw.c test-change-page.c test-circle.c \
@@ -519,9 +524,9 @@ DIST_SOURCES = test-XOpenDisplay.c test-arrow.c test-axis-ends.c \
 	test-qtext-extent.c test-query-user.c test-rectangle.c \
 	test-render.c test-save-devices.c test-save-full.c \
 	test-select-device.c test-set-line-width.c test-sizes-pgplot.c \
-	test-streamplot.c test-svg.c test-text-pgplot.c test-unicode.c \
-	test-vector.c test-viewport-clip.c test-window.c \
-	test-xw-render-shm.c
+	test-streamplot.c test-svg.c test-text-pgplot.c test-trim.c \
+	test-unicode.c test-vector.c test-viewport-clip.c \
+	test-window.c test-xw-render-shm.c
 am__can_run_installinfo = \
   case $$AM_UPDATE_INFO_DIR in \
     n|no|NO) false;; \
@@ -934,7 +939,7 @@ auto_ctests = test-format-number test-giza-round test-glyph-fallback \
 	test-box-axes test-cpgbin test-first-text test-cpgvsiz \
 	test-output-files test-colour-limits test-histogram \
 	test-axis-ends test-save-full test-save-devices \
-	test-query-user $(am__append_4)
+	test-query-user test-trim $(am__append_4)
 noinst_HEADERS = check.h
 
 # Tests that need an X display (use /xw or "?" which defaults to /xw)
@@ -1266,6 +1271,10 @@ test-text-pgplot$(EXEEXT): $(test_text_pgplot_OBJECTS) $(test_text_pgplot_DEPEND
 	$(AM_JOBSERVER)@rm -f test-text-pgplot$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_text_pgplot_OBJECTS) $(test_text_pgplot_LDADD) $(LIBS)
 
+test-trim$(EXEEXT): $(test_trim_OBJECTS) $(test_trim_DEPENDENCIES) $(EXTRA_test_trim_DEPENDENCIES) 
+	$(AM_JOBSERVER)@rm -f test-trim$(EXEEXT)
+	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_trim_OBJECTS) $(test_trim_LDADD) $(LIBS)
+
 test-unicode$(EXEEXT): $(test_unicode_OBJECTS) $(test_unicode_DEPENDENCIES) $(EXTRA_test_unicode_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-unicode$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_unicode_OBJECTS) $(test_unicode_LDADD) $(LIBS)
@@ -1355,6 +1364,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-streamplot.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-svg.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-text-pgplot.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-trim.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-unicode.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-vector.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-viewport-clip.Po@am__quote@ # am--include-marker
@@ -1927,6 +1937,13 @@ test-query-user.log: test-query-user$(EXEEXT)
 	--log-file $$b.log --trs-file $$b.trs \
 	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
 	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test-trim.log: test-trim$(EXEEXT)
+	@p='test-trim$(EXEEXT)'; \
+	b='test-trim'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
 test-xw-render-shm.log: test-xw-render-shm$(EXEEXT)
 	@p='test-xw-render-shm$(EXEEXT)'; \
 	b='test-xw-render-shm'; \
@@ -2130,6 +2147,7 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/test-streamplot.Po
 	-rm -f ./$(DEPDIR)/test-svg.Po
 	-rm -f ./$(DEPDIR)/test-text-pgplot.Po
+	-rm -f ./$(DEPDIR)/test-trim.Po
 	-rm -f ./$(DEPDIR)/test-unicode.Po
 	-rm -f ./$(DEPDIR)/test-vector.Po
 	-rm -f ./$(DEPDIR)/test-viewport-clip.Po
@@ -2243,6 +2261,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/test-streamplot.Po
 	-rm -f ./$(DEPDIR)/test-svg.Po
 	-rm -f ./$(DEPDIR)/test-text-pgplot.Po
+	-rm -f ./$(DEPDIR)/test-trim.Po
 	-rm -f ./$(DEPDIR)/test-unicode.Po
 	-rm -f ./$(DEPDIR)/test-vector.Po
 	-rm -f ./$(DEPDIR)/test-viewport-clip.Po
