@@ -144,6 +144,9 @@ test_pghist_single_page_name (void)
 int
 main (void)
 {
+  /* the names of the files are those of Giza's own style of page */
+  giza_set_page_style (GIZA_PAGE_STYLE_GIZA);
+
   if (test_pgenv_advances_pages () != 0)
     return 1;
 

@@ -221,6 +221,44 @@ check_refused_names (void)
   remove ("test-device-names.txt");
 }
 
+/* The file, longer than a path component allows, that check_long_file writes in
+ * a directory of its own */
+static void
+long_file (char dir[101], char name[300])
+{
+  memset (dir, 'd', 100);
+  dir[100] = '\0';
+  snprintf (name, 300, "%s/%s.svg", dir, long_name (152, ""));
+}
+
+/* Remove the files and directories that a run which failed has left, with the
+ * names of either style of page */
+static void
+remove_leftovers (void)
+{
+  static const char *const files[] = {
+    DIR_NAME "/my plot_0000.svg", DIR_NAME "/my plot_0001.svg",
+    DIR_NAME "/my plot.svg", DIR_NAME "/my plot.svg_2",
+    DIR_NAME "/my plot_0000.png", DIR_NAME "/my plot_0001.png",
+    DIR_NAME "/my plot.png", DIR_NAME "/my plot.png_2",
+    DIR_NAME "/Upper.PDF", DIR_NAME "/quoted.ps",
+    "test-device-names-v.svg", "test-device-names-default.svg",
+    "test-device-names-m.png", "test-device-names-m_0000.png",
+    "test-device-names-m_0001.png", "test-device-names-c.ps",
+    "test-device-names-p.ps", "test-device-names.in"
+  };
+  char dir[101], name[300];
+  size_t i;
+
+  for (i = 0; i < sizeof (files) / sizeof (files[0]); i++)
+    remove (files[i]);
+  rmdir (DIR_NAME);
+
+  long_file (dir, name);
+  remove (name);
+  rmdir (dir);
+}
+
 static int
 exists (const char *path)
 {
@@ -321,12 +359,10 @@ check_files (void)
 static void
 check_long_file (void)
 {
-  char dir[128], name[300], value[300];
+  char dir[101], name[300], value[300];
   int length = sizeof (value);
 
-  memset (dir, 'd', 100);
-  dir[100] = '\0';
-  snprintf (name, sizeof (name), "%s/%s.svg", dir, long_name (152, ""));
+  long_file (dir, name);
   CHECK (strlen (name) == 257);
   mkdir (dir, 0777);
 
@@ -463,6 +499,10 @@ check_prompt (void)
 int
 main (void)
 {
+  remove_leftovers ();
+  /* the names of the files are those of Giza's own style of page */
+  giza_set_page_style (GIZA_PAGE_STYLE_GIZA);
+
   check_parsing ();
   check_listing ();
   check_long_names ();

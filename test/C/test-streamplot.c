@@ -53,6 +53,8 @@ main (void)
   affine[4] = xmin;
   affine[5] = ymin;
 
+  /* the names of the files are those of Giza's own style of page */
+  giza_set_page_style (GIZA_PAGE_STYLE_GIZA);
   id = giza_open_device ("/png", "test-streamplot");
   if (id <= 0)
     {

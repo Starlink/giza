@@ -32,6 +32,8 @@ static int check_svg_files(int num_files);
 
 int main() {
  int id, i;
+ /* the names of the files are those of Giza's own style of page */
+ giza_set_page_style(GIZA_PAGE_STYLE_GIZA);
  id = giza_open_device("/svg","test");
  for (i=1;i<=10;i++) {
      giza_set_environment(0.,1.,-1.,1.,0,0);
