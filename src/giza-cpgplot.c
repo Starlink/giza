@@ -46,6 +46,7 @@
 #include <stdlib.h>
 #include <time.h>
 #include <stdio.h>
+#include <math.h>
 
 /***************************************************************
  * Function to convert PGPLOT units value to giza units value
@@ -1301,7 +1302,11 @@ void cpgsfs(int fs)
  ***************************************************************/
 void cpgshls(int ci, float ch, float cl, float cs)
 {
-  giza_set_colour_representation_hls_float(ci, ch, cl, cs);
+  /* red is at 120 degrees in PGPLOT and at 0 in giza, where the hue is positive */
+  double hue = fmod(ch + 240., 360.);
+
+  if (hue < 0.) hue += 360.;
+  giza_set_colour_representation_hls(ci, hue, cl, cs);
 }
 
 /***************************************************************

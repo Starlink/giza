@@ -1813,8 +1813,11 @@ subroutine PGSHLS (CI, CH, CL, CS)
  implicit none
  integer, intent(in) :: CI
  real,    intent(in) :: CH, CL, CS
+ double precision :: hue
 
- call giza_set_colour_representation_hls(CI, CH, CL, CS)
+ ! red is at 120 degrees in PGPLOT and at 0 in giza, where the hue is positive
+ hue = modulo(CH + 240.d0, 360.d0)
+ call giza_set_colour_representation_hls(CI, hue, dble(CL), dble(CS))
 
 end subroutine PGSHLS
 

@@ -111,7 +111,7 @@ am__EXEEXT_1 = test-2D$(EXEEXT) test-fortran$(EXEEXT) \
 	test-pglen$(EXEEXT) test-pgqvp$(EXEEXT) \
 	test-pgcont-large$(EXEEXT) test-pgcons$(EXEEXT) \
 	test-pgbeg$(EXEEXT) test-page-style$(EXEEXT) \
-	test-pgbin$(EXEEXT)
+	test-pgbin$(EXEEXT) test-pgshls$(EXEEXT)
 am__EXEEXT_2 = test-pgaxis$(EXEEXT)
 test_2D_SOURCES = test-2D.f90
 test_2D_OBJECTS = test-2D.$(OBJEXT)
@@ -168,6 +168,9 @@ test_pgqvp_LDADD = $(LDADD)
 test_pgscrl_SOURCES = test-pgscrl.f90
 test_pgscrl_OBJECTS = test-pgscrl.$(OBJEXT)
 test_pgscrl_LDADD = $(LDADD)
+test_pgshls_SOURCES = test-pgshls.f90
+test_pgshls_OBJECTS = test-pgshls.$(OBJEXT)
+test_pgshls_LDADD = $(LDADD)
 test_unicode_SOURCES = test-unicode.f90
 test_unicode_OBJECTS = test-unicode.$(OBJEXT)
 test_unicode_LDADD = $(LDADD)
@@ -191,6 +194,7 @@ test_pglen_DEPENDENCIES = ../../src/libpgplot.la ../../src/libgiza.la
 test_pgpnts_DEPENDENCIES = ../../src/libpgplot.la ../../src/libgiza.la
 test_pgqvp_DEPENDENCIES = ../../src/libpgplot.la ../../src/libgiza.la
 test_pgscrl_DEPENDENCIES = ../../src/libpgplot.la ../../src/libgiza.la
+test_pgshls_DEPENDENCIES = ../../src/libpgplot.la ../../src/libgiza.la
 test_unicode_DEPENDENCIES = ../../src/libpgplot.la \
 	../../src/libgiza.la
 AM_V_P = $(am__v_P_@AM_V@)
@@ -227,13 +231,13 @@ SOURCES = test-2D.f90 test-fortran.f90 test-page-style.f90 \
 	test-pgconf.f90 test-pgconl.f90 test-pgcons.f90 \
 	test-pgcont-large.f90 test-pgconx.f90 test-pghi2d.f90 \
 	test-pglen.f90 test-pgpnts.f90 test-pgqvp.f90 test-pgscrl.f90 \
-	test-unicode.f90
+	test-pgshls.f90 test-unicode.f90
 DIST_SOURCES = test-2D.f90 test-fortran.f90 test-page-style.f90 \
 	test-pgaxis.f90 test-pgbeg.f90 test-pgbin.f90 test-pgconb.f90 \
 	test-pgconf.f90 test-pgconl.f90 test-pgcons.f90 \
 	test-pgcont-large.f90 test-pgconx.f90 test-pghi2d.f90 \
 	test-pglen.f90 test-pgpnts.f90 test-pgqvp.f90 test-pgscrl.f90 \
-	test-unicode.f90
+	test-pgshls.f90 test-unicode.f90
 am__can_run_installinfo = \
   case $$AM_UPDATE_INFO_DIR in \
     n|no|NO) false;; \
@@ -631,7 +635,7 @@ CLEANFILES = *.png *.pdf *.ps *.svg
 auto_ftests = test-2D test-fortran test-unicode \
 	test-pgpnts test-pgconb test-pgconf test-pgconl test-pgconx test-pghi2d test-pgscrl \
 	test-pglen test-pgqvp test-pgcont-large test-pgcons test-pgbeg test-page-style \
-	test-pgbin
+	test-pgbin test-pgshls
 
 
 # Tests that need an X display
@@ -743,6 +747,10 @@ test-pgqvp$(EXEEXT): $(test_pgqvp_OBJECTS) $(test_pgqvp_DEPENDENCIES) $(EXTRA_te
 test-pgscrl$(EXEEXT): $(test_pgscrl_OBJECTS) $(test_pgscrl_DEPENDENCIES) $(EXTRA_test_pgscrl_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-pgscrl$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_FCLD)$(FCLINK) $(test_pgscrl_OBJECTS) $(test_pgscrl_LDADD) $(LIBS)
+
+test-pgshls$(EXEEXT): $(test_pgshls_OBJECTS) $(test_pgshls_DEPENDENCIES) $(EXTRA_test_pgshls_DEPENDENCIES) 
+	$(AM_JOBSERVER)@rm -f test-pgshls$(EXEEXT)
+	$(AM_JOBSERVER)$(AM_V_FCLD)$(FCLINK) $(test_pgshls_OBJECTS) $(test_pgshls_LDADD) $(LIBS)
 
 test-unicode$(EXEEXT): $(test_unicode_OBJECTS) $(test_unicode_DEPENDENCIES) $(EXTRA_test_unicode_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-unicode$(EXEEXT)
@@ -1102,6 +1110,13 @@ test-page-style.log: test-page-style$(EXEEXT)
 test-pgbin.log: test-pgbin$(EXEEXT)
 	@p='test-pgbin$(EXEEXT)'; \
 	b='test-pgbin'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test-pgshls.log: test-pgshls$(EXEEXT)
+	@p='test-pgshls$(EXEEXT)'; \
+	b='test-pgshls'; \
 	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
 	--log-file $$b.log --trs-file $$b.trs \
 	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \

@@ -135,7 +135,7 @@ am__EXEEXT_2 = test-format-number$(EXEEXT) test-giza-round$(EXEEXT) \
 	test-colour-limits$(EXEEXT) test-histogram$(EXEEXT) \
 	test-axis-ends$(EXEEXT) test-save-full$(EXEEXT) \
 	test-save-devices$(EXEEXT) test-query-user$(EXEEXT) \
-	test-trim$(EXEEXT) $(am__EXEEXT_1)
+	test-trim$(EXEEXT) test-cpgshls$(EXEEXT) $(am__EXEEXT_1)
 @HAVE_CAIRO_XLIB_TRUE@am__EXEEXT_3 = test-cairo-xw$(EXEEXT)
 @HAVE_X11_TRUE@am__EXEEXT_4 = test-XOpenDisplay$(EXEEXT)
 am__EXEEXT_5 = test-arrow$(EXEEXT) test-box$(EXEEXT) \
@@ -210,6 +210,8 @@ test_cpgpnts_SOURCES = test-cpgpnts.c
 test_cpgpnts_OBJECTS = test-cpgpnts.$(OBJEXT)
 test_cpgscrl_SOURCES = test-cpgscrl.c
 test_cpgscrl_OBJECTS = test-cpgscrl.$(OBJEXT)
+test_cpgshls_SOURCES = test-cpgshls.c
+test_cpgshls_OBJECTS = test-cpgshls.$(OBJEXT)
 test_cpgvsiz_SOURCES = test-cpgvsiz.c
 test_cpgvsiz_OBJECTS = test-cpgvsiz.$(OBJEXT)
 test_device_names_SOURCES = test-device-names.c
@@ -354,6 +356,7 @@ test_cpghi2d_DEPENDENCIES = $(CPGPLOT_LDADD)
 test_cpglen_DEPENDENCIES = $(CPGPLOT_LDADD)
 test_cpgpnts_DEPENDENCIES = $(CPGPLOT_LDADD)
 test_cpgscrl_DEPENDENCIES = $(CPGPLOT_LDADD)
+test_cpgshls_DEPENDENCIES = $(CPGPLOT_LDADD)
 test_cpgvsiz_DEPENDENCIES = $(CPGPLOT_LDADD) $(am__DEPENDENCIES_1)
 test_device_names_DEPENDENCIES = $(CPGPLOT_LDADD)
 test_environment_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
@@ -434,7 +437,8 @@ am__depfiles_remade = ./$(DEPDIR)/test-XOpenDisplay.Po \
 	./$(DEPDIR)/test-cpgcons.Po ./$(DEPDIR)/test-cpgconx.Po \
 	./$(DEPDIR)/test-cpghi2d.Po ./$(DEPDIR)/test-cpglen.Po \
 	./$(DEPDIR)/test-cpgpnts.Po ./$(DEPDIR)/test-cpgscrl.Po \
-	./$(DEPDIR)/test-cpgvsiz.Po ./$(DEPDIR)/test-device-names.Po \
+	./$(DEPDIR)/test-cpgshls.Po ./$(DEPDIR)/test-cpgvsiz.Po \
+	./$(DEPDIR)/test-device-names.Po \
 	./$(DEPDIR)/test-environment.Po ./$(DEPDIR)/test-error-bars.Po \
 	./$(DEPDIR)/test-first-text.Po \
 	./$(DEPDIR)/test-format-number.Po \
@@ -490,21 +494,21 @@ SOURCES = test-XOpenDisplay.c test-arrow.c test-axis-ends.c \
 	test-contour-lines.c test-cpgbin.c test-cpgconb.c \
 	test-cpgconf.c test-cpgconl.c test-cpgcons.c test-cpgconx.c \
 	test-cpghi2d.c test-cpglen.c test-cpgpnts.c test-cpgscrl.c \
-	test-cpgvsiz.c test-device-names.c test-environment.c \
-	test-error-bars.c test-first-text.c test-format-number.c \
-	test-giza-round.c test-giza-xw.c test-glyph-fallback.c \
-	test-histogram.c test-line-cap.c test-line-style.c \
-	test-mirrored-window.c test-no-window-device.c \
-	test-openclose.c test-output-files.c test-page-pgplot.c \
-	test-page-semantics.c test-pdf.c test-pggray.c test-png.c \
-	test-png-pgplot.c test-points.c test-print-colours.c \
-	test-print-render.c test-ps-font.c test-qtext.c \
-	test-qtext-extent.c test-query-user.c test-rectangle.c \
-	test-render.c test-save-devices.c test-save-full.c \
-	test-select-device.c test-set-line-width.c test-sizes-pgplot.c \
-	test-streamplot.c test-svg.c test-text-pgplot.c test-trim.c \
-	test-unicode.c test-vector.c test-viewport-clip.c \
-	test-window.c test-xw-render-shm.c
+	test-cpgshls.c test-cpgvsiz.c test-device-names.c \
+	test-environment.c test-error-bars.c test-first-text.c \
+	test-format-number.c test-giza-round.c test-giza-xw.c \
+	test-glyph-fallback.c test-histogram.c test-line-cap.c \
+	test-line-style.c test-mirrored-window.c \
+	test-no-window-device.c test-openclose.c test-output-files.c \
+	test-page-pgplot.c test-page-semantics.c test-pdf.c \
+	test-pggray.c test-png.c test-png-pgplot.c test-points.c \
+	test-print-colours.c test-print-render.c test-ps-font.c \
+	test-qtext.c test-qtext-extent.c test-query-user.c \
+	test-rectangle.c test-render.c test-save-devices.c \
+	test-save-full.c test-select-device.c test-set-line-width.c \
+	test-sizes-pgplot.c test-streamplot.c test-svg.c \
+	test-text-pgplot.c test-trim.c test-unicode.c test-vector.c \
+	test-viewport-clip.c test-window.c test-xw-render-shm.c
 DIST_SOURCES = test-XOpenDisplay.c test-arrow.c test-axis-ends.c \
 	test-band.c test-box.c test-box-axes.c test-cairo-device.c \
 	test-cairo-xw.c test-change-page.c test-circle.c \
@@ -512,21 +516,21 @@ DIST_SOURCES = test-XOpenDisplay.c test-arrow.c test-axis-ends.c \
 	test-contour-lines.c test-cpgbin.c test-cpgconb.c \
 	test-cpgconf.c test-cpgconl.c test-cpgcons.c test-cpgconx.c \
 	test-cpghi2d.c test-cpglen.c test-cpgpnts.c test-cpgscrl.c \
-	test-cpgvsiz.c test-device-names.c test-environment.c \
-	test-error-bars.c test-first-text.c test-format-number.c \
-	test-giza-round.c test-giza-xw.c test-glyph-fallback.c \
-	test-histogram.c test-line-cap.c test-line-style.c \
-	test-mirrored-window.c test-no-window-device.c \
-	test-openclose.c test-output-files.c test-page-pgplot.c \
-	test-page-semantics.c test-pdf.c test-pggray.c test-png.c \
-	test-png-pgplot.c test-points.c test-print-colours.c \
-	test-print-render.c test-ps-font.c test-qtext.c \
-	test-qtext-extent.c test-query-user.c test-rectangle.c \
-	test-render.c test-save-devices.c test-save-full.c \
-	test-select-device.c test-set-line-width.c test-sizes-pgplot.c \
-	test-streamplot.c test-svg.c test-text-pgplot.c test-trim.c \
-	test-unicode.c test-vector.c test-viewport-clip.c \
-	test-window.c test-xw-render-shm.c
+	test-cpgshls.c test-cpgvsiz.c test-device-names.c \
+	test-environment.c test-error-bars.c test-first-text.c \
+	test-format-number.c test-giza-round.c test-giza-xw.c \
+	test-glyph-fallback.c test-histogram.c test-line-cap.c \
+	test-line-style.c test-mirrored-window.c \
+	test-no-window-device.c test-openclose.c test-output-files.c \
+	test-page-pgplot.c test-page-semantics.c test-pdf.c \
+	test-pggray.c test-png.c test-png-pgplot.c test-points.c \
+	test-print-colours.c test-print-render.c test-ps-font.c \
+	test-qtext.c test-qtext-extent.c test-query-user.c \
+	test-rectangle.c test-render.c test-save-devices.c \
+	test-save-full.c test-select-device.c test-set-line-width.c \
+	test-sizes-pgplot.c test-streamplot.c test-svg.c \
+	test-text-pgplot.c test-trim.c test-unicode.c test-vector.c \
+	test-viewport-clip.c test-window.c test-xw-render-shm.c
 am__can_run_installinfo = \
   case $$AM_UPDATE_INFO_DIR in \
     n|no|NO) false;; \
@@ -939,7 +943,7 @@ auto_ctests = test-format-number test-giza-round test-glyph-fallback \
 	test-box-axes test-cpgbin test-first-text test-cpgvsiz \
 	test-output-files test-colour-limits test-histogram \
 	test-axis-ends test-save-full test-save-devices \
-	test-query-user test-trim $(am__append_4)
+	test-query-user test-trim test-cpgshls $(am__append_4)
 noinst_HEADERS = check.h
 
 # Tests that need an X display (use /xw or "?" which defaults to /xw)
@@ -960,6 +964,7 @@ test_cpgcons_LDADD = $(CPGPLOT_LDADD)
 test_cpgconx_LDADD = $(CPGPLOT_LDADD)
 test_cpghi2d_LDADD = $(CPGPLOT_LDADD)
 test_cpgscrl_LDADD = $(CPGPLOT_LDADD)
+test_cpgshls_LDADD = $(CPGPLOT_LDADD)
 test_device_names_LDADD = $(CPGPLOT_LDADD)
 test_cpgvsiz_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_first_text_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
@@ -1114,6 +1119,10 @@ test-cpgpnts$(EXEEXT): $(test_cpgpnts_OBJECTS) $(test_cpgpnts_DEPENDENCIES) $(EX
 test-cpgscrl$(EXEEXT): $(test_cpgscrl_OBJECTS) $(test_cpgscrl_DEPENDENCIES) $(EXTRA_test_cpgscrl_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-cpgscrl$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_cpgscrl_OBJECTS) $(test_cpgscrl_LDADD) $(LIBS)
+
+test-cpgshls$(EXEEXT): $(test_cpgshls_OBJECTS) $(test_cpgshls_DEPENDENCIES) $(EXTRA_test_cpgshls_DEPENDENCIES) 
+	$(AM_JOBSERVER)@rm -f test-cpgshls$(EXEEXT)
+	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_cpgshls_OBJECTS) $(test_cpgshls_LDADD) $(LIBS)
 
 test-cpgvsiz$(EXEEXT): $(test_cpgvsiz_OBJECTS) $(test_cpgvsiz_DEPENDENCIES) $(EXTRA_test_cpgvsiz_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-cpgvsiz$(EXEEXT)
@@ -1325,6 +1334,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-cpglen.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-cpgpnts.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-cpgscrl.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-cpgshls.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-cpgvsiz.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-device-names.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-environment.Po@am__quote@ # am--include-marker
@@ -1944,6 +1954,13 @@ test-trim.log: test-trim$(EXEEXT)
 	--log-file $$b.log --trs-file $$b.trs \
 	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
 	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test-cpgshls.log: test-cpgshls$(EXEEXT)
+	@p='test-cpgshls$(EXEEXT)'; \
+	b='test-cpgshls'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
 test-xw-render-shm.log: test-xw-render-shm$(EXEEXT)
 	@p='test-xw-render-shm$(EXEEXT)'; \
 	b='test-xw-render-shm'; \
@@ -2108,6 +2125,7 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/test-cpglen.Po
 	-rm -f ./$(DEPDIR)/test-cpgpnts.Po
 	-rm -f ./$(DEPDIR)/test-cpgscrl.Po
+	-rm -f ./$(DEPDIR)/test-cpgshls.Po
 	-rm -f ./$(DEPDIR)/test-cpgvsiz.Po
 	-rm -f ./$(DEPDIR)/test-device-names.Po
 	-rm -f ./$(DEPDIR)/test-environment.Po
@@ -2222,6 +2240,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/test-cpglen.Po
 	-rm -f ./$(DEPDIR)/test-cpgpnts.Po
 	-rm -f ./$(DEPDIR)/test-cpgscrl.Po
+	-rm -f ./$(DEPDIR)/test-cpgshls.Po
 	-rm -f ./$(DEPDIR)/test-cpgvsiz.Po
 	-rm -f ./$(DEPDIR)/test-device-names.Po
 	-rm -f ./$(DEPDIR)/test-environment.Po

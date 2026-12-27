@@ -27,7 +27,7 @@ auto_ctests = test-format-number test-giza-round test-glyph-fallback test-pdf te
 	test-print-colours test-print-render test-ps-font test-box-axes test-cpgbin \
 	test-first-text test-cpgvsiz test-output-files test-colour-limits \
 	test-histogram test-axis-ends test-save-full test-save-devices \
-	test-query-user test-trim
+	test-query-user test-trim test-cpgshls
 
 noinst_HEADERS = check.h
 
@@ -68,6 +68,7 @@ test_cpgcons_LDADD = $(CPGPLOT_LDADD)
 test_cpgconx_LDADD = $(CPGPLOT_LDADD)
 test_cpghi2d_LDADD = $(CPGPLOT_LDADD)
 test_cpgscrl_LDADD = $(CPGPLOT_LDADD)
+test_cpgshls_LDADD = $(CPGPLOT_LDADD)
 test_device_names_LDADD = $(CPGPLOT_LDADD)
 test_cpgvsiz_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_first_text_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
