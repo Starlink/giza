@@ -5,9 +5,11 @@
 #ifndef GIZA_TEST_CHECK_H
 #define GIZA_TEST_CHECK_H
 
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 static int failures;
 
@@ -67,6 +69,30 @@ count (const char *text, const char *word)
     n++;
 
   return n;
+}
+
+/* Between these two calls what is written to stderr goes to a file in the
+ * current directory, whose text the caller of the second one frees */
+static int check_stderr;
+
+static inline void
+catch_messages (void)
+{
+  const int fd = open ("messages.txt", O_WRONLY | O_CREAT | O_TRUNC, 0666);
+
+  fflush (stderr);
+  check_stderr = dup (STDERR_FILENO);
+  dup2 (fd, STDERR_FILENO);
+  close (fd);
+}
+
+static inline char *
+caught_messages (void)
+{
+  fflush (stderr);
+  dup2 (check_stderr, STDERR_FILENO);
+  close (check_stderr);
+  return slurp ("messages.txt");
 }
 
 #endif

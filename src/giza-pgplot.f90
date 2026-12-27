@@ -1417,6 +1417,8 @@ subroutine PGQINF (ITEM, VALUE, LENGTH)
  case('SCROLL','scroll')
     !--no scroll capability in any current giza devices
     value = 'NO'
+ case('WRITE ERROR','write error')
+    call giza_query_device('write error',value)
  case default
     value = ' '
  end select

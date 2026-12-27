@@ -24,6 +24,7 @@
 
 #include "giza-private.h"
 #include "giza-io-private.h"
+#include "giza-output-file-private.h"
 #include "giza-drivers-private.h"
 #include "giza-driver-cairo-private.h"
 #include "giza-transforms-private.h"
@@ -175,6 +176,7 @@ giza_open_device_size_cairo (double width, double height, int units)
     return -1;
   id = newId;
 
+  _giza_forget_write_error ();
   _giza_init ();
   Dev[id].type = GIZA_DEVICE_CAIRO;
   Dev[id].number_format = GIZA_NUMBER_FORMAT_AUTO;

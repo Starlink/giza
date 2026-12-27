@@ -40,6 +40,11 @@ struct giza_output
   int error;                     /* errno of the first failure, or 0 */
 };
 
+/* The first file that could not be written, as "name: reason", or an empty
+ * string, and the device that it belongs to */
+static char write_error[GIZA_MAX_PAGE_NAME + 128];
+static int write_error_device;
+
 /* The working directory, which the caller frees. NULL if a file cannot be
  * found by its name, as when the program may not look into a directory above. */
 static char *
@@ -53,6 +58,42 @@ _giza_working_directory (void)
       && here.st_dev == there.st_dev && here.st_ino == there.st_ino)
     return strdup (path);
   return NULL;
+}
+
+/**
+ * Reports that a file of the current device could not be written. The first
+ * such error is kept, as the calls that write files return nothing.
+ */
+void
+_giza_keep_write_error (const char *name, const char *reason)
+{
+  _giza_error ("giza_close_device", "Error writing output file \"%s\": %s",
+               name, reason);
+  if (write_error[0] != '\0')
+    return;
+
+  snprintf (write_error, sizeof (write_error), "%s: %s", name, reason);
+  write_error_device = id;
+}
+
+/**
+ * The error that is kept, or an empty string if there is none
+ */
+const char *
+_giza_get_write_error (void)
+{
+  return write_error;
+}
+
+/**
+ * Forgets the error that is kept, as the current device is being opened. An
+ * error of another device that is still open has not been asked for yet, and stays.
+ */
+void
+_giza_forget_write_error (void)
+{
+  if (write_error_device == id || !Dev[write_error_device].deviceOpen)
+    write_error[0] = '\0';
 }
 
 /**
@@ -309,9 +350,9 @@ _giza_finish_output (cairo_surface_t *surface, int is_written)
   if (output->file && fclose (output->file) != 0 && !output->error)
     output->error = errno ? errno : EIO;
   if (output->error || status != CAIRO_STATUS_SUCCESS)
-    _giza_error ("giza_close_device", "Error writing output file \"%s\": %s",
-                 output->name, output->error ? strerror (output->error)
-                                             : cairo_status_to_string (status));
+    _giza_keep_write_error (output->name,
+                            output->error ? strerror (output->error)
+                                          : cairo_status_to_string (status));
   _giza_free_output ();
 }
 

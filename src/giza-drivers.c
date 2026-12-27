@@ -35,6 +35,7 @@
 #include "giza-driver-null-private.h"
 #include "giza-driver-cairo-private.h"
 #include "giza-io-private.h"
+#include "giza-output-file-private.h"
 #include "giza-viewport-private.h"
 #include "giza-window-private.h"
 #include "giza-transforms-private.h"
@@ -241,6 +242,7 @@ giza_open_device_size (const char *newDeviceName, const char *newPrefix, double 
     return -1;
   id = newId;
 
+  _giza_forget_write_error ();
   _giza_init();
 
   _giza_set_prefix( newPrefix!=0 ? newPrefix : GIZA_DEFAULT_PREFIX );
@@ -841,6 +843,10 @@ _giza_init_device_struct(giza_device_t* ptrDev) {
  *  "pgplot type" :- returns PGPLOT's name for the device type (e.g. PNG,VCPS)
  *  "pgplot dev/type" :- returns device name and PGPLOT's type, in the form
  *                       of PGPLOT's grqdt.f (e.g. "dir/x.ps"/VCPS, quoted)
+ *  "write error" :- returns the name of the first file that could not be written
+ *                   and the reason (e.g. giza.png: No space left on device), or
+ *                   nothing if there is none. Ask after closing the device, as that
+ *                   is when files are completed, and before opening another one.
  *
  */
 int
@@ -942,6 +948,11 @@ giza_query_device (const char *querytype, char *returnval, int* rlen)
          {
            strncpy(returnval, " ", max_chars);
          }
+    }
+  /* Query whether a file could not be written, which needs no open device */
+  else if (!strcasecmp(querytype,"write error"))
+    {
+       strncpy(returnval, _giza_get_write_error (), max_chars);
     }
   returnval[max_chars] = '\0'; /* make sure string is null-terminated */
   return ierr;

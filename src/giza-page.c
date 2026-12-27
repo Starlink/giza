@@ -621,8 +621,7 @@ _giza_finish_page_file (int page_number)
 
       _giza_paged_device_name (device, sizeof (device));
       _giza_page_filename (device, page_number, name, sizeof (name));
-      _giza_error ("giza_close_device", "Error writing output file \"%s\": %s",
-                   name, cairo_status_to_string (status));
+      _giza_keep_write_error (name, cairo_status_to_string (status));
     }
   cairo_surface_destroy (Dev[id].file);
   Dev[id].file = NULL;

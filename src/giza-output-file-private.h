@@ -28,6 +28,11 @@ void _giza_output_path (const char *name, char *path, size_t size);
 int  _giza_output_file_exists (const char *name);
 int  _giza_writes_blank_file (const char *name);
 
+/* What giza_query_device returns for "write error" */
+void _giza_keep_write_error (const char *name, const char *reason);
+const char *_giza_get_write_error (void);
+void _giza_forget_write_error (void);
+
 /* A surface whose file is opened and written when it is finished */
 typedef cairo_surface_t *(*giza_create_surface_t) (cairo_write_func_t write, void *closure,
                                                    double width, double height);

@@ -63,8 +63,7 @@ _giza_write_page_png (void)
   _giza_output_path (name, path, sizeof (path));
   status = cairo_surface_write_to_png (Dev[id].surface, path);
   if (status != CAIRO_STATUS_SUCCESS)
-    _giza_error ("giza_close_device", "Error writing output file \"%s\": %s",
-                 name, cairo_status_to_string (status));
+    _giza_keep_write_error (name, cairo_status_to_string (status));
 }
 
 /**
@@ -197,7 +196,7 @@ _giza_close_device_png (int last)
       cairo_status_t status = cairo_surface_write_to_png (Dev[id].surface, path);
       if (status != CAIRO_STATUS_SUCCESS) 
         {
-          _giza_error (fileName, cairo_status_to_string(status));
+          _giza_keep_write_error (fileName, cairo_status_to_string (status));
         }
 /*    else
        {

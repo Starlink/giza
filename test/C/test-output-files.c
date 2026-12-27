@@ -10,7 +10,6 @@
 #include <cpgplot.h>
 #include <giza.h>
 #include <errno.h>
-#include <fcntl.h>
 #include <signal.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
@@ -412,30 +411,6 @@ check_twice (const device_t *device)
   cpgslct (other);
   cpgclos ();
   file_is (device, "two devices, both closed", device->name, BLANK, 1);
-}
-
-/* Between these two calls what is written to stderr goes to a file, whose
- * text the caller of the second one frees */
-static int saved_stderr;
-
-static void
-catch_messages (void)
-{
-  const int fd = open ("messages.txt", O_WRONLY | O_CREAT | O_TRUNC, 0666);
-
-  fflush (stderr);
-  saved_stderr = dup (STDERR_FILENO);
-  dup2 (fd, STDERR_FILENO);
-  close (fd);
-}
-
-static char *
-caught_messages (void)
-{
-  fflush (stderr);
-  dup2 (saved_stderr, STDERR_FILENO);
-  close (saved_stderr);
-  return slurp ("messages.txt");
 }
 
 /* A device whose file cannot be written is not opened, and the message has the
