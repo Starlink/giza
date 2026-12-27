@@ -30,12 +30,12 @@
 #include "giza-transforms-private.h"
 #include "giza-character-size-private.h"
 #include "giza-band-private.h"
-#include <X11/cursorfont.h>
 
 #ifdef _GIZA_HAS_XW
 
 #include <giza.h>
 #include <cairo/cairo-xlib.h>
+#include <X11/cursorfont.h>
 #include <X11/keysym.h>
 #include <X11/Xutil.h>
 #include <string.h>

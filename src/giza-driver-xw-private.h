@@ -21,7 +21,7 @@
  *      James Wetter <wetter.j@gmail.com>
  *      Daniel Price <daniel.price@monash.edu> (main contact)
  */
-#ifdef CAIRO_HAS_XLIB_SURFACE
+#if defined (CAIRO_HAS_XLIB_SURFACE) && !defined (GIZA_NO_X11)
 #define _GIZA_HAS_XW 1
 
 int _giza_open_device_xw (double width, double height, int units);

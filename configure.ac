@@ -89,52 +89,76 @@ PKG_CHECK_MODULES([CAIRO], [cairo],
         AC_SUBST(CAIRO_LIBS,$cairo_libs_osx)
         AC_SUBST(CAIRO_CFLAGS,$cairo_cflags_osx)
     ])
-PKG_CHECK_MODULES([X11], [x11], [], [AC_SUBST(X11_LIBS,$x11_libs) AC_SUBST(X11_CFLAGS,$x11_cflags_osx)])
 
 # --- X11 library support ---
-AC_MSG_CHECKING([for X11])
-giza_save_CPPFLAGS=$CPPFLAGS
-giza_save_LIBS=$LIBS
-CPPFLAGS="$CPPFLAGS $X11_CFLAGS"
-LIBS="$X11_LIBS $LIBS"
-AC_LINK_IFELSE(
-    [AC_LANG_PROGRAM([[#include <X11/Xlib.h>]],
-                     [[Display *d = XOpenDisplay(NULL); (void)d;]])],
-    [HAVE_X11=yes],
-    [HAVE_X11=no])
-CPPFLAGS=$giza_save_CPPFLAGS
-LIBS=$giza_save_LIBS
-AC_MSG_RESULT([$HAVE_X11])
+# --without-x leaves out the /xw driver and everything that links with libX11
+AC_ARG_WITH([x],
+    [AS_HELP_STRING([--without-x], [build without X11 and the /xw device])],
+    [], [with_x=yes])
+AS_IF([test "x$with_x" != "xno"], [
+  PKG_CHECK_MODULES([X11], [x11], [], [AC_SUBST(X11_LIBS,$x11_libs) AC_SUBST(X11_CFLAGS,$x11_cflags_osx)])
+
+  AC_MSG_CHECKING([for X11])
+  giza_save_CPPFLAGS=$CPPFLAGS
+  giza_save_LIBS=$LIBS
+  CPPFLAGS="$CPPFLAGS $X11_CFLAGS"
+  LIBS="$X11_LIBS $LIBS"
+  AC_LINK_IFELSE(
+      [AC_LANG_PROGRAM([[#include <X11/Xlib.h>]],
+                       [[Display *d = XOpenDisplay(NULL); (void)d;]])],
+      [HAVE_X11=yes],
+      [HAVE_X11=no])
+  CPPFLAGS=$giza_save_CPPFLAGS
+  LIBS=$giza_save_LIBS
+  AC_MSG_RESULT([$HAVE_X11])
+], [
+  HAVE_X11=no
+  X11_LIBS=
+  X11_CFLAGS=-DGIZA_NO_X11
+])
+AC_SUBST([X11_CFLAGS])
+AC_SUBST([X11_LIBS])
 AM_CONDITIONAL([HAVE_X11],[test "x$HAVE_X11" = "xyes"])
 
 PKG_CHECK_MODULES([FT], [freetype2], [], [AC_SUBST(FT_LIBS,$ft_libs_osx)  AC_SUBST(FT_CFLAGS,$ft_cflags_osx)])
 PKG_CHECK_MODULES([FC], [fontconfig], [], [AC_SUBST(FC_LIBS,$fc_libs_osx) AC_SUBST(FC_CFLAGS,$fc_cflags_osx)])
 
 # --- X window driver ---
-# Check for the Cairo X11 backend
-AC_MSG_CHECKING([for cairo xlib backend])
-giza_save_CPPFLAGS=$CPPFLAGS
-giza_save_LIBS=$LIBS
-CPPFLAGS="$CPPFLAGS $CAIRO_CFLAGS $X11_CFLAGS"
-LIBS="$CAIRO_LIBS $X11_LIBS $LIBS"
-AC_LINK_IFELSE(
-    [AC_LANG_PROGRAM([[#include <cairo/cairo-xlib.h>
+AS_IF([test "x$with_x" != "xno"], [
+  # Check for the Cairo X11 backend
+  AC_MSG_CHECKING([for cairo xlib backend])
+  giza_save_CPPFLAGS=$CPPFLAGS
+  giza_save_LIBS=$LIBS
+  CPPFLAGS="$CPPFLAGS $CAIRO_CFLAGS $X11_CFLAGS"
+  LIBS="$CAIRO_LIBS $X11_LIBS $LIBS"
+  AC_LINK_IFELSE(
+      [AC_LANG_PROGRAM([[#include <cairo/cairo-xlib.h>
 #include <X11/Xlib.h>]],
-                     [[cairo_surface_t *s = cairo_xlib_surface_create (NULL, 0, NULL, 1, 1);
+                       [[cairo_surface_t *s = cairo_xlib_surface_create (NULL, 0, NULL, 1, 1);
 (void) s;]])],
-    [HAVE_CAIRO_XLIB=yes],
-    [HAVE_CAIRO_XLIB=no])
-CPPFLAGS=$giza_save_CPPFLAGS
-LIBS=$giza_save_LIBS
-AC_MSG_RESULT([$HAVE_CAIRO_XLIB])
+      [HAVE_CAIRO_XLIB=yes],
+      [HAVE_CAIRO_XLIB=no])
+  CPPFLAGS=$giza_save_CPPFLAGS
+  LIBS=$giza_save_LIBS
+  AC_MSG_RESULT([$HAVE_CAIRO_XLIB])
+], [
+  HAVE_CAIRO_XLIB=no
+])
 AM_CONDITIONAL([HAVE_CAIRO_XLIB],[test "x$HAVE_CAIRO_XLIB" = "xyes"])
 
 # --- macOS native Quartz window driver ---
 OSXCOCOA_CFLAGS=""
 OSXCOCOA_LIBS=""
+AC_ARG_ENABLE([cocoa],
+    [AS_HELP_STRING([--disable-cocoa], [build without the macOS native /osx device])],
+    [], [enable_cocoa=yes])
 AC_MSG_CHECKING([for Cocoa (macOS native driver)])
-case "$host_os" in
-  darwin*)
+case "$enable_cocoa:$host_os" in
+  no:*)
+    HAVE_OSXCOCOA=no
+    AC_MSG_RESULT([no (disabled)])
+    ;;
+  *:darwin*)
     if pkg-config --exists cairo 2>/dev/null; then
       OSXCOCOA_CFLAGS=$(pkg-config --cflags cairo)
       OSXCOCOA_LIBS="-framework Cocoa -framework CoreGraphics -framework ApplicationServices"

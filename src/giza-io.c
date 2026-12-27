@@ -24,6 +24,8 @@
 
 #include "giza-private.h"
 #include "giza-drivers-private.h"
+#include "giza-driver-xw-private.h"
+#include "giza-driver-osxcocoa-private.h"
 #include "giza-io-private.h"
 #include "giza-warnings-private.h"
 #include <stdio.h>
@@ -89,7 +91,10 @@ _giza_prompt_for_device (void)
 
   do
     {
-      printf ("Graphics device/type (? to see list, default /xw):");
+      char defaultDevice[GIZA_MAX_DEVSTRING];
+      _giza_int_to_device (_giza_default_device (), defaultDevice,
+                           sizeof (defaultDevice));
+      printf ("Graphics device/type (? to see list, default %s):", defaultDevice);
       /* err = scanf ("%s", input); */
       /*
        *  Use fgets here instead of scanf so that we can accept a
@@ -173,12 +178,19 @@ _giza_newpage_prompt (void)
 }
 
 /**
- * This routine gives the default device
+ * This routine gives the default device: the X window if it is built,
+ * otherwise the macOS window, otherwise the null device
  */
 int
 _giza_default_device (void)
 {
+#if defined (_GIZA_HAS_XW)
   return GIZA_DEVICE_XW;
+#elif defined (_GIZA_HAS_OSXCOCOA)
+  return GIZA_DEVICE_OSXCOCOA;
+#else
+  return GIZA_DEVICE_NULL;
+#endif
 }
 
 /**
