@@ -129,8 +129,8 @@ am__EXEEXT_2 = test-format-number$(EXEEXT) test-giza-round$(EXEEXT) \
 	test-select-device$(EXEEXT) test-png-pgplot$(EXEEXT) \
 	test-sizes-pgplot$(EXEEXT) test-text-pgplot$(EXEEXT) \
 	test-print-colours$(EXEEXT) test-print-render$(EXEEXT) \
-	test-ps-font$(EXEEXT) test-colour-limits$(EXEEXT) \
-	$(am__EXEEXT_1)
+	test-ps-font$(EXEEXT) test-box-axes$(EXEEXT) \
+	test-colour-limits$(EXEEXT) $(am__EXEEXT_1)
 @HAVE_CAIRO_XLIB_TRUE@am__EXEEXT_3 = test-cairo-xw$(EXEEXT)
 @HAVE_X11_TRUE@am__EXEEXT_4 = test-XOpenDisplay$(EXEEXT)
 am__EXEEXT_5 = test-arrow$(EXEEXT) test-box$(EXEEXT) \
@@ -159,6 +159,8 @@ test_band_LDADD = $(LDADD)
 test_box_SOURCES = test-box.c
 test_box_OBJECTS = test-box.$(OBJEXT)
 test_box_LDADD = $(LDADD)
+test_box_axes_SOURCES = test-box-axes.c
+test_box_axes_OBJECTS = test-box-axes.$(OBJEXT)
 test_cairo_device_SOURCES = test-cairo-device.c
 test_cairo_device_OBJECTS = test-cairo-device.$(OBJEXT)
 test_cairo_xw_SOURCES = test-cairo-xw.c
@@ -300,6 +302,7 @@ test_XOpenDisplay_DEPENDENCIES = $(LDADD) $(am__DEPENDENCIES_1)
 test_arrow_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_band_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_box_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
+test_box_axes_DEPENDENCIES = $(CPGPLOT_LDADD)
 test_cairo_device_DEPENDENCIES = $(LDADD) $(am__DEPENDENCIES_1)
 test_cairo_xw_DEPENDENCIES = $(LDADD) $(am__DEPENDENCIES_1) \
 	$(am__DEPENDENCIES_1)
@@ -378,9 +381,10 @@ depcomp = $(SHELL) $(top_srcdir)/build/depcomp
 am__maybe_remake_depfiles = depfiles
 am__depfiles_remade = ./$(DEPDIR)/test-XOpenDisplay.Po \
 	./$(DEPDIR)/test-arrow.Po ./$(DEPDIR)/test-band.Po \
-	./$(DEPDIR)/test-box.Po ./$(DEPDIR)/test-cairo-device.Po \
-	./$(DEPDIR)/test-cairo-xw.Po ./$(DEPDIR)/test-change-page.Po \
-	./$(DEPDIR)/test-circle.Po ./$(DEPDIR)/test-colour-index.Po \
+	./$(DEPDIR)/test-box-axes.Po ./$(DEPDIR)/test-box.Po \
+	./$(DEPDIR)/test-cairo-device.Po ./$(DEPDIR)/test-cairo-xw.Po \
+	./$(DEPDIR)/test-change-page.Po ./$(DEPDIR)/test-circle.Po \
+	./$(DEPDIR)/test-colour-index.Po \
 	./$(DEPDIR)/test-colour-limits.Po \
 	./$(DEPDIR)/test-contour-lines.Po ./$(DEPDIR)/test-contour.Po \
 	./$(DEPDIR)/test-cpgconb.Po ./$(DEPDIR)/test-cpgconf.Po \
@@ -431,41 +435,43 @@ am__v_CCLD_ = $(am__v_CCLD_@AM_DEFAULT_V@)
 am__v_CCLD_0 = @echo "  CCLD    " $@;
 am__v_CCLD_1 = 
 SOURCES = test-XOpenDisplay.c test-arrow.c test-band.c test-box.c \
-	test-cairo-device.c test-cairo-xw.c test-change-page.c \
-	test-circle.c test-colour-index.c test-colour-limits.c \
-	test-contour.c test-contour-lines.c test-cpgconb.c \
-	test-cpgconf.c test-cpgconl.c test-cpgcons.c test-cpgconx.c \
-	test-cpghi2d.c test-cpglen.c test-cpgpnts.c test-cpgscrl.c \
-	test-device-names.c test-environment.c test-error-bars.c \
-	test-format-number.c test-giza-round.c test-giza-xw.c \
-	test-glyph-fallback.c test-line-cap.c test-line-style.c \
-	test-mirrored-window.c test-no-window-device.c \
-	test-openclose.c test-page-pgplot.c test-page-semantics.c \
-	test-pdf.c test-pggray.c test-png.c test-png-pgplot.c \
-	test-points.c test-print-colours.c test-print-render.c \
-	test-ps-font.c test-qtext.c test-qtext-extent.c \
-	test-rectangle.c test-render.c test-select-device.c \
-	test-set-line-width.c test-sizes-pgplot.c test-streamplot.c \
-	test-svg.c test-text-pgplot.c test-unicode.c test-vector.c \
-	test-viewport-clip.c test-window.c test-xw-render-shm.c
+	test-box-axes.c test-cairo-device.c test-cairo-xw.c \
+	test-change-page.c test-circle.c test-colour-index.c \
+	test-colour-limits.c test-contour.c test-contour-lines.c \
+	test-cpgconb.c test-cpgconf.c test-cpgconl.c test-cpgcons.c \
+	test-cpgconx.c test-cpghi2d.c test-cpglen.c test-cpgpnts.c \
+	test-cpgscrl.c test-device-names.c test-environment.c \
+	test-error-bars.c test-format-number.c test-giza-round.c \
+	test-giza-xw.c test-glyph-fallback.c test-line-cap.c \
+	test-line-style.c test-mirrored-window.c \
+	test-no-window-device.c test-openclose.c test-page-pgplot.c \
+	test-page-semantics.c test-pdf.c test-pggray.c test-png.c \
+	test-png-pgplot.c test-points.c test-print-colours.c \
+	test-print-render.c test-ps-font.c test-qtext.c \
+	test-qtext-extent.c test-rectangle.c test-render.c \
+	test-select-device.c test-set-line-width.c test-sizes-pgplot.c \
+	test-streamplot.c test-svg.c test-text-pgplot.c test-unicode.c \
+	test-vector.c test-viewport-clip.c test-window.c \
+	test-xw-render-shm.c
 DIST_SOURCES = test-XOpenDisplay.c test-arrow.c test-band.c test-box.c \
-	test-cairo-device.c test-cairo-xw.c test-change-page.c \
-	test-circle.c test-colour-index.c test-colour-limits.c \
-	test-contour.c test-contour-lines.c test-cpgconb.c \
-	test-cpgconf.c test-cpgconl.c test-cpgcons.c test-cpgconx.c \
-	test-cpghi2d.c test-cpglen.c test-cpgpnts.c test-cpgscrl.c \
-	test-device-names.c test-environment.c test-error-bars.c \
-	test-format-number.c test-giza-round.c test-giza-xw.c \
-	test-glyph-fallback.c test-line-cap.c test-line-style.c \
-	test-mirrored-window.c test-no-window-device.c \
-	test-openclose.c test-page-pgplot.c test-page-semantics.c \
-	test-pdf.c test-pggray.c test-png.c test-png-pgplot.c \
-	test-points.c test-print-colours.c test-print-render.c \
-	test-ps-font.c test-qtext.c test-qtext-extent.c \
-	test-rectangle.c test-render.c test-select-device.c \
-	test-set-line-width.c test-sizes-pgplot.c test-streamplot.c \
-	test-svg.c test-text-pgplot.c test-unicode.c test-vector.c \
-	test-viewport-clip.c test-window.c test-xw-render-shm.c
+	test-box-axes.c test-cairo-device.c test-cairo-xw.c \
+	test-change-page.c test-circle.c test-colour-index.c \
+	test-colour-limits.c test-contour.c test-contour-lines.c \
+	test-cpgconb.c test-cpgconf.c test-cpgconl.c test-cpgcons.c \
+	test-cpgconx.c test-cpghi2d.c test-cpglen.c test-cpgpnts.c \
+	test-cpgscrl.c test-device-names.c test-environment.c \
+	test-error-bars.c test-format-number.c test-giza-round.c \
+	test-giza-xw.c test-glyph-fallback.c test-line-cap.c \
+	test-line-style.c test-mirrored-window.c \
+	test-no-window-device.c test-openclose.c test-page-pgplot.c \
+	test-page-semantics.c test-pdf.c test-pggray.c test-png.c \
+	test-png-pgplot.c test-points.c test-print-colours.c \
+	test-print-render.c test-ps-font.c test-qtext.c \
+	test-qtext-extent.c test-rectangle.c test-render.c \
+	test-select-device.c test-set-line-width.c test-sizes-pgplot.c \
+	test-streamplot.c test-svg.c test-text-pgplot.c test-unicode.c \
+	test-vector.c test-viewport-clip.c test-window.c \
+	test-xw-render-shm.c
 am__can_run_installinfo = \
   case $$AM_UPDATE_INFO_DIR in \
     n|no|NO) false;; \
@@ -875,7 +881,7 @@ auto_ctests = test-format-number test-giza-round test-glyph-fallback \
 	test-device-names test-page-pgplot test-select-device \
 	test-png-pgplot test-sizes-pgplot test-text-pgplot \
 	test-print-colours test-print-render test-ps-font \
-	test-colour-limits $(am__append_4)
+	test-box-axes test-colour-limits $(am__append_4)
 noinst_HEADERS = check.h
 
 # Tests that need an X display (use /xw or "?" which defaults to /xw)
@@ -885,6 +891,7 @@ interactive_ctests = test-arrow test-box test-change-page test-circle \
 	test-points test-qtext test-rectangle test-set-line-width \
 	test-vector test-window test-contour test-render test-band \
 	$(am__append_2) $(am__append_3)
+test_box_axes_LDADD = $(CPGPLOT_LDADD)
 test_cpglen_LDADD = $(CPGPLOT_LDADD)
 test_cpgpnts_LDADD = $(CPGPLOT_LDADD)
 test_cpgconb_LDADD = $(CPGPLOT_LDADD)
@@ -965,6 +972,10 @@ test-band$(EXEEXT): $(test_band_OBJECTS) $(test_band_DEPENDENCIES) $(EXTRA_test_
 test-box$(EXEEXT): $(test_box_OBJECTS) $(test_box_DEPENDENCIES) $(EXTRA_test_box_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-box$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_box_OBJECTS) $(test_box_LDADD) $(LIBS)
+
+test-box-axes$(EXEEXT): $(test_box_axes_OBJECTS) $(test_box_axes_DEPENDENCIES) $(EXTRA_test_box_axes_DEPENDENCIES) 
+	$(AM_JOBSERVER)@rm -f test-box-axes$(EXEEXT)
+	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_box_axes_OBJECTS) $(test_box_axes_LDADD) $(LIBS)
 
 test-cairo-device$(EXEEXT): $(test_cairo_device_OBJECTS) $(test_cairo_device_DEPENDENCIES) $(EXTRA_test_cairo_device_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-cairo-device$(EXEEXT)
@@ -1191,6 +1202,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-XOpenDisplay.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-arrow.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-band.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-box-axes.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-box.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-cairo-device.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-cairo-xw.Po@am__quote@ # am--include-marker
@@ -1736,6 +1748,13 @@ test-ps-font.log: test-ps-font$(EXEEXT)
 	--log-file $$b.log --trs-file $$b.trs \
 	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
 	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test-box-axes.log: test-box-axes$(EXEEXT)
+	@p='test-box-axes$(EXEEXT)'; \
+	b='test-box-axes'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
 test-colour-limits.log: test-colour-limits$(EXEEXT)
 	@p='test-colour-limits$(EXEEXT)'; \
 	b='test-colour-limits'; \
@@ -1886,6 +1905,7 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/test-XOpenDisplay.Po
 	-rm -f ./$(DEPDIR)/test-arrow.Po
 	-rm -f ./$(DEPDIR)/test-band.Po
+	-rm -f ./$(DEPDIR)/test-box-axes.Po
 	-rm -f ./$(DEPDIR)/test-box.Po
 	-rm -f ./$(DEPDIR)/test-cairo-device.Po
 	-rm -f ./$(DEPDIR)/test-cairo-xw.Po
@@ -1989,6 +2009,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/test-XOpenDisplay.Po
 	-rm -f ./$(DEPDIR)/test-arrow.Po
 	-rm -f ./$(DEPDIR)/test-band.Po
+	-rm -f ./$(DEPDIR)/test-box-axes.Po
 	-rm -f ./$(DEPDIR)/test-box.Po
 	-rm -f ./$(DEPDIR)/test-cairo-device.Po
 	-rm -f ./$(DEPDIR)/test-cairo-xw.Po
@@ -2085,7 +2106,7 @@ uninstall-am:
 clean-local:
 	-rm -rf test-page-pgplot.dir test-png-pgplot.dir test-sizes-pgplot.dir \
 		test-text-pgplot.dir test-print-colours.dir test-print-render.dir \
-		test-ps-font.dir
+		test-ps-font.dir test-box-axes.dir
 
 # Tell versions [3.59,3.63) of GNU make to not export all variables.
 # Otherwise a system limit (for SysV at least) may be exceeded.

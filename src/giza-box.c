@@ -130,7 +130,8 @@ giza_box (const char *xopt, double xtick, int nxsub,
   }
 
   /* World coordinates at each frame edge (user window, not sorted Win).
-   * Win is sorted ascending for tick interval math; ticks attach to these edges. */
+   * Win is sorted ascending for tick interval math; ticks attach to these edges, and
+   * numbers are placed by how far they are from the first of them. */
   double const win_x_left   = pWin->xmin;
   double const win_x_right  = pWin->xmax;
   double const win_y_bottom = pWin->ymin;
@@ -441,7 +442,7 @@ giza_box (const char *xopt, double xtick, int nxsub,
       for (i = i1; i <= i2; i++)
        {
          xval = i * xintervalMaj;
-         xratio = (xval - Win.xmin) / (Win.xmax - Win.xmin);
+         xratio = (xval - win_x_left) / (win_x_right - win_x_left);
           /* don't draw label if outside frame */
          if (xratio < 0. || xratio > 1.)
             continue;
@@ -474,7 +475,7 @@ giza_box (const char *xopt, double xtick, int nxsub,
              xval = (i + logTab[j]) * xintervalMin;
              if (xval <= Win.xmax && xval >= Win.xmin)
               {
-                xratio = (xval - Win.xmin) / (Win.xmax - Win.xmin);
+                xratio = (xval - win_x_left) / (win_x_right - win_x_left);
                 xval = pow (10, xval);
                 giza_format_number (j+1, _giza_nint (i * xintervalMin), xnumber_format, tmp, sizeof(tmp));
 
@@ -588,7 +589,7 @@ giza_box (const char *xopt, double xtick, int nxsub,
       for (i = i1; i <= i2; i++)
        {
          yval = i * yintervalMaj;
-         yratio = (yval - Win.ymin) / (Win.ymax - Win.ymin);
+         yratio = (yval - win_y_bottom) / (win_y_top - win_y_bottom);
           /* don't draw label if outside frame */
          if (yratio < 0. || yratio > 1.)
             continue;
@@ -630,7 +631,7 @@ giza_box (const char *xopt, double xtick, int nxsub,
              yval = (i + logTab[j]) * yintervalMin;
              if (yval <= Win.ymax && yval >= Win.ymin)
               {
-                yratio = (yval - Win.ymin) / (Win.ymax - Win.ymin);
+                yratio = (yval - win_y_bottom) / (win_y_top - win_y_bottom);
                 yval = pow (10, yval);
                 giza_format_number (j+1, _giza_nint (i*yintervalMin), ynumber_format, tmp, sizeof(tmp));
 
