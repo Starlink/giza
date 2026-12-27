@@ -171,6 +171,8 @@ giza_get_colour_index (int *ci)
  *   -red  :- The red component of the colour (between 0 and 1).
  *   -green  :- The green component of the colour (between 0 and 1).
  *   -blue  :- The blue component of the colour (between 0 and 1).
+ *
+ * A component that is not between 0 and 1 is set to the nearer of the two.
  */
 void
 giza_set_colour_representation (int ci, double red, double green, double blue)
@@ -204,6 +206,8 @@ giza_set_colour_representation_float (int ci, float red, float green, float blue
  *   -green  :- The green component of the colour (between 0 and 1).
  *   -blue  :- The blue component of the colour (between 0 and 1).
  *   -alpha :- The alpha used when drawing with this colour index (between 0 and 1).
+ *
+ * A component that is not between 0 and 1 is set to the nearer of the two.
  */
 void
 giza_set_colour_representation_alpha (int ci, double red, double green,
@@ -218,6 +222,11 @@ giza_set_colour_representation_alpha (int ci, double red, double green,
                    "Invalid colour index, colour representation not set");
       return;
     }
+
+  red = _giza_set_in_range (red, 0., 1.);
+  green = _giza_set_in_range (green, 0., 1.);
+  blue = _giza_set_in_range (blue, 0., 1.);
+  alpha = _giza_set_in_range (alpha, 0., 1.);
 
   double *colour = _giza_colours ()->index[ci];
   colour[0] = red;

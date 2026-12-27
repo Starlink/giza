@@ -21,7 +21,8 @@ auto_ctests = test-format-number test-giza-round test-glyph-fallback test-pdf te
 	test-cpgpnts test-cpgconb test-cpgconf test-cpgconl test-cpgconx test-cpghi2d test-cpgscrl test-pggray \
 	test-page-semantics test-streamplot test-mirrored-window test-viewport-clip \
 	test-qtext-extent test-cpglen test-no-window-device test-contour-lines test-cpgcons test-device-names \
-	test-page-pgplot test-select-device test-png-pgplot test-sizes-pgplot test-text-pgplot
+	test-page-pgplot test-select-device test-png-pgplot test-sizes-pgplot test-text-pgplot \
+	test-colour-limits
 
 noinst_HEADERS = check.h
 
@@ -61,6 +62,7 @@ test_cpgconx_LDADD = $(CPGPLOT_LDADD)
 test_cpghi2d_LDADD = $(CPGPLOT_LDADD)
 test_cpgscrl_LDADD = $(CPGPLOT_LDADD)
 test_device_names_LDADD = $(CPGPLOT_LDADD)
+test_colour_limits_LDADD = $(LDADD) $(CAIRO_LIBS)
 test_page_pgplot_LDADD = $(CPGPLOT_LDADD)
 test_pggray_LDADD = $(CPGPLOT_LDADD)
 test_png_pgplot_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
