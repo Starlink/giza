@@ -135,7 +135,8 @@ am__EXEEXT_2 = test-format-number$(EXEEXT) test-giza-round$(EXEEXT) \
 	test-colour-limits$(EXEEXT) test-histogram$(EXEEXT) \
 	test-axis-ends$(EXEEXT) test-save-full$(EXEEXT) \
 	test-save-devices$(EXEEXT) test-query-user$(EXEEXT) \
-	test-trim$(EXEEXT) test-cpgshls$(EXEEXT) $(am__EXEEXT_1)
+	test-trim$(EXEEXT) test-cpgshls$(EXEEXT) \
+	test-long-prefix$(EXEEXT) $(am__EXEEXT_1)
 @HAVE_CAIRO_XLIB_TRUE@am__EXEEXT_3 = test-cairo-xw$(EXEEXT)
 @HAVE_X11_TRUE@am__EXEEXT_4 = test-XOpenDisplay$(EXEEXT)
 am__EXEEXT_5 = test-arrow$(EXEEXT) test-box$(EXEEXT) \
@@ -245,6 +246,9 @@ test_line_cap_LDADD = $(LDADD)
 test_line_style_SOURCES = test-line-style.c
 test_line_style_OBJECTS = test-line-style.$(OBJEXT)
 test_line_style_LDADD = $(LDADD)
+test_long_prefix_SOURCES = test-long-prefix.c
+test_long_prefix_OBJECTS = test-long-prefix.$(OBJEXT)
+test_long_prefix_LDADD = $(LDADD)
 test_mirrored_window_SOURCES = test-mirrored-window.c
 test_mirrored_window_OBJECTS = test-mirrored-window.$(OBJEXT)
 test_no_window_device_SOURCES = test-no-window-device.c
@@ -370,6 +374,7 @@ test_glyph_fallback_DEPENDENCIES = ../../src/libgiza.la \
 test_histogram_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_line_cap_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_line_style_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
+test_long_prefix_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_mirrored_window_DEPENDENCIES = $(LDADD) $(am__DEPENDENCIES_1)
 test_no_window_device_DEPENDENCIES = ../../src/libgiza.la \
 	$(am__append_1)
@@ -445,7 +450,7 @@ am__depfiles_remade = ./$(DEPDIR)/test-XOpenDisplay.Po \
 	./$(DEPDIR)/test-giza-round.Po ./$(DEPDIR)/test-giza-xw.Po \
 	./$(DEPDIR)/test-glyph-fallback.Po \
 	./$(DEPDIR)/test-histogram.Po ./$(DEPDIR)/test-line-cap.Po \
-	./$(DEPDIR)/test-line-style.Po \
+	./$(DEPDIR)/test-line-style.Po ./$(DEPDIR)/test-long-prefix.Po \
 	./$(DEPDIR)/test-mirrored-window.Po \
 	./$(DEPDIR)/test-no-window-device.Po \
 	./$(DEPDIR)/test-openclose.Po ./$(DEPDIR)/test-output-files.Po \
@@ -498,7 +503,7 @@ SOURCES = test-XOpenDisplay.c test-arrow.c test-axis-ends.c \
 	test-environment.c test-error-bars.c test-first-text.c \
 	test-format-number.c test-giza-round.c test-giza-xw.c \
 	test-glyph-fallback.c test-histogram.c test-line-cap.c \
-	test-line-style.c test-mirrored-window.c \
+	test-line-style.c test-long-prefix.c test-mirrored-window.c \
 	test-no-window-device.c test-openclose.c test-output-files.c \
 	test-page-pgplot.c test-page-semantics.c test-pdf.c \
 	test-pggray.c test-png.c test-png-pgplot.c test-points.c \
@@ -520,7 +525,7 @@ DIST_SOURCES = test-XOpenDisplay.c test-arrow.c test-axis-ends.c \
 	test-environment.c test-error-bars.c test-first-text.c \
 	test-format-number.c test-giza-round.c test-giza-xw.c \
 	test-glyph-fallback.c test-histogram.c test-line-cap.c \
-	test-line-style.c test-mirrored-window.c \
+	test-line-style.c test-long-prefix.c test-mirrored-window.c \
 	test-no-window-device.c test-openclose.c test-output-files.c \
 	test-page-pgplot.c test-page-semantics.c test-pdf.c \
 	test-pggray.c test-png.c test-png-pgplot.c test-points.c \
@@ -943,7 +948,8 @@ auto_ctests = test-format-number test-giza-round test-glyph-fallback \
 	test-box-axes test-cpgbin test-first-text test-cpgvsiz \
 	test-output-files test-colour-limits test-histogram \
 	test-axis-ends test-save-full test-save-devices \
-	test-query-user test-trim test-cpgshls $(am__append_4)
+	test-query-user test-trim test-cpgshls test-long-prefix \
+	$(am__append_4)
 noinst_HEADERS = check.h
 
 # Tests that need an X display (use /xw or "?" which defaults to /xw)
@@ -1172,6 +1178,10 @@ test-line-style$(EXEEXT): $(test_line_style_OBJECTS) $(test_line_style_DEPENDENC
 	$(AM_JOBSERVER)@rm -f test-line-style$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_line_style_OBJECTS) $(test_line_style_LDADD) $(LIBS)
 
+test-long-prefix$(EXEEXT): $(test_long_prefix_OBJECTS) $(test_long_prefix_DEPENDENCIES) $(EXTRA_test_long_prefix_DEPENDENCIES) 
+	$(AM_JOBSERVER)@rm -f test-long-prefix$(EXEEXT)
+	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_long_prefix_OBJECTS) $(test_long_prefix_LDADD) $(LIBS)
+
 test-mirrored-window$(EXEEXT): $(test_mirrored_window_OBJECTS) $(test_mirrored_window_DEPENDENCIES) $(EXTRA_test_mirrored_window_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-mirrored-window$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_mirrored_window_OBJECTS) $(test_mirrored_window_LDADD) $(LIBS)
@@ -1347,6 +1357,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-histogram.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-line-cap.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-line-style.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-long-prefix.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-mirrored-window.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-no-window-device.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-openclose.Po@am__quote@ # am--include-marker
@@ -1961,6 +1972,13 @@ test-cpgshls.log: test-cpgshls$(EXEEXT)
 	--log-file $$b.log --trs-file $$b.trs \
 	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
 	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test-long-prefix.log: test-long-prefix$(EXEEXT)
+	@p='test-long-prefix$(EXEEXT)'; \
+	b='test-long-prefix'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
 test-xw-render-shm.log: test-xw-render-shm$(EXEEXT)
 	@p='test-xw-render-shm$(EXEEXT)'; \
 	b='test-xw-render-shm'; \
@@ -2138,6 +2156,7 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/test-histogram.Po
 	-rm -f ./$(DEPDIR)/test-line-cap.Po
 	-rm -f ./$(DEPDIR)/test-line-style.Po
+	-rm -f ./$(DEPDIR)/test-long-prefix.Po
 	-rm -f ./$(DEPDIR)/test-mirrored-window.Po
 	-rm -f ./$(DEPDIR)/test-no-window-device.Po
 	-rm -f ./$(DEPDIR)/test-openclose.Po
@@ -2253,6 +2272,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/test-histogram.Po
 	-rm -f ./$(DEPDIR)/test-line-cap.Po
 	-rm -f ./$(DEPDIR)/test-line-style.Po
+	-rm -f ./$(DEPDIR)/test-long-prefix.Po
 	-rm -f ./$(DEPDIR)/test-mirrored-window.Po
 	-rm -f ./$(DEPDIR)/test-no-window-device.Po
 	-rm -f ./$(DEPDIR)/test-openclose.Po

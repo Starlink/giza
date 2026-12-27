@@ -1201,16 +1201,17 @@ _giza_expand_clipping (void)
 }
 
 /**
- * Allocates the array for Dev[id].prefix and sets it to prefix
+ * Sets Dev[id].prefix, the name that file names are made from. One that is too
+ * long loses its end.
  */
 void
 _giza_set_prefix (const char *prefix)
 {
-  if (strlen(prefix) > sizeof(Dev[id].prefix))
+  if (strlen(prefix) >= sizeof(Dev[id].prefix))
      {
         _giza_error("giza_set_prefix","device name exceeds maximum string length");
      }
-  strncpy (Dev[id].prefix, prefix, sizeof(Dev[id].prefix));
+  snprintf (Dev[id].prefix, sizeof(Dev[id].prefix), "%s", prefix);
   _giza_trim(Dev[id].prefix);
 }
 

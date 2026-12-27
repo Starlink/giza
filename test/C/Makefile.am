@@ -27,7 +27,7 @@ auto_ctests = test-format-number test-giza-round test-glyph-fallback test-pdf te
 	test-print-colours test-print-render test-ps-font test-box-axes test-cpgbin \
 	test-first-text test-cpgvsiz test-output-files test-colour-limits \
 	test-histogram test-axis-ends test-save-full test-save-devices \
-	test-query-user test-trim test-cpgshls
+	test-query-user test-trim test-cpgshls test-long-prefix
 
 noinst_HEADERS = check.h
 
