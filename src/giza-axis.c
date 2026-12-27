@@ -126,6 +126,8 @@ _giza_axis_draw_ticks (double x1, double y1, double x2, double y2,
  *  -1 :- Force decimal labelling instead of automatic choice (see giza_format_number)
  *  -2 :- Force exponential labelling instead of automatic choice (see giza_format_number)
  *
+ * Nothing is drawn if v1 and v2 are equal.
+ *
  * See Also: giza_axis_float, giza_box, giza_tick, giza_box_time
  *
  */
@@ -135,6 +137,10 @@ giza_axis (const char *opt, double x1, double y1, double x2, double y2,
            double dmajl, double dmajr, double fmin, double disp, double angle)
 {
   if (!_giza_check_device_ready ("giza_axis"))
+    return;
+
+  /* no value belongs to a place on such an axis */
+  if (v1 == v2)
     return;
 
   _giza_expand_clipping ();

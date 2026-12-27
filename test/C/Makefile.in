@@ -133,7 +133,7 @@ am__EXEEXT_2 = test-format-number$(EXEEXT) test-giza-round$(EXEEXT) \
 	test-cpgbin$(EXEEXT) test-first-text$(EXEEXT) \
 	test-cpgvsiz$(EXEEXT) test-output-files$(EXEEXT) \
 	test-colour-limits$(EXEEXT) test-histogram$(EXEEXT) \
-	$(am__EXEEXT_1)
+	test-axis-ends$(EXEEXT) $(am__EXEEXT_1)
 @HAVE_CAIRO_XLIB_TRUE@am__EXEEXT_3 = test-cairo-xw$(EXEEXT)
 @HAVE_X11_TRUE@am__EXEEXT_4 = test-XOpenDisplay$(EXEEXT)
 am__EXEEXT_5 = test-arrow$(EXEEXT) test-box$(EXEEXT) \
@@ -156,6 +156,9 @@ am__v_lt_1 =
 test_arrow_SOURCES = test-arrow.c
 test_arrow_OBJECTS = test-arrow.$(OBJEXT)
 test_arrow_LDADD = $(LDADD)
+test_axis_ends_SOURCES = test-axis-ends.c
+test_axis_ends_OBJECTS = test-axis-ends.$(OBJEXT)
+test_axis_ends_LDADD = $(LDADD)
 test_band_SOURCES = test-band.c
 test_band_OBJECTS = test-band.$(OBJEXT)
 test_band_LDADD = $(LDADD)
@@ -314,6 +317,7 @@ test_xw_render_shm_OBJECTS = test-xw-render-shm.$(OBJEXT)
 am__DEPENDENCIES_1 =
 test_XOpenDisplay_DEPENDENCIES = $(LDADD) $(am__DEPENDENCIES_1)
 test_arrow_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
+test_axis_ends_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_band_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_box_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_box_axes_DEPENDENCIES = $(CPGPLOT_LDADD)
@@ -400,11 +404,11 @@ DEFAULT_INCLUDES = -I.@am__isrc@ -I$(top_builddir)
 depcomp = $(SHELL) $(top_srcdir)/build/depcomp
 am__maybe_remake_depfiles = depfiles
 am__depfiles_remade = ./$(DEPDIR)/test-XOpenDisplay.Po \
-	./$(DEPDIR)/test-arrow.Po ./$(DEPDIR)/test-band.Po \
-	./$(DEPDIR)/test-box-axes.Po ./$(DEPDIR)/test-box.Po \
-	./$(DEPDIR)/test-cairo-device.Po ./$(DEPDIR)/test-cairo-xw.Po \
-	./$(DEPDIR)/test-change-page.Po ./$(DEPDIR)/test-circle.Po \
-	./$(DEPDIR)/test-colour-index.Po \
+	./$(DEPDIR)/test-arrow.Po ./$(DEPDIR)/test-axis-ends.Po \
+	./$(DEPDIR)/test-band.Po ./$(DEPDIR)/test-box-axes.Po \
+	./$(DEPDIR)/test-box.Po ./$(DEPDIR)/test-cairo-device.Po \
+	./$(DEPDIR)/test-cairo-xw.Po ./$(DEPDIR)/test-change-page.Po \
+	./$(DEPDIR)/test-circle.Po ./$(DEPDIR)/test-colour-index.Po \
 	./$(DEPDIR)/test-colour-limits.Po \
 	./$(DEPDIR)/test-contour-lines.Po ./$(DEPDIR)/test-contour.Po \
 	./$(DEPDIR)/test-cpgbin.Po ./$(DEPDIR)/test-cpgconb.Po \
@@ -458,46 +462,48 @@ AM_V_CCLD = $(am__v_CCLD_@AM_V@)
 am__v_CCLD_ = $(am__v_CCLD_@AM_DEFAULT_V@)
 am__v_CCLD_0 = @echo "  CCLD    " $@;
 am__v_CCLD_1 = 
-SOURCES = test-XOpenDisplay.c test-arrow.c test-band.c test-box.c \
-	test-box-axes.c test-cairo-device.c test-cairo-xw.c \
-	test-change-page.c test-circle.c test-colour-index.c \
-	test-colour-limits.c test-contour.c test-contour-lines.c \
-	test-cpgbin.c test-cpgconb.c test-cpgconf.c test-cpgconl.c \
-	test-cpgcons.c test-cpgconx.c test-cpghi2d.c test-cpglen.c \
-	test-cpgpnts.c test-cpgscrl.c test-cpgvsiz.c \
-	test-device-names.c test-environment.c test-error-bars.c \
-	test-first-text.c test-format-number.c test-giza-round.c \
-	test-giza-xw.c test-glyph-fallback.c test-histogram.c \
-	test-line-cap.c test-line-style.c test-mirrored-window.c \
-	test-no-window-device.c test-openclose.c test-output-files.c \
-	test-page-pgplot.c test-page-semantics.c test-pdf.c \
-	test-pggray.c test-png.c test-png-pgplot.c test-points.c \
-	test-print-colours.c test-print-render.c test-ps-font.c \
-	test-qtext.c test-qtext-extent.c test-rectangle.c \
-	test-render.c test-select-device.c test-set-line-width.c \
-	test-sizes-pgplot.c test-streamplot.c test-svg.c \
-	test-text-pgplot.c test-unicode.c test-vector.c \
-	test-viewport-clip.c test-window.c test-xw-render-shm.c
-DIST_SOURCES = test-XOpenDisplay.c test-arrow.c test-band.c test-box.c \
-	test-box-axes.c test-cairo-device.c test-cairo-xw.c \
-	test-change-page.c test-circle.c test-colour-index.c \
-	test-colour-limits.c test-contour.c test-contour-lines.c \
-	test-cpgbin.c test-cpgconb.c test-cpgconf.c test-cpgconl.c \
-	test-cpgcons.c test-cpgconx.c test-cpghi2d.c test-cpglen.c \
-	test-cpgpnts.c test-cpgscrl.c test-cpgvsiz.c \
-	test-device-names.c test-environment.c test-error-bars.c \
-	test-first-text.c test-format-number.c test-giza-round.c \
-	test-giza-xw.c test-glyph-fallback.c test-histogram.c \
-	test-line-cap.c test-line-style.c test-mirrored-window.c \
-	test-no-window-device.c test-openclose.c test-output-files.c \
-	test-page-pgplot.c test-page-semantics.c test-pdf.c \
-	test-pggray.c test-png.c test-png-pgplot.c test-points.c \
-	test-print-colours.c test-print-render.c test-ps-font.c \
-	test-qtext.c test-qtext-extent.c test-rectangle.c \
-	test-render.c test-select-device.c test-set-line-width.c \
-	test-sizes-pgplot.c test-streamplot.c test-svg.c \
-	test-text-pgplot.c test-unicode.c test-vector.c \
-	test-viewport-clip.c test-window.c test-xw-render-shm.c
+SOURCES = test-XOpenDisplay.c test-arrow.c test-axis-ends.c \
+	test-band.c test-box.c test-box-axes.c test-cairo-device.c \
+	test-cairo-xw.c test-change-page.c test-circle.c \
+	test-colour-index.c test-colour-limits.c test-contour.c \
+	test-contour-lines.c test-cpgbin.c test-cpgconb.c \
+	test-cpgconf.c test-cpgconl.c test-cpgcons.c test-cpgconx.c \
+	test-cpghi2d.c test-cpglen.c test-cpgpnts.c test-cpgscrl.c \
+	test-cpgvsiz.c test-device-names.c test-environment.c \
+	test-error-bars.c test-first-text.c test-format-number.c \
+	test-giza-round.c test-giza-xw.c test-glyph-fallback.c \
+	test-histogram.c test-line-cap.c test-line-style.c \
+	test-mirrored-window.c test-no-window-device.c \
+	test-openclose.c test-output-files.c test-page-pgplot.c \
+	test-page-semantics.c test-pdf.c test-pggray.c test-png.c \
+	test-png-pgplot.c test-points.c test-print-colours.c \
+	test-print-render.c test-ps-font.c test-qtext.c \
+	test-qtext-extent.c test-rectangle.c test-render.c \
+	test-select-device.c test-set-line-width.c test-sizes-pgplot.c \
+	test-streamplot.c test-svg.c test-text-pgplot.c test-unicode.c \
+	test-vector.c test-viewport-clip.c test-window.c \
+	test-xw-render-shm.c
+DIST_SOURCES = test-XOpenDisplay.c test-arrow.c test-axis-ends.c \
+	test-band.c test-box.c test-box-axes.c test-cairo-device.c \
+	test-cairo-xw.c test-change-page.c test-circle.c \
+	test-colour-index.c test-colour-limits.c test-contour.c \
+	test-contour-lines.c test-cpgbin.c test-cpgconb.c \
+	test-cpgconf.c test-cpgconl.c test-cpgcons.c test-cpgconx.c \
+	test-cpghi2d.c test-cpglen.c test-cpgpnts.c test-cpgscrl.c \
+	test-cpgvsiz.c test-device-names.c test-environment.c \
+	test-error-bars.c test-first-text.c test-format-number.c \
+	test-giza-round.c test-giza-xw.c test-glyph-fallback.c \
+	test-histogram.c test-line-cap.c test-line-style.c \
+	test-mirrored-window.c test-no-window-device.c \
+	test-openclose.c test-output-files.c test-page-pgplot.c \
+	test-page-semantics.c test-pdf.c test-pggray.c test-png.c \
+	test-png-pgplot.c test-points.c test-print-colours.c \
+	test-print-render.c test-ps-font.c test-qtext.c \
+	test-qtext-extent.c test-rectangle.c test-render.c \
+	test-select-device.c test-set-line-width.c test-sizes-pgplot.c \
+	test-streamplot.c test-svg.c test-text-pgplot.c test-unicode.c \
+	test-vector.c test-viewport-clip.c test-window.c \
+	test-xw-render-shm.c
 am__can_run_installinfo = \
   case $$AM_UPDATE_INFO_DIR in \
     n|no|NO) false;; \
@@ -909,7 +915,7 @@ auto_ctests = test-format-number test-giza-round test-glyph-fallback \
 	test-print-colours test-print-render test-ps-font \
 	test-box-axes test-cpgbin test-first-text test-cpgvsiz \
 	test-output-files test-colour-limits test-histogram \
-	$(am__append_4)
+	test-axis-ends $(am__append_4)
 noinst_HEADERS = check.h
 
 # Tests that need an X display (use /xw or "?" which defaults to /xw)
@@ -996,6 +1002,10 @@ test-XOpenDisplay$(EXEEXT): $(test_XOpenDisplay_OBJECTS) $(test_XOpenDisplay_DEP
 test-arrow$(EXEEXT): $(test_arrow_OBJECTS) $(test_arrow_DEPENDENCIES) $(EXTRA_test_arrow_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-arrow$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_arrow_OBJECTS) $(test_arrow_LDADD) $(LIBS)
+
+test-axis-ends$(EXEEXT): $(test_axis_ends_OBJECTS) $(test_axis_ends_DEPENDENCIES) $(EXTRA_test_axis_ends_DEPENDENCIES) 
+	$(AM_JOBSERVER)@rm -f test-axis-ends$(EXEEXT)
+	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_axis_ends_OBJECTS) $(test_axis_ends_LDADD) $(LIBS)
 
 test-band$(EXEEXT): $(test_band_OBJECTS) $(test_band_DEPENDENCIES) $(EXTRA_test_band_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-band$(EXEEXT)
@@ -1253,6 +1263,7 @@ distclean-compile:
 
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-XOpenDisplay.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-arrow.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-axis-ends.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-band.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-box-axes.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-box.Po@am__quote@ # am--include-marker
@@ -1854,6 +1865,13 @@ test-histogram.log: test-histogram$(EXEEXT)
 	--log-file $$b.log --trs-file $$b.trs \
 	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
 	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test-axis-ends.log: test-axis-ends$(EXEEXT)
+	@p='test-axis-ends$(EXEEXT)'; \
+	b='test-axis-ends'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
 test-xw-render-shm.log: test-xw-render-shm$(EXEEXT)
 	@p='test-xw-render-shm$(EXEEXT)'; \
 	b='test-xw-render-shm'; \
@@ -1996,6 +2014,7 @@ clean-am: clean-checkPROGRAMS clean-generic clean-libtool clean-local \
 distclean: distclean-am
 	-rm -f ./$(DEPDIR)/test-XOpenDisplay.Po
 	-rm -f ./$(DEPDIR)/test-arrow.Po
+	-rm -f ./$(DEPDIR)/test-axis-ends.Po
 	-rm -f ./$(DEPDIR)/test-band.Po
 	-rm -f ./$(DEPDIR)/test-box-axes.Po
 	-rm -f ./$(DEPDIR)/test-box.Po
@@ -2105,6 +2124,7 @@ installcheck-am:
 maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/test-XOpenDisplay.Po
 	-rm -f ./$(DEPDIR)/test-arrow.Po
+	-rm -f ./$(DEPDIR)/test-axis-ends.Po
 	-rm -f ./$(DEPDIR)/test-band.Po
 	-rm -f ./$(DEPDIR)/test-box-axes.Po
 	-rm -f ./$(DEPDIR)/test-box.Po
