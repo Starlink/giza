@@ -100,14 +100,19 @@ typedef struct {
   giza_step_image_t *image;  /* image */
 } giza_step_t;
 
+/* The number of a dash that no line ends in */
+#define GIZA_NO_DASH -1
+
 /* What is drawn on a page, from first to last */
 typedef struct giza_drawing {
   giza_step_t *steps;
   int nsteps;
   int size;                /* number of steps that there is memory for */
+  int holes;               /* areas that are filled in color 0 are left out if that is white */
+  int hole_removed;        /* a hole that no step needed any more, which counts as ink */
   double text_x, text_y;   /* where the text that was written last ends */
-  int dash;                /* the same for the pattern of the last dashed line, as in */
-  double dash_offset;      /* giza_device_t */
+  int dash;                /* the same for the pattern of the last step if that is a */
+  double dash_offset;      /* dashed line, as in giza_device_t; or GIZA_NO_DASH */
   cairo_status_t status;   /* why the first step that is missing could not be kept */
 } giza_drawing_t;
 
@@ -134,11 +139,29 @@ void _giza_clip_limits_inside_path (double *x1, double *y1, double *x2, double *
 void _giza_save_context (giza_box_t *clip);
 void _giza_restore_context (const giza_box_t *clip);
 
-giza_drawing_t *_giza_drawing_create (void);   /* NULL if there is no memory */
+giza_drawing_t *_giza_drawing_create (int holes);   /* NULL if there is no memory */
 void _giza_drawing_destroy (giza_drawing_t *drawing);
 int  _giza_drawing_length (const giza_drawing_t *drawing);   /* number of steps */
 int  _giza_drawing_has_ink (const giza_drawing_t *drawing);  /* anything inside its clip */
 /* draws the steps, whose units are those that the context has when this is called */
 void _giza_drawing_replay (const giza_drawing_t *drawing, cairo_t *context);
+/* removes the steps that cannot be seen from a list with holes; returns their number */
+int  _giza_drawing_prune (giza_drawing_t *drawing);
+
+/* Parts of these that giza-drawing.c and giza-drawing-holes.c share */
+void _giza_clear_step (giza_step_t *step);     /* frees what it has */
+size_t _giza_text_size (const giza_step_t *step);   /* bytes of all pieces */
+int  _giza_same_step (const giza_step_t *a, const giza_step_t *b);
+int  _giza_same_area (const giza_step_t *a, const giza_step_t *b);   /* two fills */
+int  _giza_image_is_opaque (cairo_surface_t *pixels);
+int  _giza_drop_erased (giza_drawing_t *drawing);   /* what is before a clear; how many */
+int  _giza_is_blank_clear (const giza_step_t *step);   /* no ink on a page with holes */
+
+/* Where later steps leave holes. It is used while the steps are drawn in their order. */
+typedef struct giza_holes giza_holes_t;
+giza_holes_t *_giza_holes_create (const giza_drawing_t *drawing);  /* NULL to paint them */
+int  _giza_holes_pass (giza_holes_t *holes, int step);  /* whether this step is a hole */
+void _giza_holes_clip (giza_holes_t *holes, int step, cairo_t *context);
+void _giza_holes_destroy (giza_holes_t *holes);         /* can be NULL */
 
 #endif

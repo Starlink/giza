@@ -482,7 +482,7 @@ _giza_new_drawing (void)
   Dev[id].context = cairo_create (Dev[id].surface);
   /* without memory for a list the page is drawn on the surface */
   if (page->listed)
-    Dev[id].drawing = _giza_drawing_create ();
+    Dev[id].drawing = _giza_drawing_create (page->holes);
   _giza_clip_reset ();
   page->erased = 0;
   _giza_start_page_font ();
@@ -539,7 +539,7 @@ _giza_page_is_drawn (void)
 }
 
 /* Replace the surface of the device, which has nothing on it, by one on which the
- * steps are drawn. An error is reported if any of them is missing. */
+ * steps are drawn that can be seen. An error is reported if any of them is missing. */
 static void
 _giza_record_steps (void)
 {
@@ -547,6 +547,7 @@ _giza_record_steps (void)
   cairo_t *context = cairo_create (surface);
   cairo_status_t status = Dev[id].drawing->status;
 
+  _giza_drawing_prune (Dev[id].drawing);
   _giza_drawing_replay (Dev[id].drawing, context);
   if (status == CAIRO_STATUS_SUCCESS)
     status = cairo_status (context);

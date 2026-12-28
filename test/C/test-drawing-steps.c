@@ -193,8 +193,9 @@ check_kinds (const char *device)
   cpgmove (1.f, 1.f);
   CHECK (new_steps () == 0);
 
+  /* nothing is kept of what is erased */
   cpgeras ();
-  CHECK (new_steps () == 1);
+  CHECK (_giza_drawing_length (Dev[id].drawing) == 1);
   step = last_step ();
   CHECK (step->kind == GIZA_STEP_CLEAR);
   CHECK (step->pen->colour_index == 0);

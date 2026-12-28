@@ -26,7 +26,7 @@ libgiza_la_SOURCES = giza-annotate.c giza-arrow-style.c giza-arrow.c giza-axis.c
        giza-clipping.c giza-colour-bar.c giza-colour-index.c \
        giza-device-names.c giza-device-names-private.h giza-page.c giza-page-private.h \
        giza-output-file.c giza-output-file-private.h \
-       giza-drawing.c giza-drawing-private.h \
+       giza-drawing.c giza-drawing-holes.c giza-drawing-private.h \
        giza-colour-palette.c giza-colour-table.c giza-contour.c giza-contour-trace.c \
        giza-cursor-routines.c giza-device-has-cursor.c \
        giza-draw-background.c giza-draw.c giza-driver-eps.c \

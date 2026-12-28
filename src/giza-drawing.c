@@ -78,7 +78,10 @@ _giza_release_image (giza_step_image_t *image)
   free (image);
 }
 
-static void
+/**
+ * Frees what a step has
+ */
+void
 _giza_clear_step (giza_step_t *step)
 {
   _giza_release_pen (step->pen);
@@ -146,6 +149,105 @@ _giza_same_path (const cairo_path_t *a, const cairo_path_t *b)
       for (j = 1; j < a->data[i].header.length; j++)
         if (a->data[i + j].point.x != b->data[i + j].point.x
             || a->data[i + j].point.y != b->data[i + j].point.y)
+          return 0;
+    }
+  return 1;
+}
+
+/* The same for two paths that a step can have, or not */
+static int
+_giza_same_step_path (const giza_step_path_t *a, const giza_step_path_t *b)
+{
+  return a == b || (a && b && _giza_same_path (&a->cairo, &b->cairo));
+}
+
+static int
+_giza_same_font (const giza_step_font_t *a, const giza_step_font_t *b)
+{
+  return a == b
+    || (a && b && strcmp (a->family, b->family) == 0 && a->slant == b->slant
+        && a->weight == b->weight && _giza_same_matrix (&a->matrix, &b->matrix));
+}
+
+static int
+_giza_same_text (const giza_step_t *a, const giza_step_t *b)
+{
+  int i;
+
+  if (a->npieces != b->npieces)
+    return 0;
+  for (i = 0; i < a->npieces; i++)
+    if (a->pieces[i].x != b->pieces[i].x || a->pieces[i].y != b->pieces[i].y
+        || a->pieces[i].length != b->pieces[i].length)
+      return 0;
+  return a->npieces == 0 || memcmp (a->text, b->text, _giza_text_size (a)) == 0;
+}
+
+static int
+_giza_same_image (const giza_step_image_t *a, const giza_step_image_t *b)
+{
+  int width, height, row;
+
+  if (a == b)
+    return 1;
+  if (!a || !b || a->extend != b->extend || a->filter != b->filter)
+    return 0;
+
+  width = cairo_image_surface_get_width (a->pixels);
+  height = cairo_image_surface_get_height (a->pixels);
+  if (width != cairo_image_surface_get_width (b->pixels)
+      || height != cairo_image_surface_get_height (b->pixels))
+    return 0;
+  for (row = 0; row < height; row++)
+    if (memcmp (cairo_image_surface_get_data (a->pixels)
+                + row * cairo_image_surface_get_stride (a->pixels),
+                cairo_image_surface_get_data (b->pixels)
+                + row * cairo_image_surface_get_stride (b->pixels), 4 * (size_t) width) != 0)
+      return 0;
+  return 1;
+}
+
+/**
+ * Whether two steps draw the same
+ */
+int
+_giza_same_step (const giza_step_t *a, const giza_step_t *b)
+{
+  return a->kind == b->kind && _giza_same_pen (a->pen, b->pen)
+    && _giza_same_step_path (a->path, b->path)
+    && _giza_same_step_path (a->outline, b->outline)
+    && _giza_same_font (a->font, b->font) && _giza_same_text (a, b)
+    && _giza_same_image (a->image, b->image);
+}
+
+/**
+ * Whether two steps fill the same area, in whatever colors
+ */
+int
+_giza_same_area (const giza_step_t *a, const giza_step_t *b)
+{
+  return _giza_same_box (&a->pen->clip, &b->pen->clip)
+    && _giza_same_step_path (a->path, b->path);
+}
+
+/**
+ * Whether all the pixels of an image, which has CAIRO_FORMAT_ARGB32, are opaque
+ */
+int
+_giza_image_is_opaque (cairo_surface_t *pixels)
+{
+  const int width = cairo_image_surface_get_width (pixels);
+  const int height = cairo_image_surface_get_height (pixels);
+  int x, y;
+
+  for (y = 0; y < height; y++)
+    {
+      const uint32_t *row = (const uint32_t *) (const void *)
+        (cairo_image_surface_get_data (pixels)
+         + (ptrdiff_t) y * cairo_image_surface_get_stride (pixels));
+
+      for (x = 0; x < width; x++)
+        if (row[x] >> 24 != 255)
           return 0;
     }
   return 1;
@@ -589,8 +691,10 @@ _giza_current_font (void)
   return font;
 }
 
-/* The number of bytes that the text of a step has, with the zero byte of each piece */
-static size_t
+/**
+ * The number of bytes that the text of a step has, with the zero byte of each piece
+ */
+size_t
 _giza_text_size (const giza_step_t *step)
 {
   const giza_step_piece_t *last;
@@ -821,7 +925,8 @@ _giza_ink_image (cairo_surface_t *image, uint16_t *indices, cairo_extend_t exten
 }
 
 /**
- * Gives the whole page the current color. The current context must have no clip.
+ * Gives the whole page the current color. The current context must have no clip. What was
+ * on the page is no longer in the list.
  */
 void
 _giza_ink_clear (void)
@@ -840,6 +945,7 @@ _giza_ink_clear (void)
   memset (&step, 0, sizeof (step));
   step.kind = GIZA_STEP_CLEAR;
   _giza_add_step (step);
+  _giza_drop_erased (Dev[id].drawing);
 }
 
 /*************************************************************
@@ -937,12 +1043,19 @@ _giza_restore_context (const giza_box_t *clip)
  *************************************************************/
 
 /**
- * An empty list, or NULL if there is no memory
+ * An empty list for a page which has holes or not, or NULL if there is no memory
  */
 giza_drawing_t *
-_giza_drawing_create (void)
+_giza_drawing_create (int holes)
 {
-  return calloc (1, sizeof (giza_drawing_t));
+  giza_drawing_t *drawing = calloc (1, sizeof (*drawing));
+
+  if (drawing)
+    {
+      drawing->holes = holes;
+      drawing->dash = GIZA_NO_DASH;
+    }
+  return drawing;
 }
 
 /**
@@ -971,6 +1084,39 @@ _giza_drawing_length (const giza_drawing_t *drawing)
   return drawing->nsteps;
 }
 
+/* The first step that can be seen: the last one that clears the page, unless its color is
+ * transparent, or the first of all */
+static int
+_giza_find_first_seen (const giza_drawing_t *drawing)
+{
+  int i;
+
+  for (i = drawing->nsteps - 1; i > 0; i--)
+    if (drawing->steps[i].kind == GIZA_STEP_CLEAR && drawing->steps[i].pen->colour[3] == 1.)
+      return i;
+  return 0;
+}
+
+/**
+ * Removes the steps before the last one that clears the page, and returns their number
+ */
+int
+_giza_drop_erased (giza_drawing_t *drawing)
+{
+  const int first = _giza_find_first_seen (drawing);
+  int i;
+
+  if (first == 0)
+    return 0;
+
+  for (i = 0; i < first; i++)
+    _giza_clear_step (&drawing->steps[i]);
+  drawing->nsteps -= first;
+  memmove (drawing->steps, drawing->steps + first,
+           (size_t) drawing->nsteps * sizeof (*drawing->steps));
+  return first;
+}
+
 /* Whether a step puts ink inside its clip. Clearing the page always does, and has no
  * limits that cairo could give. */
 static int
@@ -997,13 +1143,16 @@ _giza_step_has_ink (giza_step_t *step)
 }
 
 /**
- * Whether any step puts ink inside its clip, in whatever color
+ * Whether any step puts ink inside its clip, in whatever color, or did so before it was
+ * removed with all that it erased
  */
 int
 _giza_drawing_has_ink (const giza_drawing_t *drawing)
 {
   int i;
 
+  if (drawing->hole_removed)
+    return 1;
   for (i = 0; i < drawing->nsteps; i++)
     if (_giza_step_has_ink (&drawing->steps[i]))
       return 1;
@@ -1104,23 +1253,32 @@ _giza_replay_step (cairo_t *context, const giza_step_t *step)
  * unit of the device that they come from. The context is left as it was, but without
  * a path.
  *
- * The page is cleared without a clip. A recording of cairo then drops what it has, so
- * that nothing that was erased is in the file.
+ * If the list has holes (giza-drawing-holes.c) each step is drawn without the parts that
+ * are in one of a later step, and nothing is drawn for the hole itself or to clear the
+ * page. Without memory for the holes their areas are painted.
  */
 void
 _giza_drawing_replay (const giza_drawing_t *drawing, cairo_t *context)
 {
+  giza_holes_t *holes = drawing->holes ? _giza_holes_create (drawing) : NULL;
   int i;
 
-  for (i = 0; i < drawing->nsteps; i++)
+  for (i = _giza_find_first_seen (drawing); i < drawing->nsteps; i++)
     {
       const giza_step_t *step = &drawing->steps[i];
+
+      if ((holes && _giza_holes_pass (holes, i))
+          || (drawing->holes && _giza_is_blank_clear (step)))
+        continue;
 
       cairo_save (context);
       if (step->kind != GIZA_STEP_CLEAR)
         _giza_use_clip (context, &step->pen->clip);
+      if (holes)
+        _giza_holes_clip (holes, i, context);
       _giza_use_pen (context, step->pen);
       _giza_replay_step (context, step);
       cairo_restore (context);
     }
+  _giza_holes_destroy (holes);
 }
