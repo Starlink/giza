@@ -53,12 +53,6 @@
 #define UNITS_PER_INCH 1000.
 #define LINE_UNIT_INCHES 0.005
 
-/* The resolution of a recording. Cairo measures what is on a recording in
- * whole units of its own, and rounds the scale at which it is painted to 1/256
- * when it finds the part of a PostScript page to clip to, so this has to be a
- * power of 2 no larger than 256. */
-#define RECORDED_PER_POINT 16.
-
 #define LETTER_WIDTH 8.5
 #define LETTER_HEIGHT 11.
 
@@ -286,7 +280,7 @@ _giza_page_init (giza_page_t *page, const giza_device_kind_t *kind,
 cairo_surface_t *
 _giza_page_begin (const giza_page_t *page)
 {
-  const double resolution = RECORDED_PER_POINT * POINTS_PER_INCH;
+  const double resolution = GIZA_RECORDED_PER_POINT * POINTS_PER_INCH;
   const double scale = resolution / page->units_per_inch;
   const cairo_rectangle_t extents = {
     0., 0., resolution * page->width, resolution * page->height
@@ -347,7 +341,7 @@ void
 _giza_page_extend_box (const giza_page_t *page, cairo_surface_t *drawing, int box[4])
 {
   const double scale =
-    page->units_per_inch / (RECORDED_PER_POINT * POINTS_PER_INCH);
+    page->units_per_inch / (GIZA_RECORDED_PER_POINT * POINTS_PER_INCH);
   cairo_matrix_t matrix;
   double x, y, width, height, file_width, file_height;
   double x1, y1, x2, y2;

@@ -39,6 +39,11 @@
 #define GIZA_DEVICE_INTERACTIVE 0
 #define GIZA_DEVICE_EXTENSION ".svg"
 
+/* Pixels to the inch in the bitmap that cairo makes of what an SVG file cannot have, such as
+ * an image that is continued beyond its sides. This is cairo's own number for a file that is
+ * drawn on without a recording. */
+#define BITMAP_RESOLUTION 300.
+
 /* Paint the drawing on the next file, as each page has its own */
 static void
 _giza_paint_page_svg (void)
@@ -54,6 +59,10 @@ _giza_paint_page_svg (void)
   /* the size is in points, which cairo 1.18 writes as pixels unless told */
   cairo_svg_surface_set_document_unit (Dev[id].file, CAIRO_SVG_UNIT_PT);
 #endif
+  /* cairo takes the units of the recording to be points */
+  cairo_surface_set_fallback_resolution (Dev[id].file,
+                                         BITMAP_RESOLUTION / GIZA_RECORDED_PER_POINT,
+                                         BITMAP_RESOLUTION / GIZA_RECORDED_PER_POINT);
   _giza_page_paint (page, Dev[id].surface, Dev[id].file);
   _giza_finish_page_file (Dev[id].pages + 1);
 }

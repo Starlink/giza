@@ -38,6 +38,12 @@ typedef struct {
   int gray;                          /* PS and VPS, unless PGPLOT_PS_COLOR is set */
 } giza_page_t;
 
+/* The resolution of a recording. Cairo measures what is on a recording in
+ * whole units of its own, and rounds the scale at which it is painted to 1/256
+ * when it finds the part of a PostScript page to clip to, so this has to be a
+ * power of 2 no larger than 256. */
+#define GIZA_RECORDED_PER_POINT 16.
+
 /* Buffer size for the name of a page's file: a prefix, an extension
  * and a page number */
 #define GIZA_MAX_PAGE_NAME (GIZA_MAX_DEVSTRING + GIZA_MAX_EXTENSION + 16)

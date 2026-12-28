@@ -756,6 +756,38 @@ check_contents (void)
   free (ps);
 }
 
+/* The number after a word in some text, or 0 if it is not there */
+static int
+number_after (const char *text, const char *word)
+{
+  const char *place = text ? strstr (text, word) : NULL;
+
+  return place ? atoi (place + strlen (word)) : 0;
+}
+
+/* An SVG file cannot have an image that is continued beyond its sides. Cairo makes a bitmap
+ * of the area, which has 300 pixels to the inch. */
+static void
+check_continued_image (void)
+{
+  const double image[4] = { 0., 0.3, 0.6, 1. };
+  const double affine[6] = { 0.5, 0., 0., 0.5, 0., 0. };
+  char *svg;
+
+  open_new ("i.svg/SVG");
+  cpgpap (8., 0.25);
+  cpgsvp (0., 1., 0., 0.5);
+  cpgswin (0., 1., 0., 1.);
+  giza_render (2, 2, image, 0, 1, 0, 1, 0., 1., GIZA_EXTEND_PAD, GIZA_FILTER_NEAREST, affine);
+  cpgclos ();
+  svg = slurp ("i.svg");
+  CHECK (svg != NULL && count (svg, "<image ") == 1);
+  CHECK (abs (number_after (svg, " width=\"") - 576) <= 1);
+  CHECK (abs (number_after (svg ? strstr (svg, "<image ") : NULL, " width=\"") - 2400) <= 2);
+  CHECK (abs (number_after (svg ? strstr (svg, "<image ") : NULL, " height=\"") - 300) <= 2);
+  free (svg);
+}
+
 static void
 check_style (void)
 {
@@ -824,6 +856,7 @@ main (void)
   CHECK (interleaved_boxes_match ("i.ps/CPS", "i.ps2/VCPS"));
   check_marks ();
   check_contents ();
+  check_continued_image ();
   check_style ();
   return failures;
 }
