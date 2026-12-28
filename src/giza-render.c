@@ -63,6 +63,27 @@ _giza_new_indices (int width, int height)
     ? malloc ((size_t) width * (size_t) height * sizeof (uint16_t)) : NULL;
 }
 
+/* Makes the colour indices of the range for images a linear ramp from the colour 1 at the
+ * lowest to the colour 0 at the highest, as in grgray.f. The range can have these two in
+ * it. If it is a single index, that gets the colour 1. */
+static void
+_giza_set_pggray_ramp (void)
+{
+  double r0, g0, b0, r1, g1, b1, a0, a1;
+  int cimin, cimax, i;
+
+  giza_get_colour_index_range (&cimin, &cimax);
+  giza_get_colour_representation (0, &r0, &g0, &b0);
+  giza_get_colour_representation (1, &r1, &g1, &b1);
+  for (i = cimin; i <= cimax; i++)
+    {
+      a0 = cimax > cimin ? (double) (i - cimin) / (double) (cimax - cimin) : 0.;
+      a1 = 1. - a0;
+      giza_set_colour_representation (i, a0 * r0 + a1 * r1, a0 * g0 + a1 * g1,
+                                      a0 * b0 + a1 * b1);
+    }
+}
+
 /**
  * Drawing: giza_render
  *
@@ -80,6 +101,8 @@ _giza_new_indices (int width, int height)
  *                    on the colour ramp (The ramp is set by giza_set_colour_table)
  *  -valMax        :- The value in data that gets assigned the colour corresponding to one
  *                    on the colour ramp. Nothing is drawn if it is equal to valMin.
+ *                    Only with PGPLOT's page it can be less than valMin, which reverses
+ *                    the image; otherwise the lesser of the two gets the colour of zero.
  *  -extend        :- Option for how to deal with image at edges
  *  -filter        :- Option for how to interpolate between pixels (since v1.5)
  *  -affine        :- The affine transformation matrix that will be applied to the data.
@@ -104,7 +127,7 @@ void
 giza_render (int sizex, int sizey, const double* data, int i1, int i2,
              int j1, int j2, double valMin, double valMax, int extend, int filter, const double *affine)
 {
-   _giza_render (sizex, sizey, data,i1,i2,j1,j2,valMin,valMax,affine,0,extend,filter,data);
+   _giza_render (sizex, sizey, data,i1,i2,j1,j2,valMin,valMax,affine,0,0,extend,filter,data);
 }
 
 /**
@@ -117,7 +140,7 @@ void
 giza_render_transparent (int sizex, int sizey, const double* data, int i1, int i2,
            int j1, int j2, double valMin, double valMax, int extend, int filter, const double *affine)
 {
-   _giza_render (sizex, sizey, data,i1,i2,j1,j2,valMin,valMax,affine,1,extend,filter,data);
+   _giza_render (sizex, sizey, data,i1,i2,j1,j2,valMin,valMax,affine,1,0,extend,filter,data);
 }
 
 /**
@@ -130,17 +153,20 @@ void
 giza_render_alpha (int sizex, int sizey, const double* data, const double* alpha, int i1, int i2,
                    int j1, int j2, double valMin, double valMax, int extend, int filter, const double *affine)
 {
-   _giza_render (sizex, sizey, data,i1,i2,j1,j2,valMin,valMax,affine,2,extend,filter,alpha);
+   _giza_render (sizex, sizey, data,i1,i2,j1,j2,valMin,valMax,affine,2,0,extend,filter,alpha);
 }
 
 /**
  *  _giza_render is the internal routine with the most general (and changeable) interface
  *  to which giza_render, giza_render_transparent, etc. are the static API interfaces
+ *
+ *  If is_gray is not 0, the image is drawn as PGGRAY does with PGPLOT's page, with the
+ *  foreground level as valMin and the background level as valMax
  */
 void
 _giza_render (int sizex, int sizey, const double* data, int i1, int i2,
                    int j1, int j2, double valMin, double valMax, const double *affine,
-              int transparent, int extend, int filter, const double* datalpha)
+              int transparent, int is_gray, int extend, int filter, const double* datalpha)
 {
   if (!_giza_check_device_ready ("giza_render"))
     return;
@@ -215,9 +241,12 @@ _giza_render (int sizex, int sizey, const double* data, int i1, int i2,
       return;
     }
 
+  if (is_gray)
+    _giza_set_pggray_ramp ();
+
   /* colour each pixel in the pixmap */
   int i, j;
-  giza_itf_idx_type itf_idx = giza_itf_idx[ Dev[id].itf ];
+  giza_itf_idx_type itf_idx = _giza_get_itf_idx ();
 
   giza_get_colour_index_range(&cimin, &cimax);
   pixnum = 0;
@@ -293,7 +322,7 @@ giza_render_float (int sizex, int sizey, const float* data, int i1,
                 int i2, int j1, int j2, float valMin, float valMax,
                 int extend, int filter, const float *affine)
 {
-  _giza_render_float (sizex,sizey,data,i1,i2,j1,j2,valMin,valMax,affine,0,extend,filter,data);
+  _giza_render_float (sizex,sizey,data,i1,i2,j1,j2,valMin,valMax,affine,0,0,extend,filter,data);
 }
 
 /**
@@ -308,7 +337,7 @@ giza_render_transparent_float (int sizex, int sizey, const float* data, int i1,
                 int i2, int j1, int j2, float valMin, float valMax,
                 int extend, int filter, const float *affine)
 {
-  _giza_render_float (sizex,sizey,data,i1,i2,j1,j2,valMin,valMax,affine,1,extend,filter,data);
+  _giza_render_float (sizex,sizey,data,i1,i2,j1,j2,valMin,valMax,affine,1,0,extend,filter,data);
 }
 
 /**
@@ -322,7 +351,7 @@ void
 giza_render_alpha_float (int sizex, int sizey, const float* data, const float* alpha, int i1, int i2,
            int j1, int j2, float valMin, float valMax, int extend, int filter, const float *affine)
 {
-   _giza_render_float (sizex, sizey, data,i1,i2,j1,j2,valMin,valMax,affine,2,extend,filter,alpha);
+   _giza_render_float (sizex, sizey, data,i1,i2,j1,j2,valMin,valMax,affine,2,0,extend,filter,alpha);
 }
 /**
  *  _giza_render_float is the internal routine with the most general (and changeable) interface
@@ -331,7 +360,8 @@ giza_render_alpha_float (int sizex, int sizey, const float* data, const float* a
 void
 _giza_render_float (int sizex, int sizey, const float* data, int i1,
                   int i2, int j1, int j2, float valMin, float valMax,
-                  const float *affine, int transparent, int extend, int filter, const float* datalpha)
+                  const float *affine, int transparent, int is_gray, int extend, int filter,
+                  const float* datalpha)
 {
   if (!_giza_check_device_ready ("giza_render_float"))
     return;
@@ -406,8 +436,11 @@ _giza_render_float (int sizex, int sizey, const float* data, int i1,
       return;
     }
 
+  if (is_gray)
+    _giza_set_pggray_ramp ();
+
   int i, j;
-  giza_itf_idx_type_f itf_idx = giza_itf_idx_f[ Dev[id].itf ];
+  giza_itf_idx_type_f itf_idx = _giza_get_itf_idx_f ();
 
   giza_get_colour_index_range(&cimin, &cimax);
   pixnum = 0;
@@ -509,6 +542,10 @@ giza_render_gray_float (int sizex, int sizey, const float* data, int i1,
  *           BG maps to the dark end of the ramp, FG to the light end.
  *           When FG < BG the grey ramp is reversed automatically.
  *
+ *           With PGPLOT's page this is PGGRAY: FG gets the colour of index 1 and BG
+ *           that of index 0, and the indices that giza_set_colour_index_range has set
+ *           become a ramp between the two.
+ *
  * See Also: giza_render_gray, giza_render_gray_shade_float
  */
 void
@@ -516,6 +553,15 @@ giza_render_gray_shade (int sizex, int sizey, const double* data, int i1,
                 int i2, int j1, int j2, double fg, double bg,
                 int extend, int filter, const double *affine)
 {
+  if (Dev[id].page.units_per_inch > 0.)
+    {
+      _giza_render (sizex, sizey, data, i1, i2, j1, j2, fg, bg, affine, 0, 1, extend, filter, data);
+      /* PGGRAY keeps the settings and restores them, among them the line style */
+      if (fg != bg)
+        _giza_restart_dashes ();
+      return;
+    }
+
   giza_save_colour_table();
   if (fg >= bg)
     {
@@ -536,9 +582,6 @@ giza_render_gray_shade (int sizex, int sizey, const double* data, int i1,
       giza_render (sizex, sizey, data, i1, i2, j1, j2, fg, bg, extend, filter, affine);
     }
   giza_restore_colour_table();
-  /* PGGRAY keeps the settings and restores them, among them the line style */
-  if (fg != bg)
-    _giza_restart_dashes ();
 }
 
 /**
@@ -553,6 +596,16 @@ giza_render_gray_shade_float (int sizex, int sizey, const float* data, int i1,
                 int i2, int j1, int j2, float fg, float bg,
                 int extend, int filter, const float *affine)
 {
+  if (Dev[id].page.units_per_inch > 0.)
+    {
+      _giza_render_float (sizex, sizey, data, i1, i2, j1, j2, fg, bg, affine, 0, 1, extend, filter,
+                          data);
+      /* see giza_render_gray_shade */
+      if (fg != bg)
+        _giza_restart_dashes ();
+      return;
+    }
+
   giza_save_colour_table();
   if (fg >= bg)
     {
@@ -569,9 +622,6 @@ giza_render_gray_shade_float (int sizex, int sizey, const float* data, int i1,
       giza_render_float (sizex, sizey, data, i1, i2, j1, j2, fg, bg, extend, filter, affine);
     }
   giza_restore_colour_table();
-  /* see giza_render_gray_shade */
-  if (fg != bg)
-    _giza_restart_dashes ();
 }
 
 /**

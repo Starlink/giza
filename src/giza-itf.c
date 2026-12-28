@@ -45,6 +45,14 @@ int     _giza_itf_idx_linear_f(const float pixelvalue, const float vmin, const f
 int     _giza_itf_idx_log_f(const float pixelvalue, const float vmin, const float vmax, const int cimin, const int cimax);
 int     _giza_itf_idx_sqrt_f(const float pixelvalue, const float vmin, const float vmax, const int cimin, const int cimax);
 
+static int _giza_grimg1_linear(const double pixelvalue, const double a1, const double a2, const int cimin, const int cimax);
+static int _giza_grimg1_log(const double pixelvalue, const double a1, const double a2, const int cimin, const int cimax);
+static int _giza_grimg1_sqrt(const double pixelvalue, const double a1, const double a2, const int cimin, const int cimax);
+
+static int _giza_grimg1_linear_f(const float pixelvalue, const float a1, const float a2, const int cimin, const int cimax);
+static int _giza_grimg1_log_f(const float pixelvalue, const float a1, const float a2, const int cimin, const int cimax);
+static int _giza_grimg1_sqrt_f(const float pixelvalue, const float a1, const float a2, const int cimin, const int cimax);
+
 /* We keep an array of three image transfer functions, use set_image_transfer_function to set
        0: linear
        1: log
@@ -54,6 +62,20 @@ giza_itf_type       giza_itf[3]       = {_giza_itf_linear,       _giza_itf_log, 
 giza_itf_type_f     giza_itf_f[3]     = {_giza_itf_linear_f,     _giza_itf_log_f,     _giza_itf_sqrt_f};
 giza_itf_idx_type   giza_itf_idx[3]   = {_giza_itf_idx_linear,   _giza_itf_idx_log,   _giza_itf_idx_sqrt};
 giza_itf_idx_type_f giza_itf_idx_f[3] = {_giza_itf_idx_linear_f, _giza_itf_idx_log_f, _giza_itf_idx_sqrt_f};
+
+/* those of PGPLOT's pages */
+static giza_itf_idx_type   const pgplot_itf_idx[3]   = {_giza_grimg1_linear,   _giza_grimg1_log,   _giza_grimg1_sqrt};
+static giza_itf_idx_type_f const pgplot_itf_idx_f[3] = {_giza_grimg1_linear_f, _giza_grimg1_log_f, _giza_grimg1_sqrt_f};
+
+/* The function that gives the colour index of a value on the current device. Without PGPLOT's
+ * page it is the same for vmin and vmax in either order. */
+giza_itf_idx_type _giza_get_itf_idx(void) {
+  return Dev[id].page.units_per_inch > 0. ? pgplot_itf_idx[Dev[id].itf] : giza_itf_idx[Dev[id].itf];
+}
+
+giza_itf_idx_type_f _giza_get_itf_idx_f(void) {
+  return Dev[id].page.units_per_inch > 0. ? pgplot_itf_idx_f[Dev[id].itf] : giza_itf_idx_f[Dev[id].itf];
+}
 
 
 void giza_set_image_transfer_function(int itf) {
@@ -165,4 +187,40 @@ float _giza_itf_sqrt_f(const float pixelvalue, const float vmin, const float vma
 int  _giza_itf_idx_sqrt_f(const float pixelvalue, const float vmin, const float vmax, const int cimin, const int cimax) {
     const float fractional_pos = _giza_itf_sqrt_f(pixelvalue, vmin, vmax);
     return MIN(cimin, cimax) + (int)roundf(((cimax > cimin) ? (cimax-cimin) : (cimin-cimax)) * fractional_pos);
+}
+
+/* The transfer functions of grimg1.f and grimg2.f. The level a1 has the colour index cimin and
+ * a2 has cimax, whichever of the two is larger. A value that is not between them has the index of
+ * the level that it is beyond. */
+
+/* returns the value, or the level that it is beyond */
+static double _giza_between_levels(const double pixelvalue, const double a1, const double a2) {
+    return (a2 > a1) ? MIN(a2, MAX(a1, pixelvalue)) : MIN(a1, MAX(a2, pixelvalue));
+}
+
+static int _giza_grimg1_linear(const double pixelvalue, const double a1, const double a2, const int cimin, const int cimax) {
+    return cimin + (int)round((cimax-cimin) * (_giza_between_levels(pixelvalue, a1, a2)-a1)/(a2-a1));
+}
+
+static int _giza_grimg1_log(const double pixelvalue, const double a1, const double a2, const int cimin, const int cimax) {
+    const double position = (_giza_between_levels(pixelvalue, a1, a2)-a1)/(a2-a1);
+    return cimin + (int)round((cimax-cimin) * log(1.0+sfac*fabs(position))/log(1.0+sfac));
+}
+
+static int _giza_grimg1_sqrt(const double pixelvalue, const double a1, const double a2, const int cimin, const int cimax) {
+    const double position = (_giza_between_levels(pixelvalue, a1, a2)-a1)/(a2-a1);
+    return cimin + (int)round((cimax-cimin) * sqrt(fabs(position)));
+}
+
+/* id. for floats */
+static int _giza_grimg1_linear_f(const float pixelvalue, const float a1, const float a2, const int cimin, const int cimax) {
+    return _giza_grimg1_linear(pixelvalue, a1, a2, cimin, cimax);
+}
+
+static int _giza_grimg1_log_f(const float pixelvalue, const float a1, const float a2, const int cimin, const int cimax) {
+    return _giza_grimg1_log(pixelvalue, a1, a2, cimin, cimax);
+}
+
+static int _giza_grimg1_sqrt_f(const float pixelvalue, const float a1, const float a2, const int cimin, const int cimax) {
+    return _giza_grimg1_sqrt(pixelvalue, a1, a2, cimin, cimax);
 }

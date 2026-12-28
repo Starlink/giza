@@ -1473,7 +1473,7 @@ void cpgvstd(void)
 void cpgwedg(const char *side, float disp, float width, \
  float fg, float bg, const char *label)
 {
-  giza_colour_bar_float(side,disp,width,bg,fg,label);
+  giza_colour_bar_float(side,disp,width,fg,bg,label);
 }
 
 /***************************************************************

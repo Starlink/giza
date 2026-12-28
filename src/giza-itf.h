@@ -60,4 +60,8 @@ extern giza_itf_type_f     giza_itf_f[3];
 extern giza_itf_idx_type   giza_itf_idx[3];
 extern giza_itf_idx_type_f giza_itf_idx_f[3];
 
+/* The one of the current device that gives a colour index */
+giza_itf_idx_type   _giza_get_itf_idx(void);
+giza_itf_idx_type_f _giza_get_itf_idx_f(void);
+
 #endif

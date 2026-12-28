@@ -53,10 +53,10 @@ _giza_label_is_blank (const char *label)
 /* Draws the colors of the bar, which has some samples along it and one across. The
  * window is that of pgwedg.f, in which sample i, counted from 1, is at i.
  *
- * On PGPLOT's pages it is drawn as pgwedg.f does with PGIMAG and PGGRAY: each sample is an
- * area in one color with its place in the middle, and a gray bar is a negative one if
- * valMax, which is the foreground level, is less than valMin. In Giza's own style the
- * colors go on beyond the samples and from one to the next. */
+ * On PGPLOT's pages it is drawn as pgwedg.f does with PGIMAG and PGGRAY, for which valMin is
+ * the first level, that of the foreground: each sample is an area in one color with its place
+ * in the middle. In Giza's own style the colors go on beyond the samples and from one to the
+ * next. */
 static void
 _giza_draw_samples (int nx, int ny, const double *sample, double valMin, double valMax,
                     int greyscale)
@@ -67,7 +67,7 @@ _giza_draw_samples (int nx, int ny, const double *sample, double valMin, double 
   if (Dev[id].page.units_per_inch > 0.)
     {
       if (greyscale)
-        giza_render_gray_shade (nx, ny, sample, 0, nx - 1, 0, ny - 1, valMax, valMin,
+        giza_render_gray_shade (nx, ny, sample, 0, nx - 1, 0, ny - 1, valMin, valMax,
                                 GIZA_EXTEND_NONE, GIZA_FILTER_NEAREST, centered);
       else
         giza_render (nx, ny, sample, 0, nx - 1, 0, ny - 1, valMin, valMax,
@@ -92,9 +92,11 @@ _giza_draw_samples (int nx, int ny, const double *sample, double valMin, double 
  *  -width   :- total outward extent of the colour bar in character heights, including
  *              room for tick labels and an optional units label
  *  -valMin  :- The value in data that gets assigned the colour corresponding to zero on the
- *              colour ramp (The ramp is set by giza_set_colour_table)
+ *              colour ramp (The ramp is set by giza_set_colour_table), as in giza_render. With
+ *              a 'G' after the edge the bar is grey, and with PGPLOT's page this is then the
+ *              foreground level of giza_render_gray_shade.
  *  -valMax  :- The value in data that gets assigned the colour corresponding to one on the
- *              colour ramp
+ *              colour ramp, or the background level
  *  -label   :- Text label to annotate colour bar with
  *
  * See Also: giza_render, giza_colour_bar_float, giza_set_colour_table

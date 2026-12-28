@@ -2095,7 +2095,7 @@ subroutine PGWEDG(SIDE, DISP, WIDTH, FG, BG, LABEL)
  character *(*), intent(in) :: SIDE,LABEL
  real,           intent(in) :: DISP, WIDTH, FG, BG
 
- call giza_colour_bar(SIDE, DISP, WIDTH, BG, FG, LABEL)
+ call giza_colour_bar(SIDE, DISP, WIDTH, FG, BG, LABEL)
 
 end subroutine PGWEDG
 
