@@ -275,6 +275,9 @@ void cpgcont(const float *a, int idim, int jdim, int i1, int i2, \
   float affine[6];
   convert_tr_to_affine(tr,affine);
   giza_contour_float(idim,jdim,a,i1-1,i2-1,j1-1,j2-1,nc,c,affine);
+  /* PGCONT sets the line style at its end, also if it has not changed it */
+  if (nc < 0)
+    _giza_restart_dashes ();
 }
 
 /***************************************************************
@@ -394,6 +397,10 @@ void cpgconx(const float *a, int idim, int jdim, int i1, int i2,
            }
        }
     }
+
+  /* PGCONX sets the line style at its end */
+  if (nc != 0)
+    _giza_restart_dashes ();
 
 #undef xsect_cx
 #undef ysect_cx

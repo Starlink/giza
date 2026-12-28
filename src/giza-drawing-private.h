@@ -25,12 +25,6 @@
 /* The most dashes and gaps in the pattern of a line */
 #define GIZA_MAX_DASHES 8
 
-/* A rectangle in the units of the device. Nothing is in it if x1 is not less
- * than x2, or y1 not less than y2. */
-typedef struct {
-  double x1, y1, x2, y2;
-} giza_box_t;
-
 typedef enum {
   GIZA_STEP_LINE,
   GIZA_STEP_FILL,
@@ -108,7 +102,6 @@ typedef struct giza_drawing {
   giza_step_t *steps;
   int nsteps;
   int size;                /* number of steps that there is memory for */
-  giza_box_t clip;         /* that of the current context */
   double text_x, text_y;   /* where the text that was written last ends */
   cairo_status_t status;   /* why the first step that is missing could not be kept */
 } giza_drawing_t;
@@ -123,8 +116,8 @@ void _giza_ink_image (cairo_surface_t *image, uint16_t *indices, cairo_extend_t 
                       cairo_filter_t filter, int see_through);
 void _giza_ink_clear (void);
 
-/* The clip, which a step has to know exactly. Cairo rounds what it returns. A
- * rectangle is in the units of the current matrix. */
+/* The clip, which steps and dashed lines have to know exactly. Cairo rounds what it
+ * returns. A rectangle is in the units of the current matrix. */
 void _giza_clip_reset (void);
 void _giza_clip_rectangle (double x, double y, double width, double height);
 /* the limits of what is in both the current path and the clip, rounded outward */

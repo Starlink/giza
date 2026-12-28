@@ -33,7 +33,7 @@
 
 #include "giza-private.h"
 #include "giza-contour-trace-private.h"
-#include "giza-drawing-private.h"
+#include "giza-stroke-private.h"
 #include <limits.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -342,7 +342,7 @@ _giza_trace_stroke (giza_trace_t *t)
         }
       if (closed)
         cairo_close_path (Dev[id].context);
-      _giza_ink_stroke (0);
+      _giza_stroke ();
     }
 
   _giza_trace_clear (t);

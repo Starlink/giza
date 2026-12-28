@@ -109,6 +109,12 @@ typedef void (*giza_callback_t)(double *x, double *y, int *mode);
 
 typedef struct giza_output giza_output_t;
 
+/* A rectangle in the units of the device. Nothing is in it if x1 is not less
+ * than x2, or y1 not less than y2. */
+typedef struct {
+  double x1, y1, x2, y2;
+} giza_box_t;
+
 /* Store variables relating to the current device */
 typedef struct
 {
@@ -158,11 +164,17 @@ typedef struct
   double hatch_phase;
   double lw;
   double ls;
+  /* On PGPLOT's pages, where the next line starts in the pattern of the line style, as
+   * in GRIPAT and GRPOFF of PGPLOT: the dash or gap, counting from 0, and how far into
+   * it. That can be more than its length if the line has become thinner. */
+  int dash;
+  double dash_offset;
   double ch;
   int ci;
   struct giza_colours *colours; /* giza-colour-private.h; NULL if not open */
   int text_background;
   int clip;
+  giza_box_t clip_box;  /* on PGPLOT's pages, the clip of the context */
   giza_arrow_t Arrow;
   giza_font_t* Font; /* This device's current font */
   double capital;    /* that of the font, or if it has none, of the font before it or

@@ -139,6 +139,152 @@ _giza_stroke_pixels (cairo_t *context)
   cairo_path_destroy (path);
 }
 
+/* Strokes the current path */
+static void
+_giza_stroke_path (void)
+{
+  if (Dev[id].page.raster)
+    _giza_stroke_pixels (Dev[id].context);
+  else
+    _giza_ink_stroke (0);
+}
+
+/* Where a point is outside of a box, as in grclip.f. 0 is inside. */
+#define BEFORE_X1 1
+#define AFTER_X2 2
+#define BEFORE_Y1 4
+#define AFTER_Y2 8
+
+static int
+_giza_outside (const giza_box_t *box, double x, double y)
+{
+  return (x < box->x1 ? BEFORE_X1 : x > box->x2 ? AFTER_X2 : 0)
+    + (y < box->y1 ? BEFORE_Y1 : y > box->y2 ? AFTER_Y2 : 0);
+}
+
+/**
+ * Cuts a straight line at the edges of a box, as grclpl.f does. Returns whether any of
+ * it is inside.
+ */
+static int
+_giza_cut_line (const giza_box_t *box, double *x1, double *y1, double *x2, double *y2)
+{
+  int outside1 = _giza_outside (box, *x1, *y1);
+  int outside2 = _giza_outside (box, *x2, *y2);
+
+  while (outside1 || outside2)
+    {
+      const int outside = outside1 ? outside1 : outside2;
+      double x, y;
+
+      if (outside1 & outside2)
+        return 0;
+
+      if (outside & (BEFORE_X1 | AFTER_X2))
+        {
+          x = outside & BEFORE_X1 ? box->x1 : box->x2;
+          y = *y1 + (*y2 - *y1) * (x - *x1) / (*x2 - *x1);
+        }
+      else
+        {
+          y = outside & BEFORE_Y1 ? box->y1 : box->y2;
+          x = *x1 + (*x2 - *x1) * (y - *y1) / (*y2 - *y1);
+        }
+
+      if (outside1)
+        {
+          *x1 = x;
+          *y1 = y;
+          outside1 = _giza_outside (box, x, y);
+        }
+      else
+        {
+          *x2 = x;
+          *y2 = y;
+          outside2 = _giza_outside (box, x, y);
+        }
+    }
+  return 1;
+}
+
+/* Strokes the current path, which has the given length and no gaps. It goes on in the
+ * pattern where the last line stopped, and so does the next one. */
+static void
+_giza_stroke_connected (double length)
+{
+  if (length > 0.)
+    {
+      _giza_stroke_path ();
+      _giza_advance_dashes (length);
+      _giza_set_line_style ((int) Dev[id].ls, Dev[id].context);
+    }
+  cairo_new_path (Dev[id].context);
+}
+
+/**
+ * Strokes the current path with the dashes of PGPLOT's pages.
+ *
+ * Cairo would start the pattern again at each move of the pen, and would count what is
+ * outside of the clip. As in grlin0.f and grlin1.f the pattern goes on over a move, and
+ * only what is inside counts. So what is inside is stroked, one connected line at a
+ * time.
+ *
+ * The last side of a rectangle is a line of its own. Cairo would write the whole to
+ * PostScript and PDF files as a rectangle, and the dashes would start in the corner that
+ * it chooses.
+ */
+static void
+_giza_stroke_dashes (void)
+{
+  cairo_t *context = Dev[id].context;
+  const giza_box_t box = Dev[id].clip_box;
+  cairo_path_t *path = cairo_copy_path_flat (context);
+  double xstart = 0., ystart = 0., x = 0., y = 0., length = 0.;
+  double xfirst = 0., yfirst = 0., xlast = 0., ylast = 0.;
+  int i, slanted = 0;
+
+  cairo_new_path (context);
+  for (i = 0; i < path->num_data; i += path->data[i].header.length)
+    {
+      const cairo_path_data_t *data = &path->data[i];
+      double x1 = x, y1 = y, x2, y2;
+
+      if (data->header.type == CAIRO_PATH_MOVE_TO)
+        {
+          xstart = x = data[1].point.x;
+          ystart = y = data[1].point.y;
+          continue;
+        }
+
+      /* a path is closed by a line to where it started */
+      x = data->header.type == CAIRO_PATH_CLOSE_PATH ? xstart : data[1].point.x;
+      y = data->header.type == CAIRO_PATH_CLOSE_PATH ? ystart : data[1].point.y;
+      x2 = x;
+      y2 = y;
+      if (box.x1 >= box.x2 || box.y1 >= box.y2 || !_giza_cut_line (&box, &x1, &y1, &x2, &y2)
+          || (x1 == x2 && y1 == y2))
+        continue;
+
+      slanted |= x1 != x2 && y1 != y2;
+      if (length <= 0. || x1 != xlast || y1 != ylast
+          || (!slanted && x2 == xfirst && y2 == yfirst))
+        {
+          _giza_stroke_connected (length);
+          length = 0.;
+          slanted = x1 != x2 && y1 != y2;
+          xfirst = x1;
+          yfirst = y1;
+          cairo_move_to (context, x1, y1);
+        }
+      cairo_line_to (context, x2, y2);
+      length += hypot (x2 - x1, y2 - y1);
+      xlast = x2;
+      ylast = y2;
+    }
+  _giza_stroke_connected (length);
+  cairo_path_destroy (path);
+}
+
 /**
  * An internal function to ensure line width
  * is are honoured for all strokes.
@@ -151,13 +297,13 @@ _giza_stroke (void)
 
   /* set the line style in case there has been a change in character
      height or line width */
-  int ls;
-  giza_get_line_style (&ls);
-  giza_set_line_style (ls);
+  _giza_set_line_style ((int) Dev[id].ls, Dev[id].context);
 
-  if (Dev[id].page.raster)
-    _giza_stroke_pixels (Dev[id].context);
+  /* after an error there is no path to take apart */
+  if (Dev[id].page.units_per_inch > 0. && cairo_get_dash_count (Dev[id].context) > 0
+      && cairo_status (Dev[id].context) == CAIRO_STATUS_SUCCESS)
+    _giza_stroke_dashes ();
   else
-    _giza_ink_stroke (0);
+    _giza_stroke_path ();
   _giza_set_trans (oldTrans);
 }

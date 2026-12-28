@@ -48,7 +48,7 @@ giza_circle (double x, double y, double r)
   cairo_move_to (Dev[id].context, x+r, y);
   cairo_arc (Dev[id].context, x, y, r, 0., 2 * M_PI);
 
-  _giza_fill ();
+  _giza_fill_polygon ();
 
   _giza_set_trans (oldTrans);
 

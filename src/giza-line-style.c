@@ -23,6 +23,7 @@
  */
 
 #include "giza-private.h"
+#include "giza-drawing-private.h"
 #include "giza-transforms-private.h"
 #include "giza-io-private.h"
 #include "giza-line-style-private.h"
@@ -46,6 +47,8 @@
  *  -GIZA_LS_DASH_DOT         :- dash dot
  *  -GIZA_LS_DASH_DOT_DOT_DOT :- dash dot dot dot
  *
+ * On a device with GIZA_PAGE_STYLE_PGPLOT the dashes go on from one line to the next, as
+ * in PGPLOT. They start again when this function is called, also with the same style.
  */
 void
 giza_set_line_style (int ls)
@@ -53,8 +56,36 @@ giza_set_line_style (int ls)
   if (!_giza_check_device_ready ("giza_set_line_style"))
     return;
 
+  Dev[id].dash = 0;
+  Dev[id].dash_offset = 0.;
+  _giza_change_line_style (ls);
+}
+
+/**
+ * Sets the line style of the current device. The next line does not start with a new
+ * dash, but goes on in the pattern where the last one stopped.
+ */
+void
+_giza_change_line_style (int ls)
+{
   _giza_set_line_style (ls, Dev[id].context);
   Dev[id].ls = ls;
+}
+
+/**
+ * Lets the next line start with a new dash. On PGPLOT's pages this has to be called
+ * where PGPLOT calls GRSLS, also if that sets the style that a line has already. Lines
+ * in Giza's own style always start with a new dash.
+ */
+void
+_giza_restart_dashes (void)
+{
+  if (Dev[id].page.units_per_inch <= 0.)
+    return;
+
+  Dev[id].dash = 0;
+  Dev[id].dash_offset = 0.;
+  _giza_set_line_style ((int) Dev[id].ls, Dev[id].context);
 }
 
 /**
@@ -128,12 +159,13 @@ _giza_get_pgplot_line_style (int *ls)
 }
 
 /**
- * The dashes of PGPLOT's pages. They are those of grsls.f, in 1/1000 of the height
+ * Gets the lengths of the dashes and gaps of PGPLOT's pages, and returns the number of
+ * them, which is 0 for a solid line. They are those of grsls.f, in 1/1000 of the height
  * of the page, and are longer in thicker lines as in grlin1.f. The ends of the
  * line, which are round, are added to each mark and taken from each gap.
  */
-static void
-_giza_set_pgplot_dashes (int ls, cairo_t *ct)
+static int
+_giza_get_pgplot_dashes (int ls, double dashes[GIZA_MAX_DASHES])
 {
   static const double shortDash[] = { 10., 10. };
   static const double dashDot[] = { 8., 6., 1., 6. };
@@ -143,7 +175,7 @@ _giza_set_pgplot_dashes (int ls, cairo_t *ct)
   static const double longDash[] = { 20., 10. };
 
   const double *pattern = NULL;
-  double dashes[8], lw, scale;
+  double lw, scale;
   int i, n = 0;
 
   switch (ls)
@@ -180,8 +212,50 @@ _giza_set_pgplot_dashes (int ls, cairo_t *ct)
   scale = Dev[id].height / 1000. * sqrt (MAX (lw, 1.));
   for (i = 0; i < n; i++)
     dashes[i] = pattern[i] * scale;
+  return n;
+}
 
-  _giza_set_cairo_dashes (ct, dashes, n, 0.);
+/* Sets the dashes of PGPLOT's pages. On the context of the current device the next line
+ * goes on in the pattern where the last one stopped. */
+static void
+_giza_set_pgplot_dashes (int ls, cairo_t *ct)
+{
+  double dashes[GIZA_MAX_DASHES], offset = 0.;
+  const int n = _giza_get_pgplot_dashes (ls, dashes);
+  int i;
+
+  if (n > 0 && ct == Dev[id].context)
+    {
+      offset = Dev[id].dash_offset;
+      for (i = 0; i < Dev[id].dash; i++)
+        offset += dashes[i];
+    }
+  _giza_set_cairo_dashes (ct, dashes, n, offset);
+}
+
+/**
+ * Moves the place in the pattern by the length of a line that has been drawn with it on
+ * one of PGPLOT's pages, as grlin1.f does. In a line that has become thinner the place
+ * can be beyond the end of the dash or gap. It is then as far into what follows.
+ */
+void
+_giza_advance_dashes (double length)
+{
+  double dashes[GIZA_MAX_DASHES], left;
+  const int n = _giza_get_pgplot_dashes ((int) Dev[id].ls, dashes);
+
+  if (n == 0)
+    return;
+
+  left = dashes[Dev[id].dash] - Dev[id].dash_offset;
+  while (length > left)
+    {
+      length -= left;
+      Dev[id].dash = (Dev[id].dash + 1) % n;
+      Dev[id].dash_offset = 0.;
+      left = dashes[Dev[id].dash];
+    }
+  Dev[id].dash_offset += length;
 }
 
 void
@@ -275,4 +349,6 @@ void
 _giza_init_line_style (void)
 {
   Dev[id].ls = GIZA_LS_SOLID;
+  Dev[id].dash = 0;
+  Dev[id].dash_offset = 0.;
 }

@@ -352,8 +352,15 @@ subroutine PGCONT (A, IDIM, JDIM, I1, I2, J1, J2, C, NC, TR)
  real,    intent(in) :: A(IDIM,JDIM), C(*), TR(6)
  real                :: affine(6)
 
+ interface
+    subroutine restart_dashes() bind(C, name="_giza_restart_dashes")
+    end subroutine restart_dashes
+ end interface
+
  call convert_tr_to_affine(tr,affine)
  call giza_contour(idim,jdim,a,i1-1,i2-1,j1-1,j2-1,nc,C,affine)
+ ! PGPLOT sets the line style at the end, also if it has not changed it
+ if (NC < 0) call restart_dashes()
 
 end subroutine PGCONT
 
@@ -375,6 +382,11 @@ subroutine PGCONX (A, IDIM, JDIM, I1, I2, J1, J2, C, NC, PLOT)
  real    :: X1, X2, Y1, Y2, Z
  integer :: I, J, K, M, M1, M2, M3, CASVAL, NCA
  integer :: VIS0, VIS1
+
+ interface
+    subroutine restart_dashes() bind(C, name="_giza_restart_dashes")
+    end subroutine restart_dashes
+ end interface
 
  data IM /0,1,1,0/
  data JM /0,0,1,1/
@@ -482,6 +494,9 @@ subroutine PGCONX (A, IDIM, JDIM, I1, I2, J1, J2, C, NC, PLOT)
        enddo
     enddo
  enddo
+
+ ! PGPLOT sets the line style at the end
+ if (NC /= 0) call restart_dashes()
 
 end subroutine PGCONX
 

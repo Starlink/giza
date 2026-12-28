@@ -25,6 +25,7 @@
 #include "giza-private.h"
 #include "giza-drawing-private.h"
 #include "giza-io-private.h"
+#include "giza-line-style-private.h"
 #include "giza-stroke-private.h"
 #include "giza-transforms-private.h"
 #include "giza-fill-private.h"
@@ -209,6 +210,38 @@ _giza_fill (void)
     }
 
   _giza_set_trans (oldTrans);
+}
+
+/**
+ * Fills the current path with the current color, whatever the fill style is. The path
+ * is made of polygons, and is not a rectangle.
+ *
+ * pndriv.c cannot fill them. If any part of them is in the viewport, grfa.f does it with
+ * lines, for which it changes the line style and sets it again.
+ */
+void
+_giza_fill_solid_polygon (void)
+{
+  double x1 = 0., y1 = 0., x2 = 0., y2 = 0.;
+
+  if (Dev[id].page.raster && Dev[id].ls != GIZA_LS_SOLID)
+    _giza_clip_limits_inside_path (&x1, &y1, &x2, &y2);
+  _giza_ink_fill (0);
+  if (x1 < x2 && y1 < y2)
+    _giza_restart_dashes ();
+}
+
+/**
+ * Fills the current path, which is a polygon and not a rectangle, in the current fill
+ * style
+ */
+void
+_giza_fill_polygon (void)
+{
+  if (Dev[id].fs == GIZA_FILL_SOLID)
+    _giza_fill_solid_polygon ();
+  else
+    _giza_fill ();
 }
 
 void

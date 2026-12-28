@@ -24,6 +24,7 @@
 
 #include "giza-private.h"
 #include "giza-io-private.h"
+#include "giza-line-style-private.h"
 #include "giza-set-font-private.h"
 #include "giza-text-private.h"
 #include "giza-save-private.h"
@@ -63,7 +64,7 @@ void
 _giza_set_kept (const giza_kept_t *kept)
 {
   giza_set_line_width (kept->line_width);
-  giza_set_line_style (kept->line_style);
+  _giza_change_line_style (kept->line_style);
   giza_set_line_cap (kept->line_cap);
   giza_set_fill (kept->fill);
   giza_set_colour_index (kept->colour_index);
@@ -122,6 +123,7 @@ giza_restore (void)
   if (_giza_save_ncalls >= GIZA_SAVE_MAX)
      return;
   _giza_set_kept (&saved[_giza_save_ncalls]);
+  _giza_restart_dashes ();
 }
 
 /**

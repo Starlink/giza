@@ -24,6 +24,7 @@
 
 #include "giza-private.h"
 #include "giza-drawing-private.h"
+#include "giza-line-style-private.h"
 #include "giza-set-font-private.h"
 #include "giza-transforms-private.h"
 #include "giza-stroke-private.h"
@@ -61,6 +62,7 @@ static void _giza_draw_symbol (double xd, double yd, int symbol);
 static void _giza_draw_symbol_in_viewport (double xd, double yd, int symbol);
 static void _giza_draw_pgplot_symbol (double x, double y, int symbol);
 static void _giza_fill_symbol (void);
+static int  _giza_symbol_has_lines (int symbol);
 
 /* Stores the height of the markers. On PGPLOT's pages it is a unit of the grid on
  * which PGPLOT's symbols are digitized. */
@@ -131,6 +133,8 @@ giza_points (int n, const double* x, const double* y, int symbol)
 
   /* restore old setting */
   _giza_end_draw_symbols (oldTrans,oldLineStyle,oldLineCap,oldLineWidth,oldCh);
+  if (_giza_symbol_has_lines (symbol))
+    _giza_restart_dashes ();
 }
 
 /**
@@ -176,6 +180,8 @@ giza_points_float (int n, const float* x, const float* y, int symbol)
 
   /* restore old settings */
   _giza_end_draw_symbols (oldTrans,oldLineStyle,oldLineCap,oldLineWidth,oldCh);
+  if (_giza_symbol_has_lines (symbol))
+    _giza_restart_dashes ();
 }
 
 /**
@@ -213,6 +219,17 @@ giza_single_point_float (float x, float y, int symbol)
   xpts[0] = (double) x;
   ypts[0] = (double) y;
   giza_points (1, xpts, ypts, symbol);
+}
+
+/**
+ * Whether grmker.f draws a symbol with lines, for which it changes the line style and
+ * sets it again. psdriv.f draws the first 32 by itself, and pndriv.c none. The first two
+ * negative ones are dots.
+ */
+static int
+_giza_symbol_has_lines (int symbol)
+{
+  return symbol < -2 || symbol > 31 || (symbol >= 0 && Dev[id].page.raster);
 }
 
 /**
@@ -280,7 +297,7 @@ _giza_start_draw_symbols (int *oldTrans, int *oldLineStyle, int *oldLineCap,
        * radius of one unit of the grid */
       dotRadius = 0.5 * _giza_line_thickness (*oldLineWidth);
       smallPointRadius = markerHeight;
-      giza_set_line_style (1);
+      _giza_change_line_style (GIZA_LS_SOLID);
       /* pndriv.c has no symbols, so there grmker.f draws the outline with a line */
       if (Dev[id].page.raster)
         smallPointRadius += dotRadius;
@@ -302,7 +319,7 @@ _giza_start_draw_symbols (int *oldTrans, int *oldLineStyle, int *oldLineCap,
   /*_giza_set_trans (GIZA_TRANS_IDEN); */
 
   giza_set_line_width( 0.75 * *oldLineWidth );
-  giza_set_line_style(1);
+  _giza_change_line_style (GIZA_LS_SOLID);
   giza_set_line_cap(0);
 
   /* Set the character size to draw the Unicode markers at */
@@ -316,7 +333,7 @@ _giza_end_draw_symbols (int oldTrans, int oldLineStyle, int oldLineCap,
 {
   /* restore old settings */
   _giza_set_trans (oldTrans);
-  giza_set_line_style       (oldLineStyle);
+  _giza_change_line_style   (oldLineStyle);
   giza_set_line_cap         (oldLineCap);
   giza_set_line_width       (oldLineWidth);
   giza_set_character_height (oldCh);

@@ -25,6 +25,7 @@
 #include "giza-io-private.h"
 #include "giza-private.h"
 #include "giza-drawing-private.h"
+#include "giza-line-style-private.h"
 #include "giza-transforms-private.h"
 #include "giza-itf.h"
 #include "giza-render-private.h"
@@ -535,6 +536,9 @@ giza_render_gray_shade (int sizex, int sizey, const double* data, int i1,
       giza_render (sizex, sizey, data, i1, i2, j1, j2, fg, bg, extend, filter, affine);
     }
   giza_restore_colour_table();
+  /* PGGRAY keeps the settings and restores them, among them the line style */
+  if (fg != bg)
+    _giza_restart_dashes ();
 }
 
 /**
@@ -565,6 +569,9 @@ giza_render_gray_shade_float (int sizex, int sizey, const float* data, int i1,
       giza_render_float (sizex, sizey, data, i1, i2, j1, j2, fg, bg, extend, filter, affine);
     }
   giza_restore_colour_table();
+  /* see giza_render_gray_shade */
+  if (fg != bg)
+    _giza_restart_dashes ();
 }
 
 /**

@@ -171,7 +171,7 @@ _giza_current_pen (void)
   cairo_pattern_get_rgba (cairo_get_source (context), &pen.colour[0], &pen.colour[1],
                           &pen.colour[2], &pen.colour[3]);
   pen.op = cairo_get_operator (context);
-  pen.clip = Dev[id].drawing->clip;
+  pen.clip = Dev[id].clip_box;
   cairo_get_matrix (context, &pen.matrix);
   pen.line_width = cairo_get_line_width (context);
   pen.cap = cairo_get_line_cap (context);
@@ -702,8 +702,8 @@ void
 _giza_clip_reset (void)
 {
   cairo_reset_clip (Dev[id].context);
-  if (Dev[id].drawing)
-    Dev[id].drawing->clip = _giza_device_limits (cairo_clip_extents);
+  if (Dev[id].page.units_per_inch > 0.)
+    Dev[id].clip_box = _giza_device_limits (cairo_clip_extents);
 }
 
 /**
@@ -714,9 +714,9 @@ void
 _giza_clip_rectangle (double x, double y, double width, double height)
 {
   cairo_rectangle (Dev[id].context, x, y, width, height);
-  if (Dev[id].drawing)
+  if (Dev[id].page.units_per_inch > 0.)
     {
-      giza_box_t *clip = &Dev[id].drawing->clip;
+      giza_box_t *clip = &Dev[id].clip_box;
       const giza_box_t box = _giza_device_limits (cairo_path_extents);
 
       clip->x1 = MAX (clip->x1, box.x1);
@@ -741,14 +741,13 @@ _giza_clip_limits_inside_path (double *x1, double *y1, double *x2, double *y2)
 }
 
 /**
- * Saves the state of the current context, with the clip that steps have
+ * Saves the state of the current context, with its clip
  */
 void
 _giza_save_context (giza_box_t *clip)
 {
   cairo_save (Dev[id].context);
-  if (Dev[id].drawing)
-    *clip = Dev[id].drawing->clip;
+  *clip = Dev[id].clip_box;
 }
 
 /**
@@ -758,8 +757,7 @@ void
 _giza_restore_context (const giza_box_t *clip)
 {
   cairo_restore (Dev[id].context);
-  if (Dev[id].drawing)
-    Dev[id].drawing->clip = *clip;
+  Dev[id].clip_box = *clip;
 }
 
 /*************************************************************

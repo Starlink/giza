@@ -24,6 +24,7 @@
 
 #include "giza-private.h"
 #include "giza-drawing-private.h"
+#include "giza-line-style-private.h"
 #include "giza-text-private.h"
 #include "giza-pgplot-text-private.h"
 #include "giza-set-font-private.h"
@@ -122,6 +123,10 @@ giza_ptext (double x, double y, double angle, double just, const char *text)
 
   /* restore the original character height (and font matrix) */
   giza_set_character_height (ch);
+
+  /* grtext.f changes the line style and sets it again if there is any text */
+  if (*text != '\0')
+    _giza_restart_dashes ();
 
   free (trimmed);
 }
