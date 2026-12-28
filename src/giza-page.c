@@ -338,31 +338,79 @@ _giza_page_matrix (const giza_page_t *page, cairo_matrix_t *matrix)
                        left, height - POINTS_PER_INCH * (page->voffset + page->height));
 }
 
+/* Finds the limits of what is drawn on a page, in the units of a recording. They are all 0 if
+ * there is nothing. The list can be NULL.
+ *
+ * While cairo looks for the limits of a recording it keeps the area that all marks cover, as
+ * rectangles. Each mark takes time for all rectangles that there are, so that a page of
+ * scattered marks takes time with the square of their number. So this goes by parts of the
+ * list, each with a recording of its own. Text counts as one mark here, whatever its length. */
+static void
+_giza_find_ink (const giza_page_t *page, cairo_surface_t *drawing, const giza_drawing_t *list,
+                double *x1, double *y1, double *x2, double *y2)
+{
+  const int nsteps = list ? list->nsteps : 1;
+  int i;
+
+  *x1 = *y1 = *x2 = *y2 = 0.;
+  for (i = 0; i < nsteps; i += MARKS_IN_PART)
+    {
+      cairo_surface_t *surface = drawing;
+      double x, y, width, height;
+
+      if (nsteps > MARKS_IN_PART)
+        {
+          giza_drawing_t part = *list;
+          cairo_t *context;
+
+          part.steps += i;
+          part.nsteps = MIN (MARKS_IN_PART, nsteps - i);
+          surface = _giza_page_begin (page);
+          context = cairo_create (surface);
+          _giza_drawing_replay (&part, context);
+          cairo_destroy (context);
+        }
+      cairo_recording_surface_ink_extents (surface, &x, &y, &width, &height);
+      if (surface != drawing)
+        cairo_surface_destroy (surface);
+
+      if (width <= 0. && height <= 0.)
+        continue;
+      if (*x2 <= *x1 && *y2 <= *y1)
+        {
+          *x1 = *x2 = x;
+          *y1 = *y2 = y;
+        }
+      *x1 = MIN (*x1, x);
+      *y1 = MIN (*y1, y);
+      *x2 = MAX (*x2, x + width);
+      *y2 = MAX (*y2, y + height);
+    }
+}
+
 /**
  * Extends a box, which is empty if box[2] is 0, around what is drawn on a
- * page. As in psdriv.f it is in whole points, with y upwards.
+ * page. As in psdriv.f it is in whole points, with y upwards. The list is that
+ * of the steps on the drawing, or NULL.
  */
 void
-_giza_page_extend_box (const giza_page_t *page, cairo_surface_t *drawing, int box[4])
+_giza_page_extend_box (const giza_page_t *page, cairo_surface_t *drawing,
+                       const giza_drawing_t *list, int box[4])
 {
   const double scale =
     page->units_per_inch / (GIZA_RECORDED_PER_POINT * POINTS_PER_INCH);
   cairo_matrix_t matrix;
-  double x, y, width, height, file_width, file_height;
+  double file_width, file_height;
   double x1, y1, x2, y2;
   int left, bottom, right, top;
 
-  cairo_recording_surface_ink_extents (drawing, &x, &y, &width, &height);
-  if (width <= 0. && height <= 0.)
+  _giza_find_ink (page, drawing, list, &x1, &y1, &x2, &y2);
+  if (x2 <= x1 && y2 <= y1)
     return;
 
   _giza_page_file_size (page, &file_width, &file_height);
   _giza_page_matrix (page, &matrix);
   cairo_matrix_scale (&matrix, scale, scale);
-  x1 = x;
-  y1 = y;
-  x2 = x + width;
-  y2 = y + height;
   cairo_matrix_transform_point (&matrix, &x1, &y1);
   cairo_matrix_transform_point (&matrix, &x2, &y2);
 

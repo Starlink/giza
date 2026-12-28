@@ -60,7 +60,8 @@ void _giza_page_file_size (const giza_page_t *page, double *width, double *heigh
 void _giza_page_paint (const giza_page_t *page, cairo_surface_t *drawing, cairo_surface_t *file);
 cairo_status_t _giza_page_paint_parts (const giza_page_t *page, const struct giza_drawing *drawing,
                                        cairo_surface_t *file);  /* SVG */
-void _giza_page_extend_box (const giza_page_t *page, cairo_surface_t *drawing, int box[4]);
+void _giza_page_extend_box (const giza_page_t *page, cairo_surface_t *drawing,
+                            const struct giza_drawing *list, int box[4]);
 void _giza_page_filename (const char *name, int page_number, char *out, int len);
 
 /* The current device, when its file is made of such pages. Its paint_page

@@ -71,7 +71,7 @@ _giza_paint_page_ps (void)
 
   _giza_page_paint (page, Dev[id].surface, Dev[id].file);
   cairo_surface_show_page (Dev[id].file);
-  _giza_page_extend_box (page, Dev[id].surface, Dev[id].bbox);
+  _giza_page_extend_box (page, Dev[id].surface, Dev[id].drawing, Dev[id].bbox);
 }
 
 /* Write the bounding box of the file, once all of its pages are painted. Cairo

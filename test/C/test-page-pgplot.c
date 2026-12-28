@@ -827,7 +827,7 @@ time_of_circles (const char *device, int n)
 static void
 check_many_marks (void)
 {
-  static const char *devices[] = { "m.svg/SVG", "v.svg/VSVG" };
+  static const char *devices[] = { "m.svg/SVG", "v.svg/VSVG", "m.ps/PS" };
   char *svg;
   size_t i;
 
