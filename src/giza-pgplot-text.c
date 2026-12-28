@@ -261,6 +261,41 @@ _giza_next_pgplot_token (giza_pgplot_reader_t *reader)
 }
 
 /**
+ * The text of Giza's own pages is not read by the rules of grsyds.f, but Cairo draws nothing
+ * more on a page after it is given a byte that is not part of a character in UTF-8.
+ */
+char *
+_giza_text_as_utf8 (const char *text)
+{
+  giza_pgplot_reader_t reader;
+  const char *next;
+  char *copy, *end;
+
+  for (next = text; *next && _giza_utf8_size (next) > 0; next += _giza_utf8_size (next))
+    ;
+  if (!*next)
+    return NULL;
+
+  /* a character of Latin-1 has no more than two bytes */
+  copy = malloc (2 * strlen (text) + 1);
+  if (!copy)
+    return NULL;
+
+  for (next = text, end = copy; *next; end += strlen (end))
+    {
+      const int size = _giza_utf8_size (next);
+
+      if (size > 0)
+        _giza_text_token (&reader, next, size);
+      else
+        _giza_code_token (&reader, (unsigned char) *next);
+      strcpy (end, reader.text);
+      next += MAX (size, 1);
+    }
+  return copy;
+}
+
+/**
  * Whether a string is given to psdriv.f to draw, by the test in grtext.f. One with the
  * script font, a graph marker or the number of a symbol is not: PGPLOT draws all of it
  * with its own fonts.

@@ -36,6 +36,11 @@ int _giza_next_pgplot_token (giza_pgplot_reader_t *reader);
 /* Whether psdriv.f draws a string when there is a print family */
 int _giza_text_is_for_psdriv (const char *text);
 
+/* A copy of a string in which each byte that is not part of a character in UTF-8 is the
+ * character that these rules make of it. The caller frees it. It is NULL if there are no such
+ * bytes, or no memory. */
+char *_giza_text_as_utf8 (const char *text);
+
 /* A copy of a string without its trailing blanks, which the caller frees, or NULL
  * if the string is to be used as it is */
 char *_giza_trim_pgplot_text (const char *text);

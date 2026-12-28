@@ -769,6 +769,44 @@ giza_length (const char *text)
   return length;
 }
 
+/* A page with a string and a line after it */
+static page_t
+text_and_line (const char *text)
+{
+  CHECK (open_page ("b.png/PNG", 1));
+  write_text (text);
+  cpgmove (X, Y - 2.f);
+  cpgdraw (X + 5.f, Y - 1.f);
+  return close_page ("b.png");
+}
+
+/* A page is the same with bytes that are not UTF-8 as with the characters that they stand
+ * for, and what comes after the text is there */
+static void
+check_page_with_bytes (void)
+{
+  static const char *texts[][2] = {
+    { "20\xb0" "C", "20\u00b0C" },
+    { "\xe9", "\u00e9" },
+    { "a\x80" "b \xc3", "a b \u00c3" },
+    { "\xe2\x82 \u20ac", "\u00e2  \u20ac" },
+  };
+  page_t empty = text_and_line ("");
+  size_t i;
+
+  for (i = 0; i < sizeof (texts) / sizeof (texts[0]); i++)
+    {
+      page_t bytes = text_and_line (texts[i][0]);
+      page_t characters = text_and_line (texts[i][1]);
+
+      CHECK (same_file (bytes, characters));
+      CHECK (!same_file (bytes, empty));
+      free (bytes.bytes);
+      free (characters.bytes);
+    }
+  free (empty.bytes);
+}
+
 /* In Giza's own style, markup is markup and escape sequences are Giza's */
 static void
 check_giza_style (void)
@@ -786,7 +824,14 @@ check_giza_style (void)
   CHECK (fabs (giza_length ("\\\\") - 2. * giza_length ("\\")) < 1.e-5);
   CHECK (fabs (giza_length ("m ") - giza_length ("m") - giza_length (" ")) < 1.e-5);
 
+  /* a character that is not that of a font, a marker or a Greek letter stays whole */
+  CHECK (giza_length ("\\f\u00e9") == giza_length ("\u00e9"));
+  CHECK (giza_length ("\\m\u20ac") == giza_length ("\u20ac"));
+  CHECK (giza_length ("\\g\u00e9m") == giza_length ("\u00e9m"));
+  CHECK (giza_length ("\\g\xe9m") == giza_length ("\u00e9m"));
+
   cpgclos ();
+  check_page_with_bytes ();
   giza_set_page_style (GIZA_PAGE_STYLE_PGPLOT);
 }
 
@@ -814,6 +859,7 @@ main (void)
   check_plain ();
   check_escapes ();
   check_bytes ();
+  check_page_with_bytes ();
   check_blanks ();
   check_numbers ();
   check_box ();

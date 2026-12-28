@@ -564,8 +564,8 @@ static giza_hershey_to_utf_entry const*  _giza_lookup_hershey(int number);
 static giza_remapped_token_entry const*  _giza_remap_token(char const* special);
 
 /* UTF-8 multibyte sequences (RFC 3629) are matched before the catch-all "."
-   rule so codepoints are passed intact to Cairo. Invalid lead bytes and
-   overlong encodings are rejected and fall through to single-byte handling. */
+   rule so codepoints are passed intact to Cairo; the string has no other bytes above 127.
+   One in the place of a specifier is scanned again as text, as "." is only its first byte. */
 
 #line 570 "lex.yy.c"
 
@@ -942,7 +942,7 @@ YY_RULE_SETUP
 case 6:
 YY_RULE_SETUP
 #line 94 "giza-scanner.l"
-{ BEGIN(INITIAL); _giza_warning("giza_parse_string", "invalid font specifier '%c'", *yytext); return GIZA_TOKEN_TEXT; }
+{ BEGIN(INITIAL); _giza_warning("giza_parse_string", "invalid font specifier '%c'", *yytext); if( !(*yytext & 0x80) ) return GIZA_TOKEN_TEXT; yyless(0); }
 	YY_BREAK
 case 7:
 YY_RULE_SETUP
@@ -973,7 +973,7 @@ YY_RULE_SETUP
 case 12:
 YY_RULE_SETUP
 #line 102 "giza-scanner.l"
-{ BEGIN(INITIAL); _giza_warning("giza_parse_string", "invalid marker '%s'", yytext); return GIZA_TOKEN_TEXT; }
+{ BEGIN(INITIAL); _giza_warning("giza_parse_string", "invalid marker '%s'", yytext); if( !(*yytext & 0x80) ) return GIZA_TOKEN_TEXT; yyless(0); }
 	YY_BREAK
 case 13:
 YY_RULE_SETUP
@@ -988,7 +988,7 @@ YY_RULE_SETUP
 case 15:
 YY_RULE_SETUP
 #line 106 "giza-scanner.l"
-{ BEGIN(INITIAL); _giza_warning("giza_parse_string", "invalid greek letter '%c'", *yytext); return GIZA_TOKEN_TEXT; }
+{ BEGIN(INITIAL); _giza_warning("giza_parse_string", "invalid greek letter '%c'", *yytext); if( !(*yytext & 0x80) ) return GIZA_TOKEN_TEXT; yyless(0); }
 	YY_BREAK
 case 16:
 YY_RULE_SETUP
@@ -2286,8 +2286,11 @@ _giza_parse_string (const char *text, double *width, double *height, void (*acti
 
   /* initialise the scanner */
   if( !pgplot ) {
+      char *valid = _giza_text_as_utf8 (text);
+
       yylex_init (&scanner);
-      yy_scan_string (text, scanner);
+      yy_scan_string (valid ? valid : text, scanner);
+      free (valid);
   }
 
   while(!stop)
