@@ -64,7 +64,10 @@ _giza_paint_page_svg (void)
   cairo_surface_set_fallback_resolution (Dev[id].file,
                                          BITMAP_RESOLUTION / GIZA_RECORDED_PER_POINT,
                                          BITMAP_RESOLUTION / GIZA_RECORDED_PER_POINT);
-  _giza_page_paint (page, Dev[id].surface, Dev[id].file);
+  if (page->in_parts)
+    _giza_keep_page_error (_giza_page_paint_parts (page, Dev[id].drawing, Dev[id].file));
+  else
+    _giza_page_paint (page, Dev[id].surface, Dev[id].file);
   _giza_save_page ();
   _giza_finish_page_file (Dev[id].pages + 1);
 }

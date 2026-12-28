@@ -12,6 +12,7 @@
 #include <giza.h>
 #include <math.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 
 /* The files are written in a directory of their own */
@@ -789,6 +790,64 @@ check_continued_image (void)
   free (svg);
 }
 
+/* Seconds of the processor for a page with some number of circles and no frame. It is the
+ * shortest of some times, so that one during which the computer did something else does not
+ * count. */
+static double
+time_of_circles (const char *device, int n)
+{
+  double shortest = HUGE_VAL;
+  int repeat, i;
+
+  for (repeat = 0; repeat < 3; repeat++)
+    {
+      const clock_t start = clock ();
+      unsigned int place = 1;
+
+      open_new (device);
+      cpgsch (0.3f);
+      for (i = 0; i < n; i++)
+        {
+          float x, y;
+
+          place = place * 69069u + 1u;
+          x = (float) (place >> 16) / 65536.f;
+          place = place * 69069u + 1u;
+          y = (float) (place >> 16) / 65536.f;
+          cpgpt1 (x, y, 4);
+        }
+      cpgclos ();
+      shortest = fmin (shortest, (double) (clock () - start) / CLOCKS_PER_SEC);
+    }
+  return shortest;
+}
+
+/* The time for a page goes with the number of its marks. With its square, four times as many
+ * would take 16 times as long. */
+static void
+check_many_marks (void)
+{
+  static const char *devices[] = { "m.svg/SVG", "v.svg/VSVG" };
+  char *svg;
+  size_t i;
+
+  for (i = 0; i < sizeof (devices) / sizeof (devices[0]); i++)
+    {
+      const double few = time_of_circles (devices[i], 2500);
+      const double many = time_of_circles (devices[i], 10000);
+
+      if (many > 8. * few)
+        {
+          fprintf (stderr, "%s: 2500 circles take %.3f s, and 10000 take %.3f s\n", devices[i],
+                   few, many);
+          failures++;
+        }
+    }
+  svg = slurp ("m.svg");
+  CHECK (svg != NULL && count (svg, "<image ") == 0);
+  free (svg);
+}
+
 static void
 check_style (void)
 {
@@ -858,6 +917,7 @@ main (void)
   check_marks ();
   check_contents ();
   check_continued_image ();
+  check_many_marks ();
   check_style ();
   return failures;
 }

@@ -31,6 +31,7 @@ typedef struct {
   double line_unit_mm;               /* thickness of line width 1: 0.127, or 0.25 in Giza style */
   int raster;                        /* PNG: drawn on its pixels, and not recorded */
   int listed;                        /* not PNG: what is drawn is kept as a list of steps */
+  int in_parts;                      /* SVG: many marks, painted in parts and not recorded */
   int holes;                         /* PDF and SVG: nothing is drawn where the page is cleared */
   int erased;                        /* the page has been erased, so it is output if blank */
   int rotated;                       /* landscape PostScript */
@@ -48,6 +49,8 @@ typedef struct {
  * and a page number */
 #define GIZA_MAX_PAGE_NAME (GIZA_MAX_DEVSTRING + GIZA_MAX_EXTENSION + 16)
 
+struct giza_drawing;   /* the list of steps, in giza-drawing-private.h */
+
 /* The page, and a drawing of it. All but the first two and the last are only
  * for one that is recorded. */
 void _giza_page_init (giza_page_t *page, const giza_device_kind_t *kind,
@@ -55,6 +58,8 @@ void _giza_page_init (giza_page_t *page, const giza_device_kind_t *kind,
 cairo_surface_t *_giza_page_begin (const giza_page_t *page);  /* recording or image */
 void _giza_page_file_size (const giza_page_t *page, double *width, double *height); /* points */
 void _giza_page_paint (const giza_page_t *page, cairo_surface_t *drawing, cairo_surface_t *file);
+cairo_status_t _giza_page_paint_parts (const giza_page_t *page, const struct giza_drawing *drawing,
+                                       cairo_surface_t *file);  /* SVG */
 void _giza_page_extend_box (const giza_page_t *page, cairo_surface_t *drawing, int box[4]);
 void _giza_page_filename (const char *name, int page_number, char *out, int len);
 
@@ -67,6 +72,7 @@ void _giza_end_paged_device (void);
 void _giza_next_page_filename (char *out, int len);
 void _giza_finish_page_file (int page_number);
 int _giza_page_is_drawn (void);
+void _giza_keep_page_error (cairo_status_t status);
 void _giza_default_page_size (double *width, double *height); /* inches */
 
 const char *_giza_environment (const char *name); /* NULL if blank or not set */

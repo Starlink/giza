@@ -16,8 +16,9 @@
  *
  * What is drawn on such a page is recorded on a surface, in units of 1/1000 inch, and
  * painted on that of the file when the page is complete. It is kept as a list of steps
- * until then (giza-drawing.c), and recorded from that. The rules for the size of the page
- * and its place on the paper are those of PGPLOT's psdriv.f.
+ * until then (giza-drawing.c), and recorded from that, in parts if there are many for an
+ * SVG file. The rules for the size of the page and its place on the paper are those of
+ * PGPLOT's psdriv.f.
  *
  * A page of a PNG file is drawn directly on its pixels, of which there are 85
  * to the inch, and written when it is complete. The rules are those of
@@ -52,6 +53,10 @@
 #define DEFAULT_VOFFSET 0.25
 #define UNITS_PER_INCH 1000.
 #define LINE_UNIT_INCHES 0.005
+
+/* The number of marks in a part of a page that has a recording of its own. With so many it
+ * takes some hundredths of a second to write a recording to an SVG file. */
+#define MARKS_IN_PART 1000
 
 #define LETTER_WIDTH 8.5
 #define LETTER_HEIGHT 11.
@@ -395,6 +400,72 @@ _giza_page_paint (const giza_page_t *page, cairo_surface_t *drawing, cairo_surfa
   cairo_destroy (context);
 }
 
+/* Whether a drawing has more lines, areas, images and pieces of text than one part */
+static int
+_giza_has_many_marks (const giza_drawing_t *drawing)
+{
+  int i, n = 0;
+
+  for (i = 0; i < drawing->nsteps && n <= MARKS_IN_PART; i++)
+    n += _giza_count_marks (&drawing->steps[i]);
+  return n > MARKS_IN_PART;
+}
+
+/* Frees a part when the file that it is painted on is destroyed. Cairo's SVG surface does
+ * not release its reference to it, so what the part holds is freed by finishing it. */
+static void
+_giza_free_part (void *part)
+{
+  cairo_surface_finish (part);
+  cairo_surface_destroy (part);
+}
+
+/**
+ * Paints the steps of a page on a file as _giza_page_paint does with a drawing of them, but
+ * in parts, each of which is a recording of its own. Returns the first error in the steps.
+ *
+ * This is for SVG files with many marks. Before cairo writes a recording to one, it looks at
+ * the box around each mark and keeps the area that all of them cover, as rectangles in the
+ * units of the recording. Each mark takes time for all rectangles that there are, so that
+ * scattered marks take time with the square of their number: some 10 s for 25000 in one
+ * recording.
+ *
+ * Every step is painted over what is on the page, and so is each part. The page is therefore
+ * the same as from one recording. Cairo makes a bitmap where an image is continued beyond its
+ * sides, which then has the marks of the same part in it, and not those of the others.
+ */
+cairo_status_t
+_giza_page_paint_parts (const giza_page_t *page, const giza_drawing_t *drawing,
+                        cairo_surface_t *file)
+{
+  cairo_status_t status = drawing->status;
+  giza_replay_t replay;
+  int is_first = 1;
+
+  _giza_replay_start (&replay, drawing);
+  do
+    {
+      cairo_surface_t *part = _giza_page_begin (page);
+      cairo_t *context = cairo_create (part);
+      const int nmarks = _giza_replay_part (&replay, context, MARKS_IN_PART);
+
+      if (status == CAIRO_STATUS_SUCCESS)
+        status = cairo_status (context);
+      cairo_destroy (context);
+      /* the last part can have none, and a page with nothing on it has one part */
+      if (nmarks > 0 || is_first)
+        _giza_page_paint (page, part, file);
+      /* the part is its own key, as no other surface has the same address until then */
+      if (cairo_surface_set_user_data (file, (cairo_user_data_key_t *) part, part,
+                                       _giza_free_part) != CAIRO_STATUS_SUCCESS)
+        _giza_free_part (part);
+      is_first = 0;
+    }
+  while (replay.next < drawing->nsteps);
+  _giza_replay_end (&replay);
+  return status;
+}
+
 /**
  * The name of the file for a page, counting from 1, of a device with one page
  * to a file. The rule is that of PGPLOT's pndriv.c.
@@ -467,6 +538,7 @@ _giza_new_drawing (void)
     Dev[id].drawing = _giza_drawing_create (page->holes);
   _giza_clip_reset ();
   page->erased = 0;
+  page->in_parts = 0;
   _giza_start_page_font ();
 
   /* the ends and corners of lines, as set for each page by psdriv.f and drawn
@@ -520,8 +592,23 @@ _giza_page_is_drawn (void)
   return width > 0. || height > 0.;
 }
 
+/**
+ * Keeps the error by which something is missing on the current page, if there is one, to be
+ * reported for the file
+ */
+void
+_giza_keep_page_error (cairo_status_t status)
+{
+  char name[GIZA_MAX_PAGE_NAME];
+
+  if (status == CAIRO_STATUS_SUCCESS)
+    return;
+  _giza_paged_device_name (name, sizeof (name));
+  _giza_keep_write_error (name, cairo_status_to_string (status));
+}
+
 /* Replace the surface of the device, which has nothing on it, by one on which the
- * steps are drawn that can be seen. An error is reported if any of them is missing. */
+ * steps are drawn. An error is reported if any of them is missing. */
 static void
 _giza_record_steps (void)
 {
@@ -529,31 +616,29 @@ _giza_record_steps (void)
   cairo_t *context = cairo_create (surface);
   cairo_status_t status = Dev[id].drawing->status;
 
-  _giza_drawing_prune (Dev[id].drawing);
   _giza_drawing_replay (Dev[id].drawing, context);
   if (status == CAIRO_STATUS_SUCCESS)
     status = cairo_status (context);
   cairo_destroy (context);
   cairo_surface_destroy (Dev[id].surface);
   Dev[id].surface = surface;
-
-  if (status != CAIRO_STATUS_SUCCESS)
-    {
-      char name[GIZA_MAX_PAGE_NAME];
-
-      _giza_paged_device_name (name, sizeof (name));
-      _giza_keep_write_error (name, cairo_status_to_string (status));
-    }
+  _giza_keep_page_error (status);
 }
 
-/* Paint the drawing on the file. Nothing more can be drawn on the page. */
+/* Paint on the file what can be seen of the drawing. Nothing more can be drawn on the page. */
 static void
 _giza_paint_page (void)
 {
   giza_page_t *page = &Dev[id].page;
 
   if (Dev[id].drawing)
-    _giza_record_steps ();
+    {
+      _giza_drawing_prune (Dev[id].drawing);
+      page->in_parts = (Dev[id].type == GIZA_DEVICE_SVG || Dev[id].type == GIZA_DEVICE_VSVG)
+        && _giza_has_many_marks (Dev[id].drawing);
+      if (!page->in_parts)
+        _giza_record_steps ();
+    }
   Dev[id].paint_page ();
   Dev[id].pages++;
   if (!page->raster)

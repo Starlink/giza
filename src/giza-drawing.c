@@ -31,6 +31,7 @@
 #include "giza-drawing-private.h"
 #include "giza-set-font-private.h"
 #include <giza.h>
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -1272,22 +1273,31 @@ _giza_replay_step (cairo_t *context, const giza_step_t *step)
 }
 
 /**
- * Draws the steps of a list with a context, whose matrix gives the place and size of a
- * unit of the device that they come from. The context is left as it was, but without
- * a path.
- *
- * If the list has holes (giza-drawing-holes.c) each step is drawn without the parts that
- * are in one of a later step, and nothing is drawn for the hole itself or to clear the
- * page. Without memory for the holes their areas are painted.
+ * Starts to draw the steps of a list in parts, as _giza_drawing_replay draws them all. The
+ * list must not change until _giza_replay_end.
  */
 void
-_giza_drawing_replay (const giza_drawing_t *drawing, cairo_t *context)
+_giza_replay_start (giza_replay_t *replay, const giza_drawing_t *drawing)
 {
-  giza_holes_t *holes = drawing->holes ? _giza_holes_create (drawing) : NULL;
-  int i;
+  replay->drawing = drawing;
+  replay->holes = drawing->holes ? _giza_holes_create (drawing) : NULL;
+  replay->next = _giza_find_first_seen (drawing);
+}
 
-  for (i = _giza_find_first_seen (drawing); i < drawing->nsteps; i++)
+/**
+ * Draws the next part and returns the number of marks in it, as _giza_count_marks counts
+ * them. The part ends with the step that completes the number asked for, or with the list.
+ */
+int
+_giza_replay_part (giza_replay_t *replay, cairo_t *context, int most)
+{
+  const giza_drawing_t *drawing = replay->drawing;
+  giza_holes_t *holes = replay->holes;
+  int nmarks = 0;
+
+  while (replay->next < drawing->nsteps && nmarks < most)
     {
+      const int i = replay->next++;
       const giza_step_t *step = &drawing->steps[i];
 
       if ((holes && _giza_holes_pass (holes, i))
@@ -1302,6 +1312,32 @@ _giza_drawing_replay (const giza_drawing_t *drawing, cairo_t *context)
       _giza_use_pen (context, step->pen);
       _giza_replay_step (context, step);
       cairo_restore (context);
+      nmarks += _giza_count_marks (step);
     }
-  _giza_holes_destroy (holes);
+  return nmarks;
+}
+
+void
+_giza_replay_end (giza_replay_t *replay)
+{
+  _giza_holes_destroy (replay->holes);
+}
+
+/**
+ * Draws the steps of a list with a context, whose matrix gives the place and size of a
+ * unit of the device that they come from. The context is left as it was, but without
+ * a path.
+ *
+ * If the list has holes (giza-drawing-holes.c) each step is drawn without the parts that
+ * are in one of a later step, and nothing is drawn for the hole itself or to clear the
+ * page. Without memory for the holes their areas are painted.
+ */
+void
+_giza_drawing_replay (const giza_drawing_t *drawing, cairo_t *context)
+{
+  giza_replay_t replay;
+
+  _giza_replay_start (&replay, drawing);
+  _giza_replay_part (&replay, context, INT_MAX);
+  _giza_replay_end (&replay);
 }

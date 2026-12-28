@@ -173,4 +173,15 @@ int  _giza_holes_pass (giza_holes_t *holes, int step);  /* whether this step is 
 void _giza_holes_clip (giza_holes_t *holes, int step, cairo_t *context);
 void _giza_holes_destroy (giza_holes_t *holes);         /* can be NULL */
 
+/* A drawing that is drawn in parts, each with a context of its own. They are those of
+ * _giza_drawing_replay when they are painted one over the other. */
+typedef struct {
+  const giza_drawing_t *drawing;
+  giza_holes_t *holes;
+  int next;                /* the step that the next part starts with */
+} giza_replay_t;
+void _giza_replay_start (giza_replay_t *replay, const giza_drawing_t *drawing);
+int  _giza_replay_part (giza_replay_t *replay, cairo_t *context, int most);  /* marks in it */
+void _giza_replay_end (giza_replay_t *replay);
+
 #endif

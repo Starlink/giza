@@ -8,6 +8,7 @@
 #include "giza-private.h"
 #include "giza-drawing-private.h"
 
+#include <cairo/cairo-svg.h>
 #include <cpgplot.h>
 #include <giza.h>
 #include <math.h>
@@ -46,6 +47,9 @@
 
 /* Boxes that each are partly outside of all others */
 #define NSTAIRS 1500
+
+/* An SVG page is painted in parts of 1000 marks. Some of these are hidden by the holes. */
+#define NMARKS 3500
 
 static const float tr[6] = { 0.f, 1.f, 0.f, 0.f, 0.f, 1.f };
 
@@ -959,6 +963,213 @@ check_stairs (const char *device)
   CHECK ((double) (clock () - start) / CLOCKS_PER_SEC < 4. * TIME_LIMIT);
 }
 
+/* Markers all over the page, and among them areas and lines that can be seen through, an
+ * image, and text. The holes are in the marks of the parts before them too. */
+static void
+draw_marks (void)
+{
+  unsigned int place = 1;
+  int i;
+
+  giza_set_colour_representation_alpha (14, 0.9, 0.2, 0.1, 0.4);
+  giza_set_colour_representation_alpha (15, 0.1, 0.3, 0.9, 0.6);
+  for (i = 0; i < NMARKS; i++)
+    {
+      float x, y;
+
+      place = place * 69069u + 1u;
+      x = (float) (place >> 16) / 65536.f;
+      place = place * 69069u + 1u;
+      y = (float) (place >> 16) / 65536.f;
+
+      if (i % 90 == 0)
+        fill_box (14 + i % 4 / 2, x, x + 0.15f, y, y + 0.1f);
+      if (i % 700 == 300)
+        {
+          cpgsvp (0.2f + 0.0001f * (float) i, 0.4f + 0.0001f * (float) i, 0.3f, 0.6f);
+          draw_image ();
+          cpgsvp (0.1f, 0.9f, 0.1f, 0.9f);
+        }
+      if (i == 1500)
+        fill_rotated_box (0, 0.3f, 0.7f, 0.5f, 0.3f, 20.f);
+      if (i == 2300)
+        fill_rotated_box (0, 0.6f, 0.4f, 0.4f, 0.6f, -35.f);
+
+      cpgsci (1 + i % 15);
+      cpgslw (1 + i % 7);
+      if (i % 50 == 0)
+        cpgptxt (x, y, (float) (i % 360), 0.5f, "Part \\fr\\ga\\u2");
+      else if (i % 11 == 0)
+        draw_line (x, y, y, x);
+      else
+        cpgpt1 (x, y, i % 31);
+    }
+}
+
+static int
+compare_strings (const void *a, const void *b)
+{
+  return strcmp (*(const char *const *) a, *(const char *const *) b);
+}
+
+/* The paths in an SVG file, sorted, of which there are npaths. The text of the file is
+ * changed. */
+static char **
+get_paths (char *svg, int npaths)
+{
+  char **paths = calloc ((size_t) npaths + 1, sizeof (*paths));
+  char *at = svg;
+  int i;
+
+  for (i = 0; paths && i < npaths && (at = strstr (at, " d=\"")) != NULL; i++)
+    {
+      paths[i] = at + 4;
+      at = strchr (paths[i], '"');
+      *at++ = '\0';
+    }
+  if (!paths || i < npaths)
+    {
+      free (paths);
+      return NULL;
+    }
+  qsort (paths, (size_t) npaths, sizeof (*paths), compare_strings);
+  return paths;
+}
+
+/* Whether two SVG files have the same paths, in any order, as those that others refer to
+ * come before them. The text of the files is changed. */
+static int
+have_same_paths (char *a, char *b)
+{
+  const int npaths = count (a, "<path ");
+  char **first, **second;
+  int i, same = 0;
+
+  if (npaths != count (b, "<path "))
+    return 0;
+  first = get_paths (a, npaths);
+  second = get_paths (b, npaths);
+  if (first && second)
+    for (i = 0, same = 1; i < npaths && same; i++)
+      same = strcmp (first[i], second[i]) == 0;
+  free (first);
+  free (second);
+  return same;
+}
+
+/* The largest difference between two images in any of their bytes */
+static int
+largest_difference (cairo_surface_t *a, cairo_surface_t *b)
+{
+  const int size =
+    cairo_image_surface_get_stride (a) * cairo_image_surface_get_height (a);
+  const unsigned char *p = cairo_image_surface_get_data (a);
+  const unsigned char *q = cairo_image_surface_get_data (b);
+  int i, largest = 0;
+
+  for (i = 0; i < size; i++)
+    largest = MAX (largest, abs (p[i] - q[i]));
+  return largest;
+}
+
+/* Draw the steps of the current device on a clear image in parts of some number of marks */
+static cairo_surface_t *
+replay_parts (int most)
+{
+  const double scale = PIXELS_PER_INCH / UNITS_PER_INCH;
+  cairo_surface_t *image = new_image ();
+  giza_replay_t replay;
+
+  _giza_replay_start (&replay, Dev[id].drawing);
+  do
+    {
+      cairo_t *context = cairo_create (image);
+
+      cairo_scale (context, scale, scale);
+      _giza_replay_part (&replay, context, most);
+      CHECK (cairo_status (context) == CAIRO_STATUS_SUCCESS);
+      cairo_destroy (context);
+    }
+  while (replay.next < length ());
+  _giza_replay_end (&replay);
+  cairo_surface_flush (image);
+  return image;
+}
+
+/* A white image that a page can be painted on as on a file */
+static cairo_surface_t *
+new_paper (void)
+{
+  const double scale = PIXELS_PER_INCH / 72.;
+  cairo_surface_t *image = new_image ();
+  cairo_t *context = cairo_create (image);
+
+  cairo_set_source_rgb (context, 1., 1., 1.);
+  cairo_paint (context);
+  cairo_destroy (context);
+  cairo_surface_set_device_scale (image, scale, scale);
+  return image;
+}
+
+/* An SVG page with many marks is painted in parts. It is the same as one that is painted
+ * from a single recording, and its file has no more in it that could be drawn. */
+static void
+check_parts (void)
+{
+  const giza_page_t *page;
+  cairo_surface_t *recording, *file, *whole, *parts;
+  char *svg, *whole_svg;
+  double width, height;
+  cairo_t *context;
+
+  open_device ("parts.svg/SVG");
+  page = &Dev[id].page;
+  draw_marks ();
+  _giza_drawing_prune (Dev[id].drawing);
+  CHECK (length () > 3000);
+
+  whole = replay (0);
+  parts = replay_parts (1000);
+  CHECK (largest_difference (whole, parts) == 0);
+  cairo_surface_destroy (whole);
+  cairo_surface_destroy (parts);
+
+  recording = _giza_page_begin (page);
+  context = cairo_create (recording);
+  _giza_drawing_replay (Dev[id].drawing, context);
+  cairo_destroy (context);
+
+  /* cairo makes an image of each recording to paint it on another one, so that pixels which
+   * are partly covered are rounded once more. That is not so in a file. */
+  whole = new_paper ();
+  _giza_page_paint (page, recording, whole);
+  parts = new_paper ();
+  CHECK (_giza_page_paint_parts (page, Dev[id].drawing, parts) == CAIRO_STATUS_SUCCESS);
+  cairo_surface_flush (whole);
+  cairo_surface_flush (parts);
+  CHECK (largest_difference (whole, parts) <= 4);
+  cairo_surface_destroy (whole);
+  cairo_surface_destroy (parts);
+
+  _giza_page_file_size (page, &width, &height);
+  file = cairo_svg_surface_create ("whole.svg", width, height);
+#if CAIRO_VERSION >= CAIRO_VERSION_ENCODE(1, 16, 0)
+  cairo_svg_surface_set_document_unit (file, CAIRO_SVG_UNIT_PT);
+#endif
+  _giza_page_paint (page, recording, file);
+  cairo_surface_destroy (file);
+  cairo_surface_finish (recording);
+  cairo_surface_destroy (recording);
+  cpgclos ();
+
+  svg = slurp ("parts.svg");
+  whole_svg = slurp ("whole.svg");
+  CHECK (svg && count (svg, "<image ") == count (whole_svg, "<image "));
+  CHECK (svg && whole_svg && have_same_paths (svg, whole_svg));
+  free (svg);
+  free (whole_svg);
+}
+
 /* PostScript has no holes. What is erased is removed there too. */
 static void
 check_postscript (void)
@@ -1027,5 +1238,6 @@ main (void)
       check_stairs (device);
     }
   check_postscript ();
+  check_parts ();
   return failures > 0;
 }

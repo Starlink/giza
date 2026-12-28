@@ -311,7 +311,8 @@ write_bytes (void *closure, const unsigned char *data, unsigned int length)
   return CAIRO_STATUS_SUCCESS;
 }
 
-/* The file that cairo writes with the steps of a page, from a recording as on a device */
+/* The file that cairo writes with the steps of a page, from a recording for PDF, and for SVG
+ * in parts, as a device does with many marks */
 static bytes_t
 write_page (int type, const giza_saved_page_t *page)
 {
@@ -325,17 +326,21 @@ write_page (int type, const giza_saved_page_t *page)
   paper.width = page->width;
   paper.height = page->height;
   paper.units_per_inch = UNITS_PER_INCH;
+  _giza_page_file_size (&paper, &width, &height);
+  if (type == GIZA_DEVICE_SVG)
+    {
+      surface = cairo_svg_surface_create_for_stream (write_bytes, &file, width, height);
+      _giza_page_paint_parts (&paper, page->drawing, surface);
+      cairo_surface_destroy (surface);
+      return file;
+    }
+
   recording = _giza_page_begin (&paper);
   context = cairo_create (recording);
   _giza_drawing_replay (page->drawing, context);
   cairo_destroy (context);
-
-  _giza_page_file_size (&paper, &width, &height);
-  surface = type == GIZA_DEVICE_PDF
-    ? cairo_pdf_surface_create_for_stream (write_bytes, &file, width, height)
-    : cairo_svg_surface_create_for_stream (write_bytes, &file, width, height);
-  if (type == GIZA_DEVICE_PDF)
-    cairo_pdf_surface_restrict_to_version (surface, CAIRO_PDF_VERSION_1_4);
+  surface = cairo_pdf_surface_create_for_stream (write_bytes, &file, width, height);
+  cairo_pdf_surface_restrict_to_version (surface, CAIRO_PDF_VERSION_1_4);
   _giza_page_paint (&paper, recording, surface);
   cairo_surface_destroy (surface);
   cairo_surface_finish (recording);
