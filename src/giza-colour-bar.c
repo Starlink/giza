@@ -50,6 +50,37 @@ _giza_label_is_blank (const char *label)
   return 1;
 }
 
+/* Draws the colors of the bar, which has some samples along it and one across. The
+ * window is that of pgwedg.f, in which sample i, counted from 1, is at i.
+ *
+ * On PGPLOT's pages it is drawn as pgwedg.f does with PGIMAG and PGGRAY: each sample is an
+ * area in one color with its place in the middle, and a gray bar is a negative one if
+ * valMax, which is the foreground level, is less than valMin. In Giza's own style the
+ * colors go on beyond the samples and from one to the next. */
+static void
+_giza_draw_samples (int nx, int ny, const double *sample, double valMin, double valMax,
+                    int greyscale)
+{
+  const double affine[6] = { 1.0, 0.0, 0.0, 1.0, 0.0, 0.0 };
+  const double centered[6] = { 1.0, 0.0, 0.0, 1.0, 0.5, 0.5 };
+
+  if (Dev[id].page.units_per_inch > 0.)
+    {
+      if (greyscale)
+        giza_render_gray_shade (nx, ny, sample, 0, nx - 1, 0, ny - 1, valMax, valMin,
+                                GIZA_EXTEND_NONE, GIZA_FILTER_NEAREST, centered);
+      else
+        giza_render (nx, ny, sample, 0, nx - 1, 0, ny - 1, valMin, valMax,
+                     GIZA_EXTEND_NONE, GIZA_FILTER_NEAREST, centered);
+    }
+  else if (greyscale)
+    giza_render_gray (nx, ny, sample, 0, nx - 1, 0, ny - 1, valMin, valMax,
+                      GIZA_EXTEND_PAD, GIZA_FILTER_DEFAULT, affine);
+  else
+    giza_render (nx, ny, sample, 0, nx - 1, 0, ny - 1, valMin, valMax,
+                 GIZA_EXTEND_PAD, GIZA_FILTER_DEFAULT, affine);
+}
+
 /**
  * Drawing: giza_colour_bar
  *
@@ -84,7 +115,6 @@ giza_colour_bar (const char *side, double disp, double width,
   int i;
   int bottom = 0, top = 0, left = 0, right = 0;
   int greyscale = 0;
-  double affine[6] = { 1.0, 0.0, 0.0, 1.0, 0.0, 0.0 };
 
   if (!_giza_check_device_ready ("giza_colour_bar"))
     return;
@@ -154,12 +184,7 @@ giza_colour_bar (const char *side, double disp, double width,
 
       giza_set_viewport (wedge_xmin, wedge_xmax, wedge_ymin, wedge_ymax);
       giza_set_window (1.0, (double) npixwedg, ramp_band_inner, ramp_band_outer);
-      if (greyscale)
-        giza_render_gray (npixwedg, 1, sample, 0, npixwedg - 1, 0, 0, valMin, valMax,
-                         GIZA_EXTEND_PAD, GIZA_FILTER_DEFAULT, affine);
-      else
-        giza_render (npixwedg, 1, sample, 0, npixwedg - 1, 0, 0, valMin, valMax,
-                     GIZA_EXTEND_PAD, GIZA_FILTER_DEFAULT, affine);
+      _giza_draw_samples (npixwedg, 1, sample, valMin, valMax, greyscale);
 
       giza_set_window (vmin, vmax, 0.0, 1.0);
       if (bottom)
@@ -185,12 +210,7 @@ giza_colour_bar (const char *side, double disp, double width,
 
       giza_set_viewport (wedge_xmin, wedge_xmax, wedge_ymin, wedge_ymax);
       giza_set_window (ramp_band_inner, ramp_band_outer, 1.0, (double) npixwedg);
-      if (greyscale)
-        giza_render_gray (1, npixwedg, sample, 0, 0, 0, npixwedg - 1, valMin, valMax,
-                         GIZA_EXTEND_PAD, GIZA_FILTER_DEFAULT, affine);
-      else
-        giza_render (1, npixwedg, sample, 0, 0, 0, npixwedg - 1, valMin, valMax,
-                     GIZA_EXTEND_PAD, GIZA_FILTER_DEFAULT, affine);
+      _giza_draw_samples (1, npixwedg, sample, valMin, valMax, greyscale);
 
       giza_set_window (0.0, 1.0, vmin, vmax);
       if (left)
