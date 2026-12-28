@@ -53,7 +53,7 @@
 
 /* internal font cache actions */
 void          _giza_cache_release_font(giza_font_t*);
-cairo_font_face_t* _giza_resolve_font(const char*, cairo_font_slant_t, cairo_font_weight_t);
+cairo_font_face_t* _giza_resolve_font(const char*, cairo_font_slant_t, cairo_font_weight_t, int*);
 
 #define MEASURED_SIZE 1000.
 
@@ -389,8 +389,9 @@ static cairo_text_extents_t
 _giza_measure_family (const char *family)
 {
   cairo_text_extents_t extents = { 0., 0., 0., 0., 0., 0. };
-  cairo_font_face_t *face =
-    _giza_resolve_font (family, CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
+  int from_file;
+  cairo_font_face_t *face = _giza_resolve_font (family, CAIRO_FONT_SLANT_NORMAL,
+                                                CAIRO_FONT_WEIGHT_NORMAL, &from_file);
 
   if (face)
     {
@@ -680,16 +681,70 @@ _giza_destroy_ft_face(void *data)
 }
 #endif
 
+#ifdef GIZA_HAS_FC_FONT
+/* What fontconfig is asked for to find a font, or NULL if there is no memory */
+static FcPattern *
+_giza_make_pattern (const char *family, cairo_font_slant_t slant, cairo_font_weight_t weight)
+{
+  return FcPatternBuild (NULL, FC_FAMILY, FcTypeString, family, FC_SLANT, FcTypeInteger,
+                         slant == CAIRO_FONT_SLANT_ITALIC ? FC_SLANT_ITALIC
+                         : slant == CAIRO_FONT_SLANT_OBLIQUE ? FC_SLANT_OBLIQUE
+                         : FC_SLANT_ROMAN,
+                         FC_WEIGHT, FcTypeInteger,
+                         weight == CAIRO_FONT_WEIGHT_BOLD ? FC_WEIGHT_BOLD : FC_WEIGHT_NORMAL,
+                         (char *) NULL);
+}
+#endif
+
+int
+_giza_has_outlines (const char *family, cairo_font_slant_t slant, cairo_font_weight_t weight)
+{
+#ifdef GIZA_HAS_FC_FONT
+  FcPattern *search = _giza_make_pattern (family, slant, weight);
+  FcPattern *found = NULL;
+  FcResult result;
+  FcBool is_scalable = FcTrue, is_coloured = FcFalse;
+
+  /* what cairo does to find it */
+  if (search && FcConfigSubstitute (NULL, search, FcMatchPattern))
+    {
+      FcDefaultSubstitute (search);
+      found = FcFontMatch (NULL, search, &result);
+    }
+  if (found)
+    {
+      FcPatternGetBool (found, FC_SCALABLE, 0, &is_scalable);
+#ifdef FC_COLOR
+      FcPatternGetBool (found, FC_COLOR, 0, &is_coloured);
+#endif
+      FcPatternDestroy (found);
+    }
+  if (search)
+    FcPatternDestroy (search);
+  return is_scalable && !is_coloured;
+#else
+  (void) family;
+  (void) slant;
+  (void) weight;
+  return 1;
+#endif
+}
+
 /*
  * Attempt to load the specified font, using FT or FontConfig -
- * whichever is enabled and works */
+ * whichever is enabled and works. If from_file is NULL, the font is not
+ * taken for the name of a file, and otherwise it says whether it is one */
 cairo_font_face_t*
-_giza_resolve_font(const char* font, cairo_font_slant_t slant, cairo_font_weight_t weight)
+_giza_resolve_font(const char* font, cairo_font_slant_t slant, cairo_font_weight_t weight,
+                   int* from_file)
 {
     /* for error reporting, keep track of which mechanisms were tried to get the font*/
     char               tried[128] = {0,};
     /* The new font, if any */
     cairo_font_face_t* newFont = NULL;
+
+    if( from_file )
+        *from_file = 0;
 
 #ifdef GIZA_HAS_FT_FONT
     /* Attempt one: try FreeType font.
@@ -707,7 +762,7 @@ _giza_resolve_font(const char* font, cairo_font_slant_t slant, cairo_font_weight
     }
 
     /* If FT Library was initialized we may ask it to get the font */
-    if( ftInitOk ) {
+    if( ftInitOk && from_file ) {
         FT_Face newFace;
         if( FT_New_Face(ft_library, font, 0, &newFace)==0 ) {
             /* Can we make a font out of that one? */
@@ -715,6 +770,7 @@ _giza_resolve_font(const char* font, cairo_font_slant_t slant, cairo_font_weight
                 /* tie the lifetime of the FT_Face object to the
                  * cairo font object as per cairo documentation */
                 cairo_font_face_set_user_data(newFont, &key, newFace, _giza_destroy_ft_face);
+                *from_file = 1;
             } else {
                 /* We got a FT_Face but not a cairo font */
                 _giza_error("giza_set_font", "FT_Face succeeded for font %s but cairo_font_face_create_for_ft failed", font);
@@ -746,12 +802,7 @@ _giza_resolve_font(const char* font, cairo_font_slant_t slant, cairo_font_weight
 
     if( fcInitOk && newFont==NULL ) {
         /* See if we can load the requested font through FontConfig */
-        FcPattern*  search = FcPatternBuild(0, FC_FAMILY, FcTypeString , font,
-                                               FC_SLANT,  FcTypeInteger, (slant==CAIRO_FONT_SLANT_ITALIC ? FC_SLANT_ITALIC :
-                                                                          slant==CAIRO_FONT_SLANT_OBLIQUE ? FC_SLANT_OBLIQUE : FC_SLANT_ROMAN),
-                                               FC_WEIGHT, FcTypeInteger, (weight==CAIRO_FONT_WEIGHT_BOLD ? FC_WEIGHT_BOLD  : FC_WEIGHT_NORMAL),
-                                               (char *)0 /* sentinel to stop parsing fields */
-                                            );
+        FcPattern*  search = _giza_make_pattern(font, slant, weight);
         if( search ) {
             /* FontConfig yielded a result. Great. */
             if( (newFont=cairo_ft_font_face_create_for_pattern(search))==NULL )
@@ -800,23 +851,26 @@ static giza_font_cache_element_t*   _giza_font_cache = NULL;
  * -family: name of the font, assume already tested for non-NULL-ness
  * -slant:  the requested slant of the font
  * -weigth: the requested weight of the font
+ * -system_only: the family is not taken for the name of a file
  */
-giza_font_t*
-_giza_cache_get_font(const char* family, cairo_font_slant_t slant, cairo_font_weight_t weight)
+static giza_font_t*
+_giza_cache_find_font(const char* family, cairo_font_slant_t slant, cairo_font_weight_t weight, int system_only)
 {
     giza_font_cache_element_t*  cur;
+    int                         from_file = 0;
 
     /* Check if we already have this one */
     for(cur = _giza_font_cache; cur!=NULL; cur = cur->next)
         /* case insensitive font family check */
-        if( strcasecmp(cur->font.family, family)==0 && cur->font.slant==slant && cur->font.weight==weight )
+        if( strcasecmp(cur->font.family, family)==0 && cur->font.slant==slant && cur->font.weight==weight &&
+            !(system_only ? cur->font.from_file : cur->font.system_only) )
             break;
     if( cur!=NULL )
         return &cur->font;
 
     /* If we didn't find it, let's add one.
        Let cairo create a new font face */
-    cairo_font_face_t*  newFont = _giza_resolve_font(family, slant, weight);
+    cairo_font_face_t*  newFont = _giza_resolve_font(family, slant, weight, system_only ? NULL : &from_file);
     if( newFont==NULL ) {
         _giza_error("_giza_cache_get_font", "Failed to load font (family=%s, slant=%d, weight=%d)", family, slant, weight);
         return NULL;
@@ -880,6 +934,8 @@ _giza_cache_get_font(const char* family, cairo_font_slant_t slant, cairo_font_we
     newEntry->font.weight   = weight;
     newEntry->font.refCount = 1;              /* This will keep the fonts in memory 'for ever' */
     newEntry->font.font     = newFont;
+    newEntry->font.from_file   = from_file;
+    newEntry->font.system_only = system_only;
 
     if( newEntry->font.family==NULL ) {
         _giza_error("_giza_cache_get_font", "Out of memory copying font family into cache");
@@ -897,6 +953,18 @@ _giza_cache_get_font(const char* family, cairo_font_slant_t slant, cairo_font_we
     _giza_font_cache = newEntry;
 
     return &newEntry->font;
+}
+
+giza_font_t*
+_giza_cache_get_font(const char* family, cairo_font_slant_t slant, cairo_font_weight_t weight)
+{
+    return _giza_cache_find_font(family, slant, weight, 0);
+}
+
+giza_font_t*
+_giza_cache_get_font_again(const char* family, cairo_font_slant_t slant, cairo_font_weight_t weight, int from_file)
+{
+    return _giza_cache_find_font(family, slant, weight, !from_file);
 }
 
 

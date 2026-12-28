@@ -36,6 +36,10 @@ int _giza_next_pgplot_token (giza_pgplot_reader_t *reader);
 /* Whether psdriv.f draws a string when there is a print family */
 int _giza_text_is_for_psdriv (const char *text);
 
+/* The size in bytes of the character in UTF-8 at the start of a string, or 0 if there is none
+ * that Cairo accepts */
+int _giza_utf8_size (const char *text);
+
 /* A copy of a string in which each byte that is not part of a character in UTF-8 is the
  * character that these rules make of it. The caller frees it. It is NULL if there are no such
  * bytes, or no memory. */

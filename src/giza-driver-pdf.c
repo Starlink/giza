@@ -56,9 +56,12 @@ _giza_paint_page_pdf (void)
       _giza_next_page_filename (name, sizeof (name));
       Dev[id].file = _giza_create_output_surface (name, cairo_pdf_surface_create_for_stream,
                                                   width, height);
+      /* a list can be added to a file of this version, whose table of objects is text */
+      cairo_pdf_surface_restrict_to_version (Dev[id].file, CAIRO_PDF_VERSION_1_4);
     }
 
   _giza_page_paint (page, Dev[id].surface, Dev[id].file);
+  _giza_save_page ();
   cairo_surface_show_page (Dev[id].file);
 }
 

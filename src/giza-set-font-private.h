@@ -26,6 +26,15 @@
  * there is no memory. */
 giza_font_t *_giza_cache_get_font (const char *family, cairo_font_slant_t slant,
                                    cairo_font_weight_t weight);
+/* The same for text that is drawn again, which does not have to be that of this program. It
+ * only has a font from a file if that is so for the program that wrote it. */
+giza_font_t *_giza_cache_get_font_again (const char *family, cairo_font_slant_t slant,
+                                         cairo_font_weight_t weight, int from_file);
+
+/* Whether the font of the system for a family is drawn with outlines in one color. Any other
+ * is an image. */
+int _giza_has_outlines (const char *family, cairo_font_slant_t slant,
+                        cairo_font_weight_t weight);
 void _giza_init_font (void);
 void _giza_free_font (void);
 void _giza_unload_font_cache (void);

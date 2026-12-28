@@ -19,6 +19,7 @@
  */
 
 #include "giza-private.h"
+#include "giza-drawing-file-private.h"
 #include "giza-io-private.h"
 #include "giza-output-file-private.h"
 #include <errno.h>
@@ -38,6 +39,7 @@ struct giza_output
   unsigned char *held;
   size_t length, size;           /* of what is held, and of the memory for it */
   int error;                     /* errno of the first failure, or 0 */
+  giza_saved_pages_t pages;      /* what is drawn on them, if the file gets a list of that */
 };
 
 /* The first file that could not be written, as "name: reason", or an empty
@@ -287,7 +289,10 @@ static void
 _giza_free_output (void)
 {
   if (Dev[id].output)
-    free (Dev[id].output->held);
+    {
+      free (Dev[id].output->held);
+      _giza_saved_free_pages (&Dev[id].output->pages);
+    }
   free (Dev[id].output);
   Dev[id].output = NULL;
 }
@@ -331,20 +336,61 @@ _giza_rename_output (const char *old_name, const char *name)
 }
 
 /**
+ * Keeps the steps of the current page, which has just been painted on its file, for the
+ * list that the file gets when it is finished. If this is done for one page of a file it has
+ * to be done for each. Without memory for it, or for the steps, the file gets no list.
+ */
+void
+_giza_save_page (void)
+{
+  const giza_saved_page_t page =
+    { Dev[id].page.width, Dev[id].page.height, Dev[id].drawing };
+
+  if (Dev[id].output)
+    _giza_saved_add_page (&Dev[id].output->pages, &page);
+}
+
+/* Adds the list of what is drawn to the file, all of which is held. It is written without
+ * one if this fails. */
+static void
+_giza_add_list (giza_output_t *output)
+{
+  const int error = _giza_saved_put_pages (Dev[id].type, &output->held, &output->length,
+                                           &output->pages);
+
+  if (error)
+    _giza_warning ("giza_close_device", "The file \"%s\" has no list of what is drawn, "
+                   "without which nothing can be added to it: %s", output->name,
+                   error == GIZA_SAVED_TOO_MUCH ? "it could take too much to draw it again"
+                   : error == GIZA_SAVED_FONT_FILE ? "it has text in a font from a file"
+                   : error == GIZA_SAVED_NO_MEMORY
+                   ? cairo_status_to_string (CAIRO_STATUS_NO_MEMORY)
+                   : "it does not have the form that was expected");
+}
+
+/**
  * Finishes and destroys a surface that _giza_create_output_surface has made, and
  * writes its file if asked to. If there already is an error, which for
  * PostScript is so if cairo cannot create its temporary file, a file that is
- * there stays as it is.
+ * there stays as it is. So it does if there is one at the end of a file that gets a list,
+ * as cairo has to complete that before it can be written.
  */
 void
 _giza_finish_output (cairo_surface_t *surface, int is_written)
 {
   giza_output_t *output = Dev[id].output;
+  const int has_list = output->pages.npages > 0;
   cairo_status_t status;
 
+  if (has_list)
+    cairo_surface_finish (surface);
   if (is_written && !output->error
       && cairo_surface_status (surface) == CAIRO_STATUS_SUCCESS)
-    _giza_start_output (output);
+    {
+      if (has_list)
+        _giza_add_list (output);
+      _giza_start_output (output);
+    }
 
   cairo_surface_finish (surface);
   status = cairo_surface_status (surface);

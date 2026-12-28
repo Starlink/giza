@@ -65,7 +65,6 @@ int  _giza_open_paged_device (const char *extension, double width, double height
 void _giza_change_paged_device (void);
 void _giza_end_paged_device (void);
 void _giza_next_page_filename (char *out, int len);
-void _giza_next_page_path (char *out);  /* GIZA_MAX_PATH characters */
 void _giza_finish_page_file (int page_number);
 int _giza_page_is_drawn (void);
 void _giza_default_page_size (double *width, double *height); /* inches */

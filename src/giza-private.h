@@ -80,6 +80,8 @@ typedef struct
   cairo_font_face_t*  font;
   double              capital; /* height of its capital letters at font size 1, 0 until
                                 * measured, and negative if it has none */
+  int                 from_file; /* the family is the name of the file that it is from */
+  int                 system_only; /* it was not looked for whether there is such a file */
 } giza_font_t;
 
 /* The font that was chosen by its number, as PGSCF does. The print fonts are only for

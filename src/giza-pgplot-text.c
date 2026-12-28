@@ -72,9 +72,7 @@ _giza_text_is_pgplot (void)
   return style == GIZA_PAGE_STYLE_PGPLOT;
 }
 
-/* The size in bytes of the character in UTF-8 at the start of a string, or 0 if
- * there is none that Cairo accepts */
-static int
+int
 _giza_utf8_size (const char *text)
 {
   /* the least character that needs each size */

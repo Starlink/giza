@@ -56,6 +56,7 @@ typedef struct {
 typedef struct {
   int references;
   char *family;
+  int from_file;           /* the name is that of a file, which only this program knows */
   cairo_font_slant_t slant;
   cairo_font_weight_t weight;
   cairo_matrix_t matrix;   /* its size and angle */
@@ -148,7 +149,12 @@ void _giza_drawing_replay (const giza_drawing_t *drawing, cairo_t *context);
 /* removes the steps that cannot be seen from a list with holes; returns their number */
 int  _giza_drawing_prune (giza_drawing_t *drawing);
 
-/* Parts of these that giza-drawing.c and giza-drawing-holes.c share */
+/* Parts of these that the files about drawings share */
+void _giza_release_pen (giza_step_pen_t *pen);   /* one step less has it; can be NULL */
+void _giza_release_font (giza_step_font_t *font);
+void _giza_release_path (giza_step_path_t *path);
+void _giza_release_image (giza_step_image_t *image);
+int  _giza_drawing_add (giza_drawing_t *drawing, giza_step_t step);   /* 0: no memory */
 void _giza_clear_step (giza_step_t *step);     /* frees what it has */
 size_t _giza_text_size (const giza_step_t *step);   /* bytes of all pieces */
 int  _giza_same_step (const giza_step_t *a, const giza_step_t *b);
@@ -156,6 +162,9 @@ int  _giza_same_area (const giza_step_t *a, const giza_step_t *b);   /* two fill
 int  _giza_image_is_opaque (cairo_surface_t *pixels);
 int  _giza_drop_erased (giza_drawing_t *drawing);   /* what is before a clear; how many */
 int  _giza_is_blank_clear (const giza_step_t *step);   /* no ink on a page with holes */
+int  _giza_lines_of_curve (double x0, double y0, const cairo_path_data_t *p);   /* number */
+double _giza_pen_radius (const giza_step_pen_t *pen);
+int  _giza_count_marks (const giza_step_t *step);   /* what cairo draws one by one */
 
 /* Where later steps leave holes. It is used while the steps are drawn in their order. */
 typedef struct giza_holes giza_holes_t;

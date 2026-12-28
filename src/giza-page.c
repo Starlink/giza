@@ -427,18 +427,6 @@ _giza_next_page_filename (char *out, int len)
   _giza_page_filename (name, Dev[id].pages + 1, out, len);
 }
 
-/**
- * The path of that file, which has GIZA_MAX_PATH characters
- */
-void
-_giza_next_page_path (char *out)
-{
-  char name[GIZA_MAX_PAGE_NAME];
-
-  _giza_next_page_filename (name, sizeof (name));
-  _giza_output_path (name, out, GIZA_MAX_PATH);
-}
-
 /* Free the surface, and the list of steps if there is one. Cairo's SVG surface does
  * not release its reference to a recording that it has painted, so what the recording
  * holds is freed by finishing it. */

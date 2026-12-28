@@ -38,6 +38,7 @@ typedef cairo_surface_t *(*giza_create_surface_t) (cairo_write_func_t write, voi
                                                    double width, double height);
 cairo_surface_t *_giza_create_output_surface (const char *name, giza_create_surface_t create,
                                               double width, double height);
+void _giza_save_page (void);   /* for the list in the file, after the page is painted */
 void _giza_finish_output (cairo_surface_t *surface, int is_written);
 
 /* The same for the surface of the current device, which is such a one for all of

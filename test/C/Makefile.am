@@ -14,7 +14,7 @@ clean-local:
 		test-ps-font.dir test-box-axes.dir test-first-text.dir \
 		test-cpgvsiz.dir test-output-files.dir test-write-error.dir \
 		test-equal-levels.dir test-drawing-steps.dir \
-		test-line-pieces.dir test-drawing-holes.dir
+		test-line-pieces.dir test-drawing-holes.dir test-drawing-file.dir
 
 if HAVE_OSXCOCOA
 LDADD += ../../src/libgiza-osxcocoa-main.la
@@ -31,7 +31,7 @@ auto_ctests = test-format-number test-giza-round test-glyph-fallback test-pdf te
 	test-histogram test-axis-ends test-save-full test-save-devices \
 	test-query-user test-trim test-cpgshls test-long-prefix \
 	test-pgplot-defaults test-write-error test-equal-levels test-drawing-steps \
-	test-line-pieces test-drawing-holes
+	test-line-pieces test-drawing-holes test-drawing-file
 
 noinst_HEADERS = check.h
 
@@ -74,6 +74,7 @@ test_cpghi2d_LDADD = $(CPGPLOT_LDADD)
 test_cpgscrl_LDADD = $(CPGPLOT_LDADD)
 test_cpgshls_LDADD = $(CPGPLOT_LDADD)
 test_device_names_LDADD = $(CPGPLOT_LDADD)
+test_drawing_file_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_drawing_holes_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_drawing_steps_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_equal_levels_LDADD = $(CPGPLOT_LDADD)

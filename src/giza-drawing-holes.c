@@ -209,17 +209,29 @@ _giza_add_vertex (giza_shape_t *shape, double x, double y, int start)
   vertex->start = start;
 }
 
-/* Adds lines which are close to the curve from the last vertex that has the given points
- * p. A line between two points of a curve, whose parameter differs by h, is not further
- * from it than h * h / 8 times its largest second derivative. */
-static void
-_giza_add_curve (giza_shape_t *shape, double x0, double y0, const cairo_path_data_t *p)
+/**
+ * The number of lines that are close enough to the curve from a point which has the given
+ * points p. A line between two points of a curve, whose parameter differs by h, is not
+ * further from it than h * h / 8 times its largest second derivative.
+ */
+int
+_giza_lines_of_curve (double x0, double y0, const cairo_path_data_t *p)
 {
   const double x1 = p[0].point.x, x2 = p[1].point.x, x3 = p[2].point.x;
   const double y1 = p[0].point.y, y2 = p[1].point.y, y3 = p[2].point.y;
   const double bend = 6. * MAX (hypot (x0 - 2. * x1 + x2, y0 - 2. * y1 + y2),
                                 hypot (x1 - 2. * x2 + x3, y1 - 2. * y2 + y3));
-  const int n = MAX (1, (int) ceil (sqrt (bend / (8. * FLATNESS))));
+
+  return MAX (1, (int) ceil (sqrt (bend / (8. * FLATNESS))));
+}
+
+/* Adds these lines for a curve from the last vertex */
+static void
+_giza_add_curve (giza_shape_t *shape, double x0, double y0, const cairo_path_data_t *p)
+{
+  const double x1 = p[0].point.x, x2 = p[1].point.x, x3 = p[2].point.x;
+  const double y1 = p[0].point.y, y2 = p[1].point.y, y3 = p[2].point.y;
+  const int n = _giza_lines_of_curve (x0, y0, p);
   int i;
 
   for (i = 1; i < n; i++)
@@ -319,8 +331,10 @@ _giza_find_box (const giza_shape_t *shape)
   return box;
 }
 
-/* The furthest that a line reaches from its path */
-static double
+/**
+ * The furthest that a line reaches from its path
+ */
+double
 _giza_pen_radius (const giza_step_pen_t *pen)
 {
   const cairo_matrix_t *m = &pen->matrix;
@@ -341,7 +355,8 @@ _giza_pen_radius (const giza_step_pen_t *pen)
 static cairo_scaled_font_t *
 _giza_measuring_font (giza_holes_t *holes, const giza_step_font_t *font)
 {
-  const giza_font_t *known = _giza_cache_get_font (font->family, font->slant, font->weight);
+  const giza_font_t *known =
+    _giza_cache_get_font_again (font->family, font->slant, font->weight, font->from_file);
   cairo_font_options_t *options;
   cairo_matrix_t size, unit;
 

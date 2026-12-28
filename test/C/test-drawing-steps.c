@@ -7,6 +7,7 @@
 #include "giza-private.h"
 #include "giza-colour-private.h"
 #include "giza-drawing-private.h"
+#include "giza-transforms-private.h"
 
 #include <cpgplot.h>
 #include <giza.h>
@@ -610,6 +611,7 @@ check_many_dashes (const char *device, const char *name)
   int n;
 
   open_device (device);
+  _giza_set_trans (GIZA_TRANS_IDEN);
   for (n = GIZA_MAX_DASHES; n <= GIZA_MAX_DASHES + 1; n++)
     {
       cairo_set_dash (Dev[id].context, dashes, n, 0.);

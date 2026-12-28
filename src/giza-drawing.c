@@ -40,14 +40,14 @@
  *
  *************************************************************/
 
-static void
+void
 _giza_release_pen (giza_step_pen_t *pen)
 {
   if (pen && --pen->references == 0)
     free (pen);
 }
 
-static void
+void
 _giza_release_font (giza_step_font_t *font)
 {
   if (!font || --font->references > 0)
@@ -57,7 +57,7 @@ _giza_release_font (giza_step_font_t *font)
   free (font);
 }
 
-static void
+void
 _giza_release_path (giza_step_path_t *path)
 {
   if (!path || --path->references > 0)
@@ -67,7 +67,7 @@ _giza_release_path (giza_step_path_t *path)
   free (path);
 }
 
-static void
+void
 _giza_release_image (giza_step_image_t *image)
 {
   if (!image || --image->references > 0)
@@ -166,7 +166,8 @@ _giza_same_font (const giza_step_font_t *a, const giza_step_font_t *b)
 {
   return a == b
     || (a && b && strcmp (a->family, b->family) == 0 && a->slant == b->slant
-        && a->weight == b->weight && _giza_same_matrix (&a->matrix, &b->matrix));
+        && a->weight == b->weight && a->from_file == b->from_file
+        && _giza_same_matrix (&a->matrix, &b->matrix));
 }
 
 static int
@@ -300,6 +301,30 @@ _giza_last_step (void)
   return drawing->nsteps > 0 ? &drawing->steps[drawing->nsteps - 1] : NULL;
 }
 
+/**
+ * Puts a step at the end of a drawing, which then has what the step has. Returns 0 if there
+ * is no memory for it, and then what it has is freed.
+ */
+int
+_giza_drawing_add (giza_drawing_t *drawing, giza_step_t step)
+{
+  if (drawing->nsteps == drawing->size)
+    {
+      const int size = drawing->size > 0 ? 2 * drawing->size : 64;
+      giza_step_t *steps = realloc (drawing->steps, (size_t) size * sizeof (*steps));
+
+      if (!steps)
+        {
+          _giza_clear_step (&step);
+          return 0;
+        }
+      drawing->steps = steps;
+      drawing->size = size;
+    }
+  drawing->steps[drawing->nsteps++] = step;
+  return 1;
+}
+
 /* Puts a step at the end of the current list, which then owns what the step has.
  * It is drawn with the pen of the current context. */
 static void
@@ -321,25 +346,10 @@ _giza_add_step (giza_step_t step)
         *step.pen = pen;
     }
 
-  if (step.pen && drawing->nsteps == drawing->size)
-    {
-      const int size = drawing->size > 0 ? 2 * drawing->size : 64;
-      giza_step_t *steps = realloc (drawing->steps, (size_t) size * sizeof (*steps));
-
-      if (steps)
-        {
-          drawing->steps = steps;
-          drawing->size = size;
-        }
-    }
-
-  if (step.pen && drawing->nsteps < drawing->size)
-    drawing->steps[drawing->nsteps++] = step;
-  else
-    {
-      _giza_fail (CAIRO_STATUS_NO_MEMORY);
-      _giza_clear_step (&step);
-    }
+  if (!step.pen)
+    _giza_clear_step (&step);
+  if (!step.pen || !_giza_drawing_add (drawing, step))
+    _giza_fail (CAIRO_STATUS_NO_MEMORY);
 }
 
 /* Puts elements of a path at the end of another, for which there has to be memory */
@@ -668,7 +678,8 @@ _giza_current_font (void)
     return NULL;
 
   cairo_get_font_matrix (Dev[id].context, &matrix);
-  if (font && strcmp (font->family, current->family) == 0 && font->slant == current->slant
+  if (font && strcmp (font->family, current->family) == 0
+      && font->from_file == current->from_file && font->slant == current->slant
       && font->weight == current->weight && _giza_same_matrix (&font->matrix, &matrix))
     {
       font->references++;
@@ -680,6 +691,7 @@ _giza_current_font (void)
     return NULL;
   font->references = 1;
   font->family = strdup (current->family);
+  font->from_file = current->from_file;
   font->slant = current->slant;
   font->weight = current->weight;
   font->matrix = matrix;
@@ -703,6 +715,16 @@ _giza_text_size (const giza_step_t *step)
     return 0;
   last = &step->pieces[step->npieces - 1];
   return (size_t) last->start + (size_t) last->length + 1;
+}
+
+/**
+ * The number of marks in a step, each of which cairo draws by itself: the pieces of a text,
+ * and one for any other step
+ */
+int
+_giza_count_marks (const giza_step_t *step)
+{
+  return step->kind == GIZA_STEP_TEXT ? step->npieces : 1;
 }
 
 /* Puts a piece of text at the end of what a step has. Returns 0 if there is no memory
@@ -1189,7 +1211,8 @@ _giza_replay_text (cairo_t *context, const giza_step_t *step, const cairo_matrix
                    const cairo_matrix_t *matrix)
 {
   const giza_font_t *font =
-    _giza_cache_get_font (step->font->family, step->font->slant, step->font->weight);
+    _giza_cache_get_font_again (step->font->family, step->font->slant, step->font->weight,
+                                step->font->from_file);
   int i;
 
   if (font)

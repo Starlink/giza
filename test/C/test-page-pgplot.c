@@ -470,7 +470,8 @@ check_pages (void)
   open_new ("empty.pdf/PDF");
   cpgpage ();
   cpgclos ();
-  CHECK (count_in ("empty.pdf", "%%EOF") == 1);
+  /* after what cairo writes comes the list of what is drawn */
+  CHECK (count_in ("empty.pdf", "%%EOF") == 2);
 
   open_new ("empty.svg/SVG");
   cpgpage ();

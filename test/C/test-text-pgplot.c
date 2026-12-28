@@ -146,7 +146,8 @@ write_plain (const char *text)
 }
 
 /* Leave out the date of a PostScript file, and the numbers that Cairo gives to
- * surfaces in an SVG file, which count on through the program */
+ * surfaces in an SVG file, which count on through the program. The list of what is drawn
+ * at the end of an SVG file is left out too: it has the places with all of their digits. */
 static void
 normalize (page_t *page)
 {
@@ -158,6 +159,9 @@ normalize (page_t *page)
   while (in < end)
     {
       if (strncmp (in, "%%CreationDate", 14) == 0)
+        while (in < end && *in != '\n')
+          in++;
+      if (strncmp (in, "<metadata><giza:drawing", 23) == 0)
         while (in < end && *in != '\n')
           in++;
       for (i = 0; i < 2; i++)

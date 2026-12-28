@@ -49,12 +49,13 @@ static void
 _giza_paint_page_svg (void)
 {
   const giza_page_t *page = &Dev[id].page;
-  char path[GIZA_MAX_PATH];
+  char name[GIZA_MAX_PAGE_NAME];
   double width, height;
 
   _giza_page_file_size (page, &width, &height);
-  _giza_next_page_path (path);
-  Dev[id].file = cairo_svg_surface_create (path, width, height);
+  _giza_next_page_filename (name, sizeof (name));
+  Dev[id].file = _giza_create_output_surface (name, cairo_svg_surface_create_for_stream,
+                                              width, height);
 #if CAIRO_VERSION >= CAIRO_VERSION_ENCODE(1, 16, 0)
   /* the size is in points, which cairo 1.18 writes as pixels unless told */
   cairo_svg_surface_set_document_unit (Dev[id].file, CAIRO_SVG_UNIT_PT);
@@ -64,6 +65,7 @@ _giza_paint_page_svg (void)
                                          BITMAP_RESOLUTION / GIZA_RECORDED_PER_POINT,
                                          BITMAP_RESOLUTION / GIZA_RECORDED_PER_POINT);
   _giza_page_paint (page, Dev[id].surface, Dev[id].file);
+  _giza_save_page ();
   _giza_finish_page_file (Dev[id].pages + 1);
 }
 
