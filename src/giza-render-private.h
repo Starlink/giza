@@ -22,7 +22,8 @@
  *      Daniel Price <daniel.price@monash.edu> (main contact)
  */
 
-static void _giza_colour_pixel_index_alpha (unsigned char *array, int pixNum, int ci, double alpha);
+static void _giza_colour_pixel_index_alpha (unsigned char *array, uint16_t *indices, int pixNum,
+                                            int ci, double alpha);
 void _giza_render (int sizex, int sizey, const double* data, int i1, int i2,
 	           int j1, int j2, double valMin, double valMax, const double *affine,
                    int transparent, int extend, int filter, const double* datalpha);

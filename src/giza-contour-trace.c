@@ -31,7 +31,9 @@
  * points that remain are on closed lines.
  */
 
+#include "giza-private.h"
 #include "giza-contour-trace-private.h"
+#include "giza-drawing-private.h"
 #include <limits.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -318,11 +320,11 @@ _giza_trace_clear (giza_trace_t *t)
 }
 
 /**
- * Strokes each line in the trace as one path, with the current line style and
- * width of the context, then empties the trace
+ * Strokes each line in the trace as one path on the current device, with its line
+ * style and width, then empties the trace
  */
 void
-_giza_trace_stroke (giza_trace_t *t, cairo_t *context)
+_giza_trace_stroke (giza_trace_t *t)
 {
   int closed, i, n;
 
@@ -334,13 +336,13 @@ _giza_trace_stroke (giza_trace_t *t, cairo_t *context)
 
           _giza_trace_get_point (t, i, &x, &y);
           if (i == 0)
-            cairo_move_to (context, x, y);
+            cairo_move_to (Dev[id].context, x, y);
           else
-            cairo_line_to (context, x, y);
+            cairo_line_to (Dev[id].context, x, y);
         }
       if (closed)
-        cairo_close_path (context);
-      cairo_stroke (context);
+        cairo_close_path (Dev[id].context);
+      _giza_ink_stroke (0);
     }
 
   _giza_trace_clear (t);

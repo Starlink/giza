@@ -15,8 +15,9 @@
  * PGPLOT's pages for PostScript, PDF, SVG and PNG files.
  *
  * What is drawn on such a page is recorded on a surface, in units of 1/1000 inch, and
- * painted on that of the file when the page is complete. The rules for the size of
- * the page and its place on the paper are those of PGPLOT's psdriv.f.
+ * painted on that of the file when the page is complete. For PDF and SVG it is kept as
+ * a list of steps until then (giza-drawing.c), and recorded from that. The rules for
+ * the size of the page and its place on the paper are those of PGPLOT's psdriv.f.
  *
  * A page of a PNG file is drawn directly on its pixels, of which there are 85
  * to the inch, and written when it is complete. The rules are those of
@@ -30,6 +31,7 @@
 #endif
 
 #include "giza-private.h"
+#include "giza-drawing-private.h"
 #include "giza-drivers-private.h"
 #include "giza-io-private.h"
 #include "giza-output-file-private.h"
@@ -224,6 +226,8 @@ _giza_page_init (giza_page_t *page, const giza_device_kind_t *kind,
   memset (page, 0, sizeof (*page));
   page->line_unit_mm = LINE_UNIT_INCHES * MM_PER_INCH;
   page->raster = kind->type == GIZA_DEVICE_PNG;
+  page->listed = kind->type == GIZA_DEVICE_PDF || kind->type == GIZA_DEVICE_VPDF
+    || kind->type == GIZA_DEVICE_SVG || kind->type == GIZA_DEVICE_VSVG;
   if (page->raster)
     {
       page->units_per_inch = PIXELS_PER_INCH;
@@ -440,13 +444,16 @@ _giza_next_page_path (char *out)
   _giza_output_path (name, out, GIZA_MAX_PATH);
 }
 
-/* Cairo's SVG surface does not release its reference to a recording that it
- * has painted, so what the recording holds is freed by finishing it */
+/* Free the surface, and the list of steps if there is one. Cairo's SVG surface does
+ * not release its reference to a recording that it has painted, so what the recording
+ * holds is freed by finishing it. */
 static void
 _giza_free_drawing (void)
 {
   cairo_surface_finish (Dev[id].surface);
   cairo_surface_destroy (Dev[id].surface);
+  _giza_drawing_destroy (Dev[id].drawing);
+  Dev[id].drawing = NULL;
 }
 
 /* Remove the drawing and its context from the device */
@@ -472,6 +479,10 @@ _giza_new_drawing (void)
   page->height = Dev[id].height / page->units_per_inch;
   Dev[id].surface = _giza_page_begin (page);
   Dev[id].context = cairo_create (Dev[id].surface);
+  /* without memory for a list the page is drawn on the surface */
+  if (page->listed)
+    Dev[id].drawing = _giza_drawing_create ();
+  _giza_clip_reset ();
   page->erased = 0;
   _giza_start_page_font ();
 
@@ -506,7 +517,8 @@ _giza_image_is_drawn (cairo_surface_t *image)
 
 /**
  * Whether the current page, which is one of PGPLOT's, has anything on it or has
- * been erased, and so is to be output
+ * been erased, and so is to be output. One from which something is missing is too, so
+ * that the error is reported.
  */
 int
 _giza_page_is_drawn (void)
@@ -517,17 +529,47 @@ _giza_page_is_drawn (void)
     return 1;
   if (Dev[id].page.raster)
     return _giza_image_is_drawn (Dev[id].surface);
+  if (Dev[id].drawing)
+    return Dev[id].drawing->status != CAIRO_STATUS_SUCCESS
+      || _giza_drawing_has_ink (Dev[id].drawing);
 
   cairo_recording_surface_ink_extents (Dev[id].surface, &x, &y, &width, &height);
   return width > 0. || height > 0.;
 }
 
-/* Paint the drawing on the file */
+/* Replace the surface of the device, which has nothing on it, by one on which the
+ * steps are drawn. An error is reported if any of them is missing. */
+static void
+_giza_record_steps (void)
+{
+  cairo_surface_t *surface = _giza_page_begin (&Dev[id].page);
+  cairo_t *context = cairo_create (surface);
+  cairo_status_t status = Dev[id].drawing->status;
+
+  _giza_drawing_replay (Dev[id].drawing, context);
+  if (status == CAIRO_STATUS_SUCCESS)
+    status = cairo_status (context);
+  cairo_destroy (context);
+  cairo_surface_destroy (Dev[id].surface);
+  Dev[id].surface = surface;
+
+  if (status != CAIRO_STATUS_SUCCESS)
+    {
+      char name[GIZA_MAX_PAGE_NAME];
+
+      _giza_paged_device_name (name, sizeof (name));
+      _giza_keep_write_error (name, cairo_status_to_string (status));
+    }
+}
+
+/* Paint the drawing on the file. Nothing more can be drawn on the page. */
 static void
 _giza_paint_page (void)
 {
   giza_page_t *page = &Dev[id].page;
 
+  if (Dev[id].drawing)
+    _giza_record_steps ();
   Dev[id].paint_page ();
   Dev[id].pages++;
   if (!page->raster)

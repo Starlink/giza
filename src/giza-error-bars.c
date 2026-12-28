@@ -23,6 +23,7 @@
  */
 
 #include "giza-private.h"
+#include "giza-drawing-private.h"
 #include "giza-stroke-private.h"
 #include "giza-io-private.h"
 #include "giza-transforms-private.h"
@@ -175,7 +176,7 @@ giza_error_bars (int dir, int n, const double *xpts, const double *ypts, const d
          }
       }
       cairo_close_path(Dev[id].context);
-      cairo_fill(Dev[id].context);
+      _giza_ink_fill (0);
       _giza_stroke ();
       _giza_set_alpha(a);
     }
@@ -310,7 +311,7 @@ giza_error_bars_float (int dir, int n, const float *xpts, const float *ypts, con
          }
       }
       cairo_close_path(Dev[id].context);
-      cairo_fill(Dev[id].context);
+      _giza_ink_fill (0);
       _giza_stroke ();
       _giza_set_alpha(a);
     }

@@ -52,7 +52,6 @@
 
 
 /* internal font cache actions */
-giza_font_t*  _giza_cache_get_font(const char*, cairo_font_slant_t, cairo_font_weight_t);
 void          _giza_cache_release_font(giza_font_t*);
 cairo_font_face_t* _giza_resolve_font(const char*, cairo_font_slant_t, cairo_font_weight_t);
 

@@ -23,6 +23,7 @@
  */
 
 #include "giza-private.h"
+#include "giza-drawing-private.h"
 #include "giza-text-private.h"
 #include "giza-pgplot-text-private.h"
 #include "giza-set-font-private.h"
@@ -66,7 +67,8 @@ giza_ptext (double x, double y, double angle, double just, const char *text)
   double ch;
   giza_get_character_height (&ch);
 
-  cairo_save (Dev[id].context);
+  giza_box_t clip;
+  _giza_save_context (&clip);
 
   /* save the font (can be changed by \rm \fn \fc during text write) */
   giza_saved_font_t font;
@@ -109,7 +111,7 @@ giza_ptext (double x, double y, double angle, double just, const char *text)
   double draw_width = -1., draw_height = -1.;
   _giza_parse_string (text, &draw_width, &draw_height, _giza_action_print);
 
-  cairo_restore (Dev[id].context);
+  _giza_restore_context (&clip);
 
   /* restore font */
   _giza_restore_font (&font);

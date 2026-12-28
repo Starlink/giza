@@ -22,6 +22,10 @@
  *      Daniel Price <daniel.price@monash.edu> (main contact)
  */
 
+/* The font of a family, slant and weight, which is kept for the next time. NULL if
+ * there is no memory. */
+giza_font_t *_giza_cache_get_font (const char *family, cairo_font_slant_t slant,
+                                   cairo_font_weight_t weight);
 void _giza_init_font (void);
 void _giza_free_font (void);
 void _giza_unload_font_cache (void);

@@ -28,6 +28,7 @@
  */
 
 #include "giza-private.h"
+#include "giza-drawing-private.h"
 #include "giza-io-private.h"
 #include "giza-transforms-private.h"
 #include "giza-contour-trace-private.h"
@@ -233,7 +234,7 @@ _giza_draw_contours (const char *source, int sizex, int sizey,
       /* compute what the line style should be */
       newls = (auto_style ? (cont[k] < 0. ? GIZA_LS_SHORT_DASH : GIZA_LS_SOLID) : ls);
       giza_set_line_style (newls);
-      _giza_trace_stroke (trace, Dev[id].context);
+      _giza_trace_stroke (trace);
     }
 
   _giza_trace_free (trace);
@@ -494,7 +495,7 @@ giza_contour_fill (int sizex, int sizey, const double* data, int i1,
         }
     }
 
-  cairo_fill(Dev[id].context);
+  _giza_ink_fill (0);
 
   _giza_set_trans (oldTrans);
   if (!oldBuf) giza_end_buffer ();
@@ -683,7 +684,7 @@ _giza_stroke_between_labels (const giza_trace_t *trace, int npoints, int closed,
 
   if (closed && nlabels == 0)
     cairo_close_path (Dev[id].context);
-  cairo_stroke (Dev[id].context);
+  _giza_ink_stroke (0);
 }
 
 void

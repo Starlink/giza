@@ -24,6 +24,7 @@
 
 #include "giza-transforms-private.h"
 #include "giza-private.h"
+#include "giza-drawing-private.h"
 #include "giza-line-style-private.h"
 #include "giza-stroke-private.h"
 #include <giza.h>
@@ -157,6 +158,6 @@ _giza_stroke (void)
   if (Dev[id].page.raster)
     _giza_stroke_pixels (Dev[id].context);
   else
-    cairo_stroke (Dev[id].context);
+    _giza_ink_stroke (0);
   _giza_set_trans (oldTrans);
 }

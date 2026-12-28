@@ -8,6 +8,7 @@
  */
 #include "check.h"
 #include "giza-private.h"
+#include "giza-drawing-private.h"
 #include "giza-set-font-private.h"
 #include "giza-text-private.h"
 #include "giza-transforms-private.h"
@@ -1045,7 +1046,7 @@ check_giza_characters (void)
                 get_symbol (i, text, character);
                 strcat (all, text);
                 if (plain)
-                  cairo_show_text (Dev[id].context, character);
+                  _giza_ink_text (character);
               }
             cairo_restore (Dev[id].context);
             _giza_set_trans (trans);

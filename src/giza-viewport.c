@@ -23,6 +23,7 @@
  */
 
 #include "giza-private.h"
+#include "giza-drawing-private.h"
 #include "giza-drivers-private.h"
 #include "giza-viewport-private.h"
 #include "giza-io-private.h"
@@ -65,7 +66,7 @@ _giza_apply_viewport (void)
     }
 
   _giza_set_trans (GIZA_TRANS_NORM);
-  cairo_reset_clip (Dev[id].context);
+  _giza_clip_reset ();
 
   cairo_new_path (Dev[id].context);
 
@@ -76,8 +77,7 @@ _giza_apply_viewport (void)
       double x, y, width, height;
 
       _giza_viewport_rectangle (&x, &y, &width, &height);
-      cairo_rectangle (Dev[id].context, x, y, width, height);
-      cairo_clip (Dev[id].context);
+      _giza_clip_rectangle (x, y, width, height);
     }
 
   giza_set_window(Dev[id].Win.xmin,Dev[id].Win.xmax,

@@ -24,11 +24,13 @@
 
 #include "giza-io-private.h"
 #include "giza-private.h"
+#include "giza-drawing-private.h"
 #include "giza-transforms-private.h"
 #include "giza-itf.h"
 #include "giza-render-private.h"
 #include "giza-colour-private.h"
 #include <giza.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
@@ -46,53 +48,18 @@ _giza_clip_to_window (void)
   if (!clip)
     return;
 
-  cairo_rectangle (Dev[id].context,
-                   Dev[id].Win.xmin, Dev[id].Win.ymin,
-                   Dev[id].Win.xmax - Dev[id].Win.xmin,
-                   Dev[id].Win.ymax - Dev[id].Win.ymin);
-  cairo_clip (Dev[id].context);
+  _giza_clip_rectangle (Dev[id].Win.xmin, Dev[id].Win.ymin,
+                        Dev[id].Win.xmax - Dev[id].Win.xmin,
+                        Dev[id].Win.ymax - Dev[id].Win.ymin);
 }
 
-/**
- * Paints an image, one unit to a pixel of it, on the current device.
- *
- * If the background is clear it replaces what is there, so that its pixels in
- * color 0 leave holes. An image which has transparent pixels of its own
- * (see_through) is painted over what is there, as on any other device.
- */
-static void
-_giza_paint_image (cairo_surface_t *image, cairo_extend_t extend,
-                   cairo_filter_t filter, int see_through)
+/* Memory for the color index of each pixel of an image. It is NULL if the current
+ * device does not keep them. */
+static uint16_t *
+_giza_new_indices (int width, int height)
 {
-  cairo_t *context = Dev[id].context;
-  cairo_pattern_t *pattern;
-
-  cairo_set_source_surface (context, image, 0, 0);
-  pattern = cairo_get_source (context);
-  cairo_pattern_set_extend (pattern, extend);
-  cairo_pattern_set_filter (pattern, filter);
-
-  if (_giza_background_is_clear ())
-    cairo_set_operator (context, see_through ? CAIRO_OPERATOR_OVER : CAIRO_OPERATOR_SOURCE);
-
-  if (_giza_background_is_clear () && !see_through && extend == CAIRO_EXTEND_NONE)
-    {
-      /* What is beside the image has to stay as it is, so only the pixels of
-       * the device that are in it are painted. The path, which holds the
-       * position of the pen, is kept. */
-      cairo_path_t *path = cairo_copy_path (context);
-
-      cairo_new_path (context);
-      cairo_rectangle (context, 0., 0., cairo_image_surface_get_width (image),
-                       cairo_image_surface_get_height (image));
-      cairo_set_antialias (context, CAIRO_ANTIALIAS_NONE);
-      cairo_pattern_set_extend (pattern, CAIRO_EXTEND_PAD);
-      cairo_fill (context);
-      cairo_append_path (context, path);
-      cairo_path_destroy (path);
-    }
-  else
-    cairo_paint (context);
+  return Dev[id].drawing
+    ? malloc ((size_t) width * (size_t) height * sizeof (uint16_t)) : NULL;
 }
 
 /**
@@ -204,6 +171,7 @@ _giza_render (int sizex, int sizey, const double* data, int i1, int i2,
     }
 
   unsigned char *pixdata;
+  uint16_t *indices;
   cairo_format_t format = CAIRO_FORMAT_ARGB32;
   cairo_surface_t *pixmap;
   cairo_matrix_t mat;
@@ -222,7 +190,8 @@ _giza_render (int sizex, int sizey, const double* data, int i1, int i2,
   int oldTrans = _giza_get_trans ();
   _giza_set_trans (GIZA_TRANS_WORLD);
 
-  cairo_save (Dev[id].context);
+  giza_box_t clip;
+  _giza_save_context (&clip);
   _giza_clip_to_window ();
 
   cairo_matrix_init (&mat, affine[0], affine[1], affine[2], affine[3],
@@ -239,7 +208,7 @@ _giza_render (int sizex, int sizey, const double* data, int i1, int i2,
   if (!pixdata)
     {
       _giza_warning ("giza_render", "Allocation failed, skipping render.");
-      cairo_restore (Dev[id].context);
+      _giza_restore_context (&clip);
       _giza_set_trans (oldTrans);
       giza_set_colour_index (oldCi);
       return;
@@ -251,6 +220,7 @@ _giza_render (int sizex, int sizey, const double* data, int i1, int i2,
 
   giza_get_colour_index_range(&cimin, &cimax);
   pixnum = 0;
+  indices = _giza_new_indices (width, height);
   /* transparent if-statement is outside loop as optimisation */
   if (transparent==2) {
     if (!datalpha)
@@ -265,7 +235,7 @@ _giza_render (int sizex, int sizey, const double* data, int i1, int i2,
       {
         for (i = i1; i <= i2; i++)
          {
-           _giza_colour_pixel_index_alpha (pixdata, pixnum, itf_idx(data[j*sizex + i], valMin, valMax, cimin, cimax), datalpha[j*sizex + i]);
+           _giza_colour_pixel_index_alpha (pixdata, indices, pixnum, itf_idx(data[j*sizex + i], valMin, valMax, cimin, cimax), datalpha[j*sizex + i]);
            pixnum = pixnum + 1;
          }
       }
@@ -277,7 +247,7 @@ _giza_render (int sizex, int sizey, const double* data, int i1, int i2,
         for (i = i1; i <= i2; i++)
          {
       idx = itf_idx(data[j*sizex + i], valMin, valMax, cimin, cimax);
-           _giza_colour_pixel_index_alpha (pixdata, pixnum, idx, idx==cimin ? 0. : 1.);
+           _giza_colour_pixel_index_alpha (pixdata, indices, pixnum, idx, idx==cimin ? 0. : 1.);
            pixnum = pixnum + 1;
          }
       }
@@ -287,7 +257,7 @@ _giza_render (int sizex, int sizey, const double* data, int i1, int i2,
       {
         for (i = i1; i <= i2; i++)
          {
-           _giza_colour_pixel_index_alpha (pixdata, pixnum, itf_idx(data[j*sizex + i], valMin, valMax, cimin,cimax), 1.);
+           _giza_colour_pixel_index_alpha (pixdata, indices, pixnum, itf_idx(data[j*sizex + i], valMin, valMax, cimin,cimax), 1.);
            pixnum = pixnum + 1;
          }
       }
@@ -298,10 +268,10 @@ _giza_render (int sizex, int sizey, const double* data, int i1, int i2,
                                           width, height, stride);
 
   /* paint the pixmap to the primary surface */
-  _giza_paint_image (pixmap, cairoextendtype, cairofiltertype, transparent);
+  _giza_ink_image (pixmap, indices, cairoextendtype, cairofiltertype, transparent);
 
   /* clean up and restore settings */
-  cairo_restore (Dev[id].context);
+  _giza_restore_context (&clip);
   _giza_set_trans (oldTrans);
   giza_set_colour_index (oldCi);
   cairo_surface_destroy (pixmap);
@@ -393,6 +363,7 @@ _giza_render_float (int sizex, int sizey, const float* data, int i1,
     }
 
   unsigned char *pixdata;
+  uint16_t *indices;
   cairo_format_t format = CAIRO_FORMAT_ARGB32;
   cairo_surface_t *pixmap;
   cairo_matrix_t mat;
@@ -410,7 +381,8 @@ _giza_render_float (int sizex, int sizey, const float* data, int i1,
   int oldTrans = _giza_get_trans ();
   _giza_set_trans (GIZA_TRANS_WORLD);
 
-  cairo_save (Dev[id].context);
+  giza_box_t clip;
+  _giza_save_context (&clip);
   _giza_clip_to_window ();
 
   cairo_matrix_init (&mat, (double) affine[0], (double) affine[1],
@@ -427,7 +399,7 @@ _giza_render_float (int sizex, int sizey, const float* data, int i1,
   if (!pixdata)
     {
       _giza_warning ("giza_render_float", "Allocation failed, skipping render.");
-      cairo_restore (Dev[id].context);
+      _giza_restore_context (&clip);
       _giza_set_trans (oldTrans);
       giza_set_colour_index (oldCi);
       return;
@@ -438,6 +410,7 @@ _giza_render_float (int sizex, int sizey, const float* data, int i1,
 
   giza_get_colour_index_range(&cimin, &cimax);
   pixnum = 0;
+  indices = _giza_new_indices (width, height);
   /* transparent if-statement is outside loop as optimisation */
   if (transparent==2) {
     if (!datalpha)
@@ -451,7 +424,7 @@ _giza_render_float (int sizex, int sizey, const float* data, int i1,
       {
         for (i = i1; i <= i2; i++)
          {
-           _giza_colour_pixel_index_alpha (pixdata, pixnum, itf_idx(data[j*sizex + i], valMin, valMax, cimin, cimax), datalpha[j*sizex + i]);
+           _giza_colour_pixel_index_alpha (pixdata, indices, pixnum, itf_idx(data[j*sizex + i], valMin, valMax, cimin, cimax), datalpha[j*sizex + i]);
            pixnum = pixnum + 1;
          }
       }
@@ -463,7 +436,7 @@ _giza_render_float (int sizex, int sizey, const float* data, int i1,
         for (i = i1; i <= i2; i++)
          {
               idx = itf_idx(data[j*sizex + i], valMin, valMax, cimin, cimax);
-              _giza_colour_pixel_index_alpha (pixdata, pixnum, idx, idx==cimin ? 0. : 1.);
+              _giza_colour_pixel_index_alpha (pixdata, indices, pixnum, idx, idx==cimin ? 0. : 1.);
               pixnum = pixnum + 1;
          }
       }
@@ -473,7 +446,7 @@ _giza_render_float (int sizex, int sizey, const float* data, int i1,
       {
         for (i = i1; i <= i2; i++)
          {
-              _giza_colour_pixel_index_alpha (pixdata, pixnum, itf_idx(data[j*sizex + i], valMin, valMax, cimin, cimax), 1);
+              _giza_colour_pixel_index_alpha (pixdata, indices, pixnum, itf_idx(data[j*sizex + i], valMin, valMax, cimin, cimax), 1);
               pixnum = pixnum + 1;
          }
       }
@@ -482,9 +455,9 @@ _giza_render_float (int sizex, int sizey, const float* data, int i1,
   pixmap = cairo_image_surface_create_for_data (pixdata, format,
                                           width, height, stride);
 
-  _giza_paint_image (pixmap, cairoextendtype, cairofiltertype, transparent);
+  _giza_ink_image (pixmap, indices, cairoextendtype, cairofiltertype, transparent);
 
-  cairo_restore (Dev[id].context);
+  _giza_restore_context (&clip);
   _giza_set_trans (oldTrans);
   giza_set_colour_index (oldCi);
   cairo_surface_destroy (pixmap);
@@ -613,13 +586,18 @@ _giza_clear_pixel (unsigned char *array, int pixNum, int ci)
  *
  * Input:
  *  -array  :- the array in which to store the colour.
+ *  -indices :- that in which to store the colour index, or NULL
  *  -pixnum :- the pixel to be coloured.
- *  -ci     :- the colour index with which to colour the pixel.
+ *  -ci     :- the colour index with which to colour the pixel. If there is no such
+ *             index it is coloured with 1.
  */
 static void
-_giza_colour_pixel_index (unsigned char *array, int pixNum, int ci)
+_giza_colour_pixel_index (unsigned char *array, uint16_t *indices, int pixNum, int ci)
 {
   double r, g, b,alpha;
+  /* as in grpxpx.f */
+  if (ci < GIZA_COLOUR_INDEX_MIN || ci > GIZA_COLOUR_INDEX_MAX) ci = 1;
+  if (indices) indices[pixNum] = (uint16_t) ci;
   if (_giza_clear_pixel (array, pixNum, ci)) return;
   giza_get_colour_representation_alpha(ci, &r, &g, &b, &alpha);
   /* set the alpha */
@@ -636,14 +614,17 @@ _giza_colour_pixel_index (unsigned char *array, int pixNum, int ci)
  *
  * Input:
  *  -array  :- the array in which to store the colour.
+ *  -indices :- that in which to store the colour index, or NULL
  *  -pixnum :- the pixel to be coloured.
  *  -ci     :- the colour index with which to colour the pixel.
  *  -alpha  :- the alpha to use, override what's in the colour table
  */
 static void
-_giza_colour_pixel_index_alpha (unsigned char *array, int pixNum, int ci, double alpha)
+_giza_colour_pixel_index_alpha (unsigned char *array, uint16_t *indices, int pixNum, int ci,
+                                double alpha)
 {
   double r, g, b,dummy;
+  if (indices) indices[pixNum] = (uint16_t) ci;
   if (_giza_clear_pixel (array, pixNum, ci)) return;
   giza_get_colour_representation_alpha(ci, &r, &g, &b, &dummy);
   /* set the alpha */
@@ -702,6 +683,7 @@ giza_draw_pixels (int sizex, int sizey, const int* idata, int i1, int i2,
     }
 
   unsigned char *pixdata;
+  uint16_t *indices;
   cairo_format_t format = CAIRO_FORMAT_ARGB32;
   cairo_surface_t *pixmap;
   cairo_matrix_t mat;
@@ -743,12 +725,13 @@ giza_draw_pixels (int sizex, int sizey, const int* idata, int i1, int i2,
   /* colour each pixel in the pixmap */
   int i, j;
   pixnum = 0;
+  indices = _giza_new_indices (width, height);
   for (j = j1; j <= j2; j++)
     {
       for (i = i1; i <= i2; i++)
        {
          int ci = idata[j*sizex+i];
-         _giza_colour_pixel_index (pixdata, pixnum, ci);
+         _giza_colour_pixel_index (pixdata, indices, pixnum, ci);
          pixnum = pixnum + 1;
        }
     }
@@ -758,7 +741,7 @@ giza_draw_pixels (int sizex, int sizey, const int* idata, int i1, int i2,
                                           width, height, stride);
 
   /* paint the pixmap to the primary surface */
-  _giza_paint_image (pixmap, cairoextendtype, cairofiltertype, 0);
+  _giza_ink_image (pixmap, indices, cairoextendtype, cairofiltertype, 0);
 
   /* clean up and restore settings */
   cairo_restore (Dev[id].context);

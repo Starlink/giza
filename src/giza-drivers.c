@@ -23,6 +23,7 @@
  */
 
 #include "giza-private.h"
+#include "giza-drawing-private.h"
 #include "giza-drivers-private.h"
 #include "giza-driver-xw-private.h"
 #include "giza-driver-png-private.h"
@@ -1218,9 +1219,8 @@ _giza_expand_clipping (void)
 #endif
     default:
       _giza_set_trans (GIZA_TRANS_IDEN);
-      cairo_reset_clip (Dev[id].context);
-      cairo_rectangle (Dev[id].context, 0, 0, Dev[id].width, Dev[id].height);
-      cairo_clip (Dev[id].context);
+      _giza_clip_reset ();
+      _giza_clip_rectangle (0, 0, Dev[id].width, Dev[id].height);
       break;
     }
 }

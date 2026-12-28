@@ -15,8 +15,6 @@
  * The Original code is the giza plotting library.
  */
 
-#include <cairo/cairo.h>
-
 /* Joins the short pieces that contouring finds in each cell into lines */
 typedef struct giza_trace giza_trace_t;
 
@@ -26,5 +24,5 @@ int _giza_trace_add (giza_trace_t *t, long key1, double x1, double y1,
 int _giza_trace_next_line (giza_trace_t *t, int *closed);
 void _giza_trace_get_point (const giza_trace_t *t, int i, double *x, double *y);
 void _giza_trace_clear (giza_trace_t *t);
-void _giza_trace_stroke (giza_trace_t *t, cairo_t *context);
+void _giza_trace_stroke (giza_trace_t *t);
 void _giza_trace_free (giza_trace_t *t);

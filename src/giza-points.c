@@ -23,6 +23,7 @@
  */
 
 #include "giza-private.h"
+#include "giza-drawing-private.h"
 #include "giza-set-font-private.h"
 #include "giza-transforms-private.h"
 #include "giza-stroke-private.h"
@@ -467,6 +468,7 @@ _giza_draw_symbol_in_viewport (double xd, double yd, int symbol)
   const int dot = symbol == -1 || symbol == -2;
   const float margin = dot ? 0.f : 0.01f;
   const float x = (float) xd, y = (float) yd;
+  giza_box_t clip;
 
   if (Dev[id].page.units_per_inch <= 0.)
     {
@@ -486,10 +488,10 @@ _giza_draw_symbol_in_viewport (double xd, double yd, int symbol)
       return;
     }
 
-  cairo_save (Dev[id].context);
-  cairo_reset_clip (Dev[id].context);
+  _giza_save_context (&clip);
+  _giza_clip_reset ();
   _giza_draw_symbol (xd, yd, symbol);
-  cairo_restore (Dev[id].context);
+  _giza_restore_context (&clip);
 }
 
 /**
@@ -632,9 +634,9 @@ static void
 _giza_fill_symbol (void)
 {
   if (Dev[id].page.raster)
-    cairo_fill_preserve (Dev[id].context);
+    _giza_ink_fill (1);
   else
-    cairo_fill (Dev[id].context);
+    _giza_ink_fill (0);
 }
 
 /**
@@ -645,7 +647,7 @@ _giza_point (double x, double y, double radius)
 {
   cairo_new_sub_path (Dev[id].context);
   cairo_arc (Dev[id].context, x, y, radius, 0., 2.* M_PI);
-  cairo_fill (Dev[id].context);
+  _giza_ink_fill (0);
   _giza_stroke();
 }
 
@@ -665,7 +667,7 @@ _giza_dot (double x, double y)
       const double row = MIN (floor ((float) y), ceil (pointBottom) - 1.);
 
       cairo_rectangle (Dev[id].context, column, row, 1., 1.);
-      cairo_fill (Dev[id].context);
+      _giza_ink_fill (0);
       return;
     }
 
@@ -683,7 +685,7 @@ _giza_rect (double x, double y, int fill, double scale)
   cairo_new_sub_path (Dev[id].context);
   cairo_rectangle (Dev[id].context, x - 0.5 * size, y - 0.5 * size, size, size );
   if (fill) { _giza_fill_symbol (); }
-  cairo_stroke( Dev[id].context );
+  _giza_ink_stroke (0);
 }
 
 /**
@@ -711,7 +713,7 @@ _giza_rect_concave (double x, double y, int fill, double scale, double bulge_fra
   cairo_new_sub_path(Dev[id].context);
   cairo_arc(Dev[id].context, x, y + center, R, 3*M_PI_2 - two_beta, 3*M_PI_2 + two_beta);
   if (fill) { _giza_fill_symbol (); }
-  cairo_stroke(Dev[id].context);
+  _giza_ink_stroke (0);
 }
 
 /**
@@ -755,7 +757,7 @@ _giza_fat_plus (double x, double y, int fill, double scale, double inset_fractio
   cairo_rel_line_to (Dev[id].context, 0       , inset);  /* up */
   cairo_rel_line_to (Dev[id].context, -inset  , 0);      /* left */
   if (fill) { _giza_fill_symbol (); }
-  cairo_stroke(  Dev[id].context );
+  _giza_ink_stroke (0);
 }
 
 /**
@@ -768,7 +770,7 @@ _giza_circle_size (double x, double y, double size, int fill)
   cairo_new_sub_path (Dev[id].context);
   cairo_arc (Dev[id].context, x, y, size * markerHeight * 0.8, 0., 2. * M_PI);
   if (fill) { _giza_fill_symbol (); }
-  cairo_stroke ( Dev[id].context );
+  _giza_ink_stroke (0);
 }
 
 /**
@@ -788,7 +790,7 @@ _giza_triangle(double x, double y, int fill, int updown, float scale, float offs
   cairo_line_to (Dev[id].context, x, y + updown * markerHeight * scale);
   cairo_close_path (Dev[id].context);
   if (fill) { _giza_fill_symbol (); }
-  cairo_stroke (Dev[id].context);
+  _giza_ink_stroke (0);
 }
 
 /**
@@ -919,7 +921,7 @@ _giza_star (double x, double y, int npoints, double ratio, int fill, double scal
  cairo_close_path(Dev[id].context);
  if (fill) { _giza_fill_symbol (); }
 
- cairo_stroke ( Dev[id].context );
+ _giza_ink_stroke (0);
 }
 
 /*
@@ -995,7 +997,7 @@ _giza_drawchar (const char *str, double x, double y)
   if (Dev[id].page.units_per_inch > 0.)
     {
       cairo_move_to (Dev[id].context, x - 0.5*extents.x_advance, y + 9.*markerHeight);
-      cairo_show_text (Dev[id].context, str);
+      _giza_ink_text (str);
       return;
     }
 
@@ -1006,7 +1008,7 @@ _giza_drawchar (const char *str, double x, double y)
   cairo_new_sub_path (Dev[id].context);
   cairo_move_to (Dev[id].context, x - 0.5*extents.width  - extents.x_bearing,
                           y - 0.5*extents.height - extents.y_bearing);
-  cairo_show_text (Dev[id].context, str);
+  _giza_ink_text (str);
 }
 
 void

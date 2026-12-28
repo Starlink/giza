@@ -23,6 +23,7 @@
  */
 
 #include "giza-private.h"
+#include "giza-drawing-private.h"
 #include "giza-io-private.h"
 #include "giza-drivers-private.h"
 #include "giza-colour-private.h"
@@ -36,10 +37,11 @@ _giza_paint_background (void)
     return;
 
   int oldCi;
+  giza_box_t clip;
   giza_get_colour_index (&oldCi);
 
-  cairo_save (Dev[id].context);
-  cairo_reset_clip (Dev[id].context);
+  _giza_save_context (&clip);
+  _giza_clip_reset ();
   giza_set_colour_index (0);
   /*
    * Only paint the background colour if it is not transparent
@@ -50,7 +52,7 @@ _giza_paint_background (void)
   double r,g,b,a;
   giza_get_colour_representation_alpha(0,&r,&g,&b,&a);
   if (a > 0. || _giza_background_is_clear ()) {
-     cairo_paint (Dev[id].context);
+     _giza_ink_clear ();
      /* one of PGPLOT's pages which has been erased is output, like any other
       * with something on it */
      if (Dev[id].paint_page) {
@@ -58,7 +60,7 @@ _giza_paint_background (void)
        Dev[id].page.erased = 1;
      }
   }
-  cairo_restore (Dev[id].context);
+  _giza_restore_context (&clip);
 
   giza_set_colour_index (oldCi);
   return;

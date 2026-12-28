@@ -23,6 +23,7 @@
  */
 
 #include "giza-private.h"
+#include "giza-drawing-private.h"
 #include "giza-io-private.h"
 #include "giza-set-font-private.h"
 #include "giza-text-private.h"
@@ -690,7 +691,7 @@ void _giza_action_print (const char *text, double *width, double *height)
 
   if (strlen (text_to_draw) > 0)
     {
-      cairo_show_text (Dev[id].context, text_to_draw);
+      _giza_ink_text (text_to_draw);
       _giza_check_cairo_text_status ("giza_show_text", text_to_draw);
     }
   *width  = -1.;

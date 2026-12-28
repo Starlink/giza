@@ -23,6 +23,7 @@
  */
 
 #include "giza-private.h"
+#include "giza-drawing-private.h"
 #include "giza-fill-private.h"
 #include "giza-stroke-private.h"
 #include "giza-arrow-style-private.h"
@@ -153,7 +154,7 @@ giza_arrow (double x1, double y1, double x2, double y2)
          double oldMiter = cairo_get_miter_limit (Dev[id].context);
          cairo_set_miter_limit (Dev[id].context, 0.);
          giza_set_fill (Arrow.fs);
-         cairo_stroke_preserve (Dev[id].context);
+         _giza_ink_stroke (1);
          _giza_fill ();
          cairo_set_miter_limit (Dev[id].context, oldMiter);
 

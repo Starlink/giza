@@ -23,6 +23,7 @@
  */
 
 #include "giza-private.h"
+#include "giza-drawing-private.h"
 #include <giza.h>
 
 /**
@@ -43,7 +44,7 @@ giza_set_clipping (int clip)
   Dev[id].clip = clip;
   if (!clip)
     {
-      cairo_reset_clip(Dev[id].context);
+      _giza_clip_reset ();
     }
 }
 

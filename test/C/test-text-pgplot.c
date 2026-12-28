@@ -5,10 +5,11 @@
  *
  * Something is drawn on a page of its own, and the file and the lengths that
  * PGPLOT's routines return are compared with those of something equal: another
- * string, or characters that the test draws with Cairo itself.
+ * string, or characters whose places the test calculates with Cairo itself.
  */
 #include "check.h"
 #include "giza-private.h"
+#include "giza-drawing-private.h"
 #include "giza-set-font-private.h"
 #include "giza-text-private.h"
 #include "giza-transforms-private.h"
@@ -71,7 +72,7 @@ utf8_size (const char *text)
 static double
 show_character (const char *character)
 {
-  cairo_show_text (Dev[id].context, character);
+  _giza_ink_text (character);
   return 0.;
 }
 
@@ -702,7 +703,7 @@ write_around (const char *text)
   cairo_user_to_device (Dev[id].context, &x, &y);
   _giza_set_trans (GIZA_TRANS_IDEN);
   cairo_move_to (Dev[id].context, x - 0.5 * plain_length (one), y + 9. * unit);
-  cairo_show_text (Dev[id].context, one);
+  _giza_ink_text (one);
 }
 
 /* A symbol of PGPT from 32 to 127 is a character, whatever it means in text */

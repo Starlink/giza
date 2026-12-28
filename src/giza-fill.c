@@ -23,6 +23,7 @@
  */
 
 #include "giza-private.h"
+#include "giza-drawing-private.h"
 #include "giza-io-private.h"
 #include "giza-stroke-private.h"
 #include "giza-transforms-private.h"
@@ -103,6 +104,7 @@ _giza_fill (void)
   double xoffset,dx,dy,dr;
   double pi = 3.1415926536;
   double xmin,xmax,ymin,ymax,x0,y0,x,y,angle;
+  cairo_path_t *outline;
   int i, nlines;
 
   switch (Dev[id].fs)
@@ -134,17 +136,9 @@ _giza_fill (void)
         }
       angle = -pi*Dev[id].hatch_angle/180.;
       cairo_save(Dev[id].context);
-      /* clip plotting to within the fill area
-       * but do not (yet) destroy the fill area */
-      cairo_clip_preserve(Dev[id].context);
-#if CAIRO_VERSION >= CAIRO_VERSION_ENCODE(1, 4, 0)
-      cairo_clip_extents(Dev[id].context, &xmin,&ymin,&xmax,&ymax);
-#else
-      xmin = 0.;
-      xmax = Dev[id].width;
-      ymin = 0.;
-      ymax = Dev[id].height;
-#endif
+      /* the lines go across the fill area, and are only drawn inside of it */
+      outline = cairo_copy_path(Dev[id].context);
+      _giza_clip_limits_inside_path(&xmin,&ymin,&xmax,&ymax);
       dx = xmax - xmin;
       dy = ymax - ymin;
       /* set geometry of box */
@@ -198,11 +192,12 @@ _giza_fill (void)
           cairo_line_to(Dev[id].context, x, y);
         }
 
-      cairo_stroke(Dev[id].context);
+      _giza_ink_stroke_inside(outline);
+      cairo_path_destroy(outline);
       cairo_restore(Dev[id].context);
       break;
     case GIZA_FILL_SOLID:
-      cairo_fill (Dev[id].context);
+      _giza_ink_fill (0);
       break;
     case GIZA_FILL_HOLLOW:
       _giza_stroke ();

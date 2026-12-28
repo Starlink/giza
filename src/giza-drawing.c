@@ -1,0 +1,958 @@
+/* giza - a scientific plotting library built on cairo
+ *
+ * This library is free software; and you are welcome to redistribute
+ * it under the terms of the GNU Lesser General Public License
+ * (LGPL, see COPYING.LESSER file for details) and the provision that
+ * this notice remains intact. If you modify this file, please
+ * note section 2 of the LGPLv3 states that:
+ *
+ *  a) The work must carry prominent notices stating that you modified
+ *  it, and giving a relevant date.
+ *
+ * This software is distributed "AS IS", with ABSOLUTELY NO WARRANTY.
+ * See the LGPL for specific language governing rights and limitations.
+ *
+ * Every call that puts ink on a page, other than those for the pixels of a
+ * window or a PNG file, and the list of steps that a page can be kept as.
+ *
+ * On most devices ink is drawn on the surface of the device by cairo. If the
+ * device has a list, which a PDF or SVG file with one of PGPLOT's pages has,
+ * nothing is drawn there. Each call adds a step to the list instead, and
+ * _giza_drawing_replay draws the steps when the page is complete. The context of
+ * the device still has the path, the color, the line style, the font and the
+ * clip, and text is measured with it.
+ *
+ * A step has all that is needed to draw it on any surface, also in another
+ * program. It does not refer to the device, or to a font that cairo has loaded.
+ */
+
+#include "giza-private.h"
+#include "giza-colour-private.h"
+#include "giza-drawing-private.h"
+#include "giza-set-font-private.h"
+#include <giza.h>
+#include <stdlib.h>
+#include <string.h>
+
+/*************************************************************
+ *
+ *  What steps share
+ *
+ *************************************************************/
+
+static void
+_giza_release_pen (giza_step_pen_t *pen)
+{
+  if (pen && --pen->references == 0)
+    free (pen);
+}
+
+static void
+_giza_release_font (giza_step_font_t *font)
+{
+  if (!font || --font->references > 0)
+    return;
+
+  free (font->family);
+  free (font);
+}
+
+static void
+_giza_release_path (giza_step_path_t *path)
+{
+  if (!path || --path->references > 0)
+    return;
+
+  cairo_path_destroy (path->cairo);
+  free (path);
+}
+
+static void
+_giza_release_image (giza_step_image_t *image)
+{
+  if (!image || --image->references > 0)
+    return;
+
+  cairo_surface_destroy (image->pixels);
+  free (image->indices);
+  free (image);
+}
+
+static void
+_giza_clear_step (giza_step_t *step)
+{
+  _giza_release_pen (step->pen);
+  _giza_release_path (step->path);
+  _giza_release_path (step->outline);
+  _giza_release_font (step->font);
+  free (step->text);
+  free (step->pieces);
+  _giza_release_image (step->image);
+}
+
+static int
+_giza_same_matrix (const cairo_matrix_t *a, const cairo_matrix_t *b)
+{
+  return a->xx == b->xx && a->yx == b->yx && a->xy == b->xy && a->yy == b->yy
+    && a->x0 == b->x0 && a->y0 == b->y0;
+}
+
+static int
+_giza_same_box (const giza_box_t *a, const giza_box_t *b)
+{
+  return a->x1 == b->x1 && a->y1 == b->y1 && a->x2 == b->x2 && a->y2 == b->y2;
+}
+
+static int
+_giza_same_pen (const giza_step_pen_t *a, const giza_step_pen_t *b)
+{
+  int i;
+
+  for (i = 0; i < 4; i++)
+    if (a->colour[i] != b->colour[i])
+      return 0;
+  if (a->ndashes != b->ndashes)
+    return 0;
+  for (i = 0; i < a->ndashes; i++)
+    if (a->dashes[i] != b->dashes[i])
+      return 0;
+
+  return a->colour_index == b->colour_index && a->op == b->op
+    && _giza_same_box (&a->clip, &b->clip) && _giza_same_matrix (&a->matrix, &b->matrix)
+    && a->line_width == b->line_width && a->cap == b->cap && a->join == b->join
+    && a->miter_limit == b->miter_limit && a->dash_offset == b->dash_offset;
+}
+
+static int
+_giza_same_path (const cairo_path_t *a, const cairo_path_t *b)
+{
+  int i, j;
+
+  if (a->num_data != b->num_data)
+    return 0;
+
+  for (i = 0; i < a->num_data; i += a->data[i].header.length)
+    {
+      if (a->data[i].header.type != b->data[i].header.type
+          || a->data[i].header.length != b->data[i].header.length)
+        return 0;
+      for (j = 1; j < a->data[i].header.length; j++)
+        if (a->data[i + j].point.x != b->data[i + j].point.x
+            || a->data[i + j].point.y != b->data[i + j].point.y)
+          return 0;
+    }
+  return 1;
+}
+
+/*************************************************************
+ *
+ *  Adding steps
+ *
+ *************************************************************/
+
+/* Remember why a step is missing */
+static void
+_giza_fail (cairo_status_t status)
+{
+  if (Dev[id].drawing->status == CAIRO_STATUS_SUCCESS)
+    Dev[id].drawing->status = status;
+}
+
+/* The pen of the current context, for which _giza_context_is_good has to be true */
+static giza_step_pen_t
+_giza_current_pen (void)
+{
+  cairo_t *context = Dev[id].context;
+  giza_step_pen_t pen;
+
+  memset (&pen, 0, sizeof (pen));
+  pen.references = 1;
+  pen.colour_index = Dev[id].ci;
+  cairo_pattern_get_rgba (cairo_get_source (context), &pen.colour[0], &pen.colour[1],
+                          &pen.colour[2], &pen.colour[3]);
+  pen.op = cairo_get_operator (context);
+  pen.clip = Dev[id].drawing->clip;
+  cairo_get_matrix (context, &pen.matrix);
+  pen.line_width = cairo_get_line_width (context);
+  pen.cap = cairo_get_line_cap (context);
+  pen.join = cairo_get_line_join (context);
+  pen.miter_limit = cairo_get_miter_limit (context);
+  pen.ndashes = cairo_get_dash_count (context);
+  cairo_get_dash (context, pen.dashes, &pen.dash_offset);
+  return pen;
+}
+
+/* The last step of the current list, or NULL if there is none */
+static giza_step_t *
+_giza_last_step (void)
+{
+  giza_drawing_t *drawing = Dev[id].drawing;
+
+  return drawing->nsteps > 0 ? &drawing->steps[drawing->nsteps - 1] : NULL;
+}
+
+/* Puts a step at the end of the current list, which then owns what the step has.
+ * It is drawn with the pen of the current context. */
+static void
+_giza_add_step (giza_step_t step)
+{
+  giza_drawing_t *drawing = Dev[id].drawing;
+  const giza_step_t *last = _giza_last_step ();
+  const giza_step_pen_t pen = _giza_current_pen ();
+
+  if (last && _giza_same_pen (last->pen, &pen))
+    {
+      step.pen = last->pen;
+      step.pen->references++;
+    }
+  else
+    {
+      step.pen = malloc (sizeof (*step.pen));
+      if (step.pen)
+        *step.pen = pen;
+    }
+
+  if (step.pen && drawing->nsteps == drawing->size)
+    {
+      const int size = drawing->size > 0 ? 2 * drawing->size : 64;
+      giza_step_t *steps = realloc (drawing->steps, (size_t) size * sizeof (*steps));
+
+      if (steps)
+        {
+          drawing->steps = steps;
+          drawing->size = size;
+        }
+    }
+
+  if (step.pen && drawing->nsteps < drawing->size)
+    drawing->steps[drawing->nsteps++] = step;
+  else
+    {
+      _giza_fail (CAIRO_STATUS_NO_MEMORY);
+      _giza_clear_step (&step);
+    }
+}
+
+/* The path of the current context in the units of the device, or NULL if there is
+ * nothing to draw. It is that of the last step if it is the same. */
+static giza_step_path_t *
+_giza_current_path (void)
+{
+  cairo_t *context = Dev[id].context;
+  const giza_step_t *last = _giza_last_step ();
+  giza_step_path_t *path;
+  cairo_path_t *cairo;
+  cairo_matrix_t matrix;
+  int i = 0;
+
+  cairo_get_matrix (context, &matrix);
+  cairo_identity_matrix (context);
+  cairo = cairo_copy_path (context);
+  cairo_set_matrix (context, &matrix);
+
+  /* a path that only moves the pen draws nothing */
+  while (i < cairo->num_data && cairo->data[i].header.type == CAIRO_PATH_MOVE_TO)
+    i += cairo->data[i].header.length;
+  if (i >= cairo->num_data)
+    {
+      if (cairo->status != CAIRO_STATUS_SUCCESS)
+        _giza_fail (cairo->status);
+      cairo_path_destroy (cairo);
+      return NULL;
+    }
+
+  if (last && last->path && _giza_same_path (last->path->cairo, cairo))
+    {
+      cairo_path_destroy (cairo);
+      last->path->references++;
+      return last->path;
+    }
+
+  path = malloc (sizeof (*path));
+  if (!path)
+    {
+      _giza_fail (CAIRO_STATUS_NO_MEMORY);
+      cairo_path_destroy (cairo);
+      return NULL;
+    }
+  path->references = 1;
+  path->cairo = cairo;
+  return path;
+}
+
+/* Whether a step can be added. After an error cairo draws nothing more with a
+ * context, and a pen has no room for more than GIZA_MAX_DASHES. The step is missing
+ * then, and the error is remembered as the reason. */
+static int
+_giza_context_is_good (void)
+{
+  cairo_status_t status = cairo_status (Dev[id].context);
+
+  if (status == CAIRO_STATUS_SUCCESS
+      && cairo_get_dash_count (Dev[id].context) > GIZA_MAX_DASHES)
+    status = CAIRO_STATUS_INVALID_DASH;
+  if (status != CAIRO_STATUS_SUCCESS)
+    _giza_fail (status);
+  return status == CAIRO_STATUS_SUCCESS;
+}
+
+static void
+_giza_add_path (giza_step_kind_t kind, int keep_path)
+{
+  giza_step_t step;
+
+  if (!_giza_context_is_good ())
+    return;
+
+  memset (&step, 0, sizeof (step));
+  step.kind = kind;
+  step.path = _giza_current_path ();
+  if (step.path)
+    _giza_add_step (step);
+  if (!keep_path)
+    cairo_new_path (Dev[id].context);
+}
+
+/**
+ * Draws a line along the current path, which is kept or not
+ */
+void
+_giza_ink_stroke (int keep_path)
+{
+  if (Dev[id].drawing)
+    _giza_add_path (GIZA_STEP_LINE, keep_path);
+  else if (keep_path)
+    cairo_stroke_preserve (Dev[id].context);
+  else
+    cairo_stroke (Dev[id].context);
+}
+
+/**
+ * Draws lines along the current path where they are inside of an outline, which is
+ * in the units of the current matrix. The path is not kept.
+ */
+void
+_giza_ink_stroke_inside (const cairo_path_t *outline)
+{
+  cairo_t *context = Dev[id].context;
+  cairo_path_t *lines;
+  giza_step_t step;
+
+  if (!Dev[id].drawing)
+    {
+      lines = cairo_copy_path (context);
+      cairo_save (context);
+      cairo_new_path (context);
+      cairo_append_path (context, outline);
+      cairo_clip (context);
+      cairo_append_path (context, lines);
+      cairo_stroke (context);
+      cairo_restore (context);
+      cairo_path_destroy (lines);
+      return;
+    }
+
+  if (!_giza_context_is_good ())
+    return;
+
+  memset (&step, 0, sizeof (step));
+  step.kind = GIZA_STEP_LINE;
+  step.path = _giza_current_path ();
+  cairo_new_path (context);
+  cairo_append_path (context, outline);
+  step.outline = _giza_current_path ();
+  cairo_new_path (context);
+  if (step.path && step.outline)
+    _giza_add_step (step);
+  else
+    _giza_clear_step (&step);
+}
+
+/**
+ * Fills the current path, which is kept or not
+ */
+void
+_giza_ink_fill (int keep_path)
+{
+  if (Dev[id].drawing)
+    _giza_add_path (GIZA_STEP_FILL, keep_path);
+  else if (keep_path)
+    cairo_fill_preserve (Dev[id].context);
+  else
+    cairo_fill (Dev[id].context);
+}
+
+/* The font of the current device, which is that of the last step if it is the same,
+ * or NULL if there is no memory for it */
+static giza_step_font_t *
+_giza_current_font (void)
+{
+  const giza_font_t *current = Dev[id].Font;
+  const giza_step_t *last = _giza_last_step ();
+  giza_step_font_t *font = last ? last->font : NULL;
+  cairo_matrix_t matrix;
+
+  if (!current)
+    return NULL;
+
+  cairo_get_font_matrix (Dev[id].context, &matrix);
+  if (font && strcmp (font->family, current->family) == 0 && font->slant == current->slant
+      && font->weight == current->weight && _giza_same_matrix (&font->matrix, &matrix))
+    {
+      font->references++;
+      return font;
+    }
+
+  font = malloc (sizeof (*font));
+  if (!font)
+    return NULL;
+  font->references = 1;
+  font->family = strdup (current->family);
+  font->slant = current->slant;
+  font->weight = current->weight;
+  font->matrix = matrix;
+  if (!font->family)
+    {
+      free (font);
+      return NULL;
+    }
+  return font;
+}
+
+/* The number of bytes that the text of a step has, with the zero byte of each piece */
+static size_t
+_giza_text_size (const giza_step_t *step)
+{
+  const giza_step_piece_t *last;
+
+  if (step->npieces == 0)
+    return 0;
+  last = &step->pieces[step->npieces - 1];
+  return (size_t) last->start + (size_t) last->length + 1;
+}
+
+/* Puts a piece of text at the end of what a step has. Returns 0 if there is no memory
+ * for it. */
+static int
+_giza_append_text (giza_step_t *step, const char *text, giza_step_piece_t piece)
+{
+  const size_t start = _giza_text_size (step);
+  char *longer = realloc (step->text, start + (size_t) piece.length + 1);
+  giza_step_piece_t *pieces;
+
+  if (!longer)
+    return 0;
+  step->text = longer;
+
+  pieces = realloc (step->pieces, ((size_t) step->npieces + 1) * sizeof (*pieces));
+  if (!pieces)
+    return 0;
+  step->pieces = pieces;
+
+  piece.start = (int) start;
+  memcpy (step->text + start, text, (size_t) piece.length + 1);
+  step->pieces[step->npieces++] = piece;
+  return 1;
+}
+
+/* The current point in the units of the device */
+static void
+_giza_get_device_point (double *x, double *y)
+{
+  cairo_get_current_point (Dev[id].context, x, y);
+  cairo_user_to_device (Dev[id].context, x, y);
+}
+
+/* Adds a piece of text to the current list, which starts at the current point. It
+ * becomes part of the last step if it goes on where that ends. */
+static void
+_giza_add_text (const char *text)
+{
+  giza_drawing_t *drawing = Dev[id].drawing;
+  giza_step_t *last = _giza_last_step ();
+  const giza_step_pen_t pen = _giza_current_pen ();
+  giza_step_font_t *font = _giza_current_font ();
+  giza_step_piece_t piece;
+  giza_step_t step;
+
+  piece.start = 0;
+  piece.length = (int) strlen (text);
+  _giza_get_device_point (&piece.x, &piece.y);
+
+  if (last && last->kind == GIZA_STEP_TEXT && last->font == font
+      && _giza_same_pen (last->pen, &pen)
+      && piece.x == drawing->text_x && piece.y == drawing->text_y)
+    {
+      _giza_release_font (font);
+      if (!_giza_append_text (last, text, piece))
+        _giza_fail (CAIRO_STATUS_NO_MEMORY);
+      return;
+    }
+
+  memset (&step, 0, sizeof (step));
+  step.kind = GIZA_STEP_TEXT;
+  step.font = font;
+  if (font && _giza_append_text (&step, text, piece))
+    _giza_add_step (step);
+  else
+    {
+      _giza_fail (CAIRO_STATUS_NO_MEMORY);
+      _giza_clear_step (&step);
+    }
+}
+
+/**
+ * Writes text from the current point, which moves to where the next character goes
+ */
+void
+_giza_ink_text (const char *text)
+{
+  cairo_t *context = Dev[id].context;
+  cairo_text_extents_t extents;
+  double x, y;
+
+  if (!Dev[id].drawing)
+    {
+      cairo_show_text (context, text);
+      return;
+    }
+
+  cairo_get_current_point (context, &x, &y);
+  cairo_text_extents (context, text, &extents);
+  if (!_giza_context_is_good ())
+    return;
+
+  _giza_add_text (text);
+  cairo_move_to (context, x + extents.x_advance, y + extents.y_advance);
+  _giza_get_device_point (&Dev[id].drawing->text_x, &Dev[id].drawing->text_y);
+}
+
+/* An image for a step with a copy of the pixels, which owns the color indices, or NULL
+ * if it cannot be made, and then the indices are freed */
+static giza_step_image_t *
+_giza_new_image (cairo_surface_t *pixels, uint16_t *indices)
+{
+  const int width = cairo_image_surface_get_width (pixels);
+  const int height = cairo_image_surface_get_height (pixels);
+  giza_step_image_t *image = calloc (1, sizeof (*image));
+  cairo_status_t status = cairo_surface_status (pixels);
+  int row;
+
+  if (!image)
+    {
+      _giza_fail (CAIRO_STATUS_NO_MEMORY);
+      free (indices);
+      return NULL;
+    }
+
+  image->references = 1;
+  image->indices = indices;
+  image->pixels = cairo_image_surface_create (CAIRO_FORMAT_ARGB32, width, height);
+  if (status == CAIRO_STATUS_SUCCESS)
+    status = cairo_surface_status (image->pixels);
+  if (status != CAIRO_STATUS_SUCCESS)
+    {
+      _giza_fail (status);
+      _giza_release_image (image);
+      return NULL;
+    }
+
+  cairo_surface_flush (pixels);
+  for (row = 0; row < height; row++)
+    memcpy (cairo_image_surface_get_data (image->pixels)
+            + row * cairo_image_surface_get_stride (image->pixels),
+            cairo_image_surface_get_data (pixels)
+            + row * cairo_image_surface_get_stride (pixels), 4 * (size_t) width);
+  cairo_surface_mark_dirty (image->pixels);
+  return image;
+}
+
+/* Paints an image with cairo, one unit to a pixel of it */
+static void
+_giza_paint_image (cairo_t *context, cairo_surface_t *image, cairo_extend_t extend,
+                   cairo_filter_t filter)
+{
+  cairo_pattern_t *pattern;
+
+  cairo_set_source_surface (context, image, 0, 0);
+  pattern = cairo_get_source (context);
+  cairo_pattern_set_extend (pattern, extend);
+  cairo_pattern_set_filter (pattern, filter);
+  cairo_paint (context);
+}
+
+/* Paints an image on a device whose background is clear. What is beside the image
+ * has to stay as it is, so only the pixels of the device that are in it are painted.
+ * The path, which holds the position of the pen, is kept. */
+static void
+_giza_replace_by_image (cairo_t *context, cairo_surface_t *image, cairo_filter_t filter)
+{
+  cairo_path_t *path = cairo_copy_path (context);
+  cairo_pattern_t *pattern;
+
+  cairo_set_source_surface (context, image, 0, 0);
+  pattern = cairo_get_source (context);
+  cairo_pattern_set_extend (pattern, CAIRO_EXTEND_PAD);
+  cairo_pattern_set_filter (pattern, filter);
+
+  cairo_new_path (context);
+  cairo_rectangle (context, 0., 0., cairo_image_surface_get_width (image),
+                   cairo_image_surface_get_height (image));
+  cairo_set_antialias (context, CAIRO_ANTIALIAS_NONE);
+  cairo_fill (context);
+  cairo_append_path (context, path);
+  cairo_path_destroy (path);
+}
+
+/**
+ * Paints an image, one unit to a pixel of it, on the current device. The color
+ * index of each pixel, row by row, is only needed on a device with a list. The step
+ * then has the array, and without a step it is freed.
+ *
+ * If the background is clear the image replaces what is there, so that its pixels in
+ * color 0 leave holes. An image which has transparent pixels of its own
+ * (see_through) is painted over what is there, as on any other device.
+ */
+void
+_giza_ink_image (cairo_surface_t *image, uint16_t *indices, cairo_extend_t extend,
+                 cairo_filter_t filter, int see_through)
+{
+  cairo_t *context = Dev[id].context;
+  giza_step_t step;
+
+  if (Dev[id].drawing)
+    {
+      if (!_giza_context_is_good ())
+        {
+          free (indices);
+          return;
+        }
+
+      memset (&step, 0, sizeof (step));
+      step.kind = GIZA_STEP_IMAGE;
+      step.image = _giza_new_image (image, indices);
+      if (!step.image)
+        return;
+      step.image->extend = extend;
+      step.image->filter = filter;
+      step.image->see_through = see_through;
+      _giza_add_step (step);
+      return;
+    }
+
+  free (indices);
+  if (_giza_background_is_clear ())
+    cairo_set_operator (context, see_through ? CAIRO_OPERATOR_OVER : CAIRO_OPERATOR_SOURCE);
+
+  if (_giza_background_is_clear () && !see_through && extend == CAIRO_EXTEND_NONE)
+    _giza_replace_by_image (context, image, filter);
+  else
+    _giza_paint_image (context, image, extend, filter);
+}
+
+/**
+ * Gives the whole page the current color. The current context must have no clip.
+ */
+void
+_giza_ink_clear (void)
+{
+  giza_step_t step;
+
+  if (!Dev[id].drawing)
+    {
+      cairo_paint (Dev[id].context);
+      return;
+    }
+
+  if (!_giza_context_is_good ())
+    return;
+
+  memset (&step, 0, sizeof (step));
+  step.kind = GIZA_STEP_CLEAR;
+  _giza_add_step (step);
+}
+
+/*************************************************************
+ *
+ *  The clip
+ *
+ *************************************************************/
+
+/* The limits of the current path, or of the clip, in the units of the device.
+ * Those of a path are exact, and so are those of the clip when there is none, as
+ * the surface has whole units of its own. */
+static giza_box_t
+_giza_device_limits (void (*get_limits) (cairo_t *, double *, double *, double *, double *))
+{
+  cairo_t *context = Dev[id].context;
+  cairo_matrix_t matrix;
+  giza_box_t box;
+
+  cairo_get_matrix (context, &matrix);
+  cairo_identity_matrix (context);
+  get_limits (context, &box.x1, &box.y1, &box.x2, &box.y2);
+  cairo_set_matrix (context, &matrix);
+  return box;
+}
+
+/**
+ * Lets the whole surface be drawn on
+ */
+void
+_giza_clip_reset (void)
+{
+  cairo_reset_clip (Dev[id].context);
+  if (Dev[id].drawing)
+    Dev[id].drawing->clip = _giza_device_limits (cairo_clip_extents);
+}
+
+/**
+ * Restricts drawing to the part of the clip that is in a rectangle, whose sides are
+ * those of the page. The path is not kept.
+ */
+void
+_giza_clip_rectangle (double x, double y, double width, double height)
+{
+  cairo_rectangle (Dev[id].context, x, y, width, height);
+  if (Dev[id].drawing)
+    {
+      giza_box_t *clip = &Dev[id].drawing->clip;
+      const giza_box_t box = _giza_device_limits (cairo_path_extents);
+
+      clip->x1 = MAX (clip->x1, box.x1);
+      clip->y1 = MAX (clip->y1, box.y1);
+      clip->x2 = MIN (clip->x2, box.x2);
+      clip->y2 = MIN (clip->y2, box.y2);
+    }
+  cairo_clip (Dev[id].context);
+}
+
+/**
+ * The limits of what is in both the current path and the clip, in the units of the
+ * current matrix. They are those of whole units of the surface.
+ */
+void
+_giza_clip_limits_inside_path (double *x1, double *y1, double *x2, double *y2)
+{
+  cairo_save (Dev[id].context);
+  cairo_clip_preserve (Dev[id].context);
+  cairo_clip_extents (Dev[id].context, x1, y1, x2, y2);
+  cairo_restore (Dev[id].context);
+}
+
+/**
+ * Saves the state of the current context, with the clip that steps have
+ */
+void
+_giza_save_context (giza_box_t *clip)
+{
+  cairo_save (Dev[id].context);
+  if (Dev[id].drawing)
+    *clip = Dev[id].drawing->clip;
+}
+
+/**
+ * Goes back to that state
+ */
+void
+_giza_restore_context (const giza_box_t *clip)
+{
+  cairo_restore (Dev[id].context);
+  if (Dev[id].drawing)
+    Dev[id].drawing->clip = *clip;
+}
+
+/*************************************************************
+ *
+ *  The list
+ *
+ *************************************************************/
+
+/**
+ * An empty list, or NULL if there is no memory
+ */
+giza_drawing_t *
+_giza_drawing_create (void)
+{
+  return calloc (1, sizeof (giza_drawing_t));
+}
+
+/**
+ * Frees a list, which can be NULL
+ */
+void
+_giza_drawing_destroy (giza_drawing_t *drawing)
+{
+  int i;
+
+  if (!drawing)
+    return;
+
+  for (i = 0; i < drawing->nsteps; i++)
+    _giza_clear_step (&drawing->steps[i]);
+  free (drawing->steps);
+  free (drawing);
+}
+
+/**
+ * The number of steps in a list
+ */
+int
+_giza_drawing_length (const giza_drawing_t *drawing)
+{
+  return drawing->nsteps;
+}
+
+/* Whether a step puts ink inside its clip. Clearing the page always does, and has no
+ * limits that cairo could give. */
+static int
+_giza_step_has_ink (giza_step_t *step)
+{
+  giza_drawing_t drawing;
+  cairo_surface_t *surface;
+  cairo_t *context;
+  double x, y, width, height;
+
+  if (step->kind == GIZA_STEP_CLEAR)
+    return 1;
+
+  memset (&drawing, 0, sizeof (drawing));
+  drawing.steps = step;
+  drawing.nsteps = 1;
+  surface = cairo_recording_surface_create (CAIRO_CONTENT_COLOR_ALPHA, NULL);
+  context = cairo_create (surface);
+  _giza_drawing_replay (&drawing, context);
+  cairo_destroy (context);
+  cairo_recording_surface_ink_extents (surface, &x, &y, &width, &height);
+  cairo_surface_destroy (surface);
+  return width > 0. || height > 0.;
+}
+
+/**
+ * Whether any step puts ink inside its clip, in whatever color
+ */
+int
+_giza_drawing_has_ink (const giza_drawing_t *drawing)
+{
+  int i;
+
+  for (i = 0; i < drawing->nsteps; i++)
+    if (_giza_step_has_ink (&drawing->steps[i]))
+      return 1;
+  return 0;
+}
+
+static void
+_giza_use_clip (cairo_t *context, const giza_box_t *clip)
+{
+  cairo_new_path (context);
+  cairo_rectangle (context, clip->x1, clip->y1, MAX (0., clip->x2 - clip->x1),
+                   MAX (0., clip->y2 - clip->y1));
+  cairo_clip (context);
+}
+
+/* Sets what a step is drawn with, except its clip and its matrix */
+static void
+_giza_use_pen (cairo_t *context, const giza_step_pen_t *pen)
+{
+  cairo_set_operator (context, pen->op);
+  cairo_set_source_rgba (context, pen->colour[0], pen->colour[1], pen->colour[2],
+                         pen->colour[3]);
+  cairo_set_line_width (context, pen->line_width);
+  cairo_set_line_cap (context, pen->cap);
+  cairo_set_line_join (context, pen->join);
+  cairo_set_miter_limit (context, pen->miter_limit);
+  cairo_set_dash (context, pen->dashes, pen->ndashes, pen->dash_offset);
+}
+
+/* Writes each piece of some text in its place, which is in the units of the first
+ * matrix. The characters have those of the second. */
+static void
+_giza_replay_text (cairo_t *context, const giza_step_t *step, const cairo_matrix_t *device,
+                   const cairo_matrix_t *matrix)
+{
+  const giza_font_t *font =
+    _giza_cache_get_font (step->font->family, step->font->slant, step->font->weight);
+  int i;
+
+  if (font)
+    cairo_set_font_face (context, font->font);
+  cairo_set_font_matrix (context, &step->font->matrix);
+
+  for (i = 0; i < step->npieces; i++)
+    {
+      const giza_step_piece_t *piece = &step->pieces[i];
+
+      cairo_set_matrix (context, device);
+      cairo_move_to (context, piece->x, piece->y);
+      cairo_set_matrix (context, matrix);
+      cairo_show_text (context, step->text + piece->start);
+    }
+  cairo_new_path (context);
+}
+
+/* Draws a step with the pen that is set, from the units of the device, and leaves the
+ * path empty and the matrix changed */
+static void
+_giza_replay_step (cairo_t *context, const giza_step_t *step)
+{
+  cairo_matrix_t device, matrix;
+
+  cairo_get_matrix (context, &device);
+  cairo_matrix_multiply (&matrix, &step->pen->matrix, &device);
+
+  switch (step->kind)
+    {
+    case GIZA_STEP_LINE:
+      if (step->outline)
+        {
+          cairo_append_path (context, step->outline->cairo);
+          cairo_clip (context);
+        }
+      cairo_append_path (context, step->path->cairo);
+      cairo_set_matrix (context, &matrix);
+      cairo_stroke (context);
+      break;
+    case GIZA_STEP_FILL:
+      cairo_append_path (context, step->path->cairo);
+      cairo_fill (context);
+      break;
+    case GIZA_STEP_TEXT:
+      _giza_replay_text (context, step, &device, &matrix);
+      break;
+    case GIZA_STEP_IMAGE:
+      cairo_set_matrix (context, &matrix);
+      _giza_paint_image (context, step->image->pixels, step->image->extend,
+                         step->image->filter);
+      break;
+    case GIZA_STEP_CLEAR:
+      cairo_paint (context);
+      break;
+    }
+}
+
+/**
+ * Draws the steps of a list with a context, whose matrix gives the place and size of a
+ * unit of the device that they come from. The context is left as it was, but without
+ * a path.
+ *
+ * The page is cleared without a clip. A recording of cairo then drops what it has, so
+ * that nothing that was erased is in the file.
+ */
+void
+_giza_drawing_replay (const giza_drawing_t *drawing, cairo_t *context)
+{
+  int i;
+
+  for (i = 0; i < drawing->nsteps; i++)
+    {
+      const giza_step_t *step = &drawing->steps[i];
+
+      cairo_save (context);
+      if (step->kind != GIZA_STEP_CLEAR)
+        _giza_use_clip (context, &step->pen->clip);
+      _giza_use_pen (context, step->pen);
+      _giza_replay_step (context, step);
+      cairo_restore (context);
+    }
+}
