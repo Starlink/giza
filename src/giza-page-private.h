@@ -30,7 +30,8 @@ typedef struct {
   double units_per_inch;             /* 1000, or 85 for PNG */
   double line_unit_mm;               /* thickness of line width 1: 0.127, or 0.25 in Giza style */
   int raster;                        /* PNG: drawn on its pixels, and not recorded */
-  int listed;                        /* PDF and SVG: what is drawn is kept as a list of steps */
+  int listed;                        /* not PNG: what is drawn is kept as a list of steps */
+  int holes;                         /* PDF and SVG: nothing is drawn where the page is cleared */
   int erased;                        /* the page has been erased, so it is output if blank */
   int rotated;                       /* landscape PostScript */
   int full_bbox;                     /* PGPLOT_PS_BBOX=MAX */

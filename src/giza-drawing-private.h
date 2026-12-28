@@ -61,10 +61,13 @@ typedef struct {
   cairo_matrix_t matrix;   /* its size and angle */
 } giza_step_font_t;
 
-/* A path in the units of the device, whatever the matrix of the pen is */
+/* A path in the units of the device, whatever the matrix of the pen is. The memory for
+ * its data is not cairo's, so that a line can get longer. */
 typedef struct {
   int references;
-  cairo_path_t *cairo;
+  cairo_path_t cairo;
+  int size;                /* number of elements of data that there is memory for */
+  int last;                /* where its last move, line or curve starts in data */
 } giza_step_path_t;
 
 /* An image, with one unit of the matrix to a pixel */
@@ -103,12 +106,15 @@ typedef struct giza_drawing {
   int nsteps;
   int size;                /* number of steps that there is memory for */
   double text_x, text_y;   /* where the text that was written last ends */
+  int dash;                /* the same for the pattern of the last dashed line, as in */
+  double dash_offset;      /* giza_device_t */
   cairo_status_t status;   /* why the first step that is missing could not be kept */
 } giza_drawing_t;
 
 /* Ink. The path, color, line style and font are those of the current context. */
 void _giza_ink_stroke (int keep_path);
 void _giza_ink_stroke_inside (const cairo_path_t *outline);  /* hatching */
+void _giza_keep_end_of_dashes (void);        /* after a dashed line */
 void _giza_ink_fill (int keep_path);
 void _giza_ink_text (const char *text);      /* moves the current point past it */
 /* the indices, which can be NULL, are freed or become part of the step */

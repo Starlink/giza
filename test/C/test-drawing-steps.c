@@ -1,6 +1,6 @@
 /* giza - a scientific plotting library built on cairo
  *
- * The list of steps that a page of a PDF or SVG file is kept as in PGPLOT's
+ * The list of steps that a page of a PDF, SVG or PostScript file is kept as in PGPLOT's
  * page style: what is in it, and that drawing it again gives the same page.
  */
 #include "check.h"
@@ -669,17 +669,28 @@ check_time (const char *device)
   free (y);
 }
 
-/* Only a PDF or SVG file with one of PGPLOT's pages has a list */
+/* Which files have a list, and which of them leave holes. A file with Giza's own page has
+ * none. */
 static void
 check_others (void)
 {
-  const char *const devices[] = { "p.ps/PS", "p.ps/VCPS", "p.png/PNG", "p.png/TPNG" };
+  static const struct
+  {
+    const char *device;
+    int listed, holes;
+  } devices[] = {
+    { "p.pdf/PDF", 1, 1 }, { "p.pdf/VPDF", 1, 1 }, { "p.svg/SVG", 1, 1 },
+    { "p.svg/VSVG", 1, 1 }, { "p.ps/PS", 1, 0 }, { "p.ps/VPS", 1, 0 },
+    { "p.ps/CPS", 1, 0 }, { "p.ps/VCPS", 1, 0 }, { "p.png/PNG", 0, 0 },
+    { "p.png/TPNG", 0, 0 }
+  };
   size_t i;
 
   for (i = 0; i < sizeof (devices) / sizeof (devices[0]); i++)
     {
-      open_device (devices[i]);
-      CHECK (Dev[id].drawing == NULL);
+      open_device (devices[i].device);
+      CHECK ((Dev[id].drawing != NULL) == devices[i].listed);
+      CHECK (Dev[id].page.holes == devices[i].holes);
       cpgclos ();
     }
 
@@ -688,6 +699,9 @@ check_others (void)
   CHECK (Dev[id].drawing == NULL);
   cpgclos ();
   open_device ("p.svg/SVG");
+  CHECK (Dev[id].drawing == NULL);
+  cpgclos ();
+  open_device ("p.ps/PS");
   CHECK (Dev[id].drawing == NULL);
   cpgclos ();
   CHECK (giza_set_page_style (GIZA_PAGE_STYLE_PGPLOT) == 0);

@@ -1,7 +1,8 @@
 /* giza - a scientific plotting library built on cairo
  *
  * Lines that are drawn piece by piece on PGPLOT's pages: the dashes go on from one
- * piece to the next, until the line style is set again.
+ * piece to the next, until the line style is set again, and in a list of steps the
+ * pieces are one line.
  */
 #include "check.h"
 #include "giza-private.h"
@@ -11,6 +12,7 @@
 #include <giza.h>
 #include <math.h>
 #include <sys/stat.h>
+#include <time.h>
 
 /* The files are written in a directory of their own */
 #define DIR_NAME "test-line-pieces.dir"
@@ -20,6 +22,13 @@
 #define NCORNERS (2 * NPOINTS)
 
 #define MAX_GAPS 200
+
+/* The most pieces of a line that become one step */
+#define MAX_JOINED 1000
+
+/* Seconds that a line of NPIECES pieces can take */
+#define NPIECES 200000
+#define TIME_LIMIT 5.
 
 /* The gaps that are seen along a line. Distances are measured along the part of it
  * that is in the viewport, in the units of the device. */
@@ -544,6 +553,192 @@ check_two_devices (const char *first, const char *second)
     }
 }
 
+/* The steps that have been added since this was last called */
+static int
+new_steps (void)
+{
+  static int last;
+  const int length = _giza_drawing_length (Dev[id].drawing);
+  const int added = length - last;
+
+  last = length;
+  return added;
+}
+
+static const giza_step_t *
+last_step (void)
+{
+  return &Dev[id].drawing->steps[Dev[id].drawing->nsteps - 1];
+}
+
+typedef struct
+{
+  double x, y;
+} point_t;
+
+/* The first and the last point of a line */
+static point_t
+start_of_step (const giza_step_t *step)
+{
+  const cairo_path_data_t *data = &step->path->cairo.data[1];
+  const point_t point = { data->point.x, data->point.y };
+
+  return point;
+}
+
+static point_t
+end_of_step (const giza_step_t *step)
+{
+  const cairo_path_data_t *data = &step->path->cairo.data[step->path->cairo.num_data - 1];
+  const point_t point = { data->point.x, data->point.y };
+
+  return point;
+}
+
+/* Pieces that follow each other are one step until something changes */
+static void
+check_steps (const char *device)
+{
+  static const float x[3] = { 0.2f, 0.8f, 0.5f }, y[3] = { 0.2f, 0.2f, 0.8f };
+  float side = 0.5f;
+  int style, i;
+
+  open_device (device);
+  if (!Dev[id].drawing)
+    {
+      fprintf (stderr, "%s has no list\n", device);
+      failures++;
+      cpgclos ();
+      return;
+    }
+
+  new_steps ();
+  for (style = 1; style <= 5; style++)
+    {
+      cpgsls (style);
+      draw_pieces (NPOINTS, curve_x, curve_y);
+      CHECK (new_steps () == 1);
+      CHECK (last_step ()->path->references == 1);
+    }
+
+  /* a dashed line goes on after changes that have no effect, but not after PGSLS */
+  cpgsls (2);
+  cpgmove (0.1f, 0.1f);
+  cpgdraw (0.2f, 0.1f);
+  cpgslw (9);
+  cpgslw (4);
+  cpgdraw (0.3f, 0.1f);
+  cpgmove (0.3f, 0.1f);
+  cpgdraw (0.4f, 0.1f);
+  CHECK (new_steps () == 1);
+  cpgsls (2);
+  cpgdraw (0.5f, 0.1f);
+  CHECK (new_steps () == 1);
+
+  cpgsls (1);
+  cpgdraw (0.6f, 0.1f);
+  CHECK (new_steps () == 1);
+  cpgsci (2);
+  cpgdraw (0.7f, 0.1f);
+  CHECK (new_steps () == 1);
+  cpgslw (2);
+  cpgdraw (0.7f, 0.2f);
+  CHECK (new_steps () == 1);
+  /* the same point in a viewport that ends lower */
+  cpgsvp (0.1f, 0.9f, 0.1f, 0.5f);
+  cpgswin (0.f, 1.f, 0.f, 0.5f);
+  cpgmove (0.7f, 0.2f);
+  cpgdraw (0.6f, 0.3f);
+  CHECK (new_steps () == 1);
+  CHECK (end_of_step (&last_step ()[-1]).x == start_of_step (last_step ()).x);
+  CHECK (end_of_step (&last_step ()[-1]).y == start_of_step (last_step ()).y);
+  cpgmove (0.1f, 0.2f);
+  cpgdraw (0.2f, 0.3f);
+  CHECK (new_steps () == 1);
+  cpgptxt (0.5f, 0.5f, 0.f, 0.f, "text");
+  CHECK (new_steps () == 1);
+  cpgmove (0.2f, 0.3f);
+  cpgdraw (0.3f, 0.3f);
+  CHECK (new_steps () == 1);
+  cpgdraw (0.4f, 0.3f);
+  CHECK (new_steps () == 0);
+
+  /* two steps that are the same line in two colors share it. Only the second goes on. */
+  cpgline (2, x, y);
+  cpgsci (3);
+  cpgline (2, x, y);
+  CHECK (new_steps () == 2);
+  CHECK (last_step ()->path == last_step ()[-1].path);
+  cpgmove (0.8f, 0.2f);
+  cpgdraw (0.8f, 0.4f);
+  CHECK (new_steps () == 0);
+  CHECK (last_step ()->path != last_step ()[-1].path);
+  CHECK (last_step ()->path->cairo.num_data == 6);
+  CHECK (last_step ()[-1].path->cairo.num_data == 4);
+
+  /* a closed line has no end, and does not close a line that it starts from */
+  cpgsfs (2);
+  cpgpoly (3, x, y);
+  cpgmove (x[2], y[2]);
+  cpgdraw (0.1f, 0.8f);
+  CHECK (new_steps () == 2);
+  cpgline (2, x + 1, y + 1);
+  cpgpoly (3, x, y);
+  CHECK (new_steps () == 2);
+
+  /* where transparent lines cross, the color is stronger */
+  giza_set_colour_representation_alpha (4, 0., 0., 1., 0.5);
+  cpgsci (4);
+  cpgmove (0.1f, 0.1f);
+  for (i = 0; i < 10; i++)
+    {
+      side = -side;
+      cpgdraw (0.5f + side * (float) i / 10.f, 0.5f);
+    }
+  CHECK (new_steps () == 10);
+  cpgclos ();
+
+  /* hatching */
+  open_device (device);
+  new_steps ();
+  cpgsfs (3);
+  cpgrect (0.2f, 0.4f, 0.2f, 0.4f);
+  cpgrect (0.2f, 0.4f, 0.2f, 0.4f);
+  CHECK (new_steps () == 2);
+  cpgclos ();
+}
+
+/* A frame that is drawn piece by piece has the last side for itself, as in check_frame */
+static void
+check_frame_in_pieces (const char *device)
+{
+  static const float x[5] = { 0.1f, 0.1f, 0.8f, 0.8f, 0.1f };
+  static const float y[5] = { 0.8f, 0.2f, 0.2f, 0.8f, 0.8f };
+
+  open_device (device);
+  draw_pieces (5, x, y);
+  check_gaps (device, "a frame with PGDRAW", 5, x, y, 0.);
+  CHECK (_giza_drawing_length (Dev[id].drawing) == 2);
+  cpgclos ();
+}
+
+/* A line of many pieces does not take long */
+static void
+check_time (const char *device)
+{
+  const clock_t start = clock ();
+  int i;
+
+  open_device (device);
+  cpgsls (1);
+  cpgmove (0.f, 0.5f);
+  for (i = 1; i <= NPIECES; i++)
+    cpgdraw ((float) i / NPIECES, 0.5f + 0.4f * sinf (0.05f * (float) i));
+  CHECK (_giza_drawing_length (Dev[id].drawing) == NPIECES / MAX_JOINED);
+  cpgclos ();
+  CHECK ((double) (clock () - start) / CLOCKS_PER_SEC < TIME_LIMIT);
+}
+
 int
 main (void)
 {
@@ -574,8 +769,14 @@ main (void)
       check_width (devices[i]);
       check_edge (devices[i]);
       check_frame (devices[i]);
+      if (i > 0)
+        {
+          check_steps (devices[i]);
+          check_frame_in_pieces (devices[i]);
+        }
     }
   check_two_devices ("p.png/PNG", "p.pdf/PDF");
   check_two_devices ("p.pdf/PDF", "q.pdf/PDF");
+  check_time ("p.pdf/PDF");
   return failures > 0;
 }

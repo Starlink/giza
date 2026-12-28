@@ -216,6 +216,7 @@ _giza_stroke_connected (double length)
     {
       _giza_stroke_path ();
       _giza_advance_dashes (length);
+      _giza_keep_end_of_dashes ();
       _giza_set_line_style ((int) Dev[id].ls, Dev[id].context);
     }
   cairo_new_path (Dev[id].context);

@@ -16,7 +16,7 @@
  * window or a PNG file, and the list of steps that a page can be kept as.
  *
  * On most devices ink is drawn on the surface of the device by cairo. If the
- * device has a list, which a PDF or SVG file with one of PGPLOT's pages has,
+ * device has a list, which a file with one of PGPLOT's pages has unless it is PNG,
  * nothing is drawn there. Each call adds a step to the list instead, and
  * _giza_drawing_replay draws the steps when the page is complete. The context of
  * the device still has the path, the color, the line style, the font and the
@@ -63,7 +63,7 @@ _giza_release_path (giza_step_path_t *path)
   if (!path || --path->references > 0)
     return;
 
-  cairo_path_destroy (path->cairo);
+  free (path->cairo.data);
   free (path);
 }
 
@@ -103,8 +103,9 @@ _giza_same_box (const giza_box_t *a, const giza_box_t *b)
   return a->x1 == b->x1 && a->y1 == b->y1 && a->x2 == b->x2 && a->y2 == b->y2;
 }
 
+/* Whether two pens are the same except for the place where the dashes start */
 static int
-_giza_same_pen (const giza_step_pen_t *a, const giza_step_pen_t *b)
+_giza_same_pen_and_dashes (const giza_step_pen_t *a, const giza_step_pen_t *b)
 {
   int i;
 
@@ -120,7 +121,13 @@ _giza_same_pen (const giza_step_pen_t *a, const giza_step_pen_t *b)
   return a->colour_index == b->colour_index && a->op == b->op
     && _giza_same_box (&a->clip, &b->clip) && _giza_same_matrix (&a->matrix, &b->matrix)
     && a->line_width == b->line_width && a->cap == b->cap && a->join == b->join
-    && a->miter_limit == b->miter_limit && a->dash_offset == b->dash_offset;
+    && a->miter_limit == b->miter_limit;
+}
+
+static int
+_giza_same_pen (const giza_step_pen_t *a, const giza_step_pen_t *b)
+{
+  return _giza_same_pen_and_dashes (a, b) && a->dash_offset == b->dash_offset;
 }
 
 static int
@@ -233,14 +240,47 @@ _giza_add_step (giza_step_t step)
     }
 }
 
-/* The path of the current context in the units of the device, or NULL if there is
- * nothing to draw. It is that of the last step if it is the same. */
+/* Puts elements of a path at the end of another, for which there has to be memory */
+static void
+_giza_append_elements (giza_step_path_t *path, const cairo_path_data_t *data, int num_data)
+{
+  int i;
+
+  memcpy (path->cairo.data + path->cairo.num_data, data, (size_t) num_data * sizeof (*data));
+  for (i = 0; i < num_data; i += data[i].header.length)
+    path->last = path->cairo.num_data + i;
+  path->cairo.num_data += num_data;
+}
+
+/* A copy of a path of cairo, or NULL if there is no memory for it */
 static giza_step_path_t *
-_giza_current_path (void)
+_giza_new_path (const cairo_path_t *cairo)
+{
+  giza_step_path_t *path = calloc (1, sizeof (*path));
+  cairo_path_data_t *data = malloc ((size_t) cairo->num_data * sizeof (*data));
+
+  if (!path || !data)
+    {
+      _giza_fail (CAIRO_STATUS_NO_MEMORY);
+      free (path);
+      free (data);
+      return NULL;
+    }
+
+  path->references = 1;
+  path->cairo.status = CAIRO_STATUS_SUCCESS;
+  path->cairo.data = data;
+  path->size = cairo->num_data;
+  _giza_append_elements (path, cairo->data, cairo->num_data);
+  return path;
+}
+
+/* The path of the current context in the units of the device, or NULL if there is
+ * nothing to draw. The caller destroys it. */
+static cairo_path_t *
+_giza_copy_current_path (void)
 {
   cairo_t *context = Dev[id].context;
-  const giza_step_t *last = _giza_last_step ();
-  giza_step_path_t *path;
   cairo_path_t *cairo;
   cairo_matrix_t matrix;
   int i = 0;
@@ -260,24 +300,138 @@ _giza_current_path (void)
       cairo_path_destroy (cairo);
       return NULL;
     }
+  return cairo;
+}
 
-  if (last && last->path && _giza_same_path (last->path->cairo, cairo))
+/* The same path for a step, which is that of the last step if they are the same */
+static giza_step_path_t *
+_giza_current_path (void)
+{
+  const giza_step_t *last = _giza_last_step ();
+  cairo_path_t *cairo = _giza_copy_current_path ();
+  giza_step_path_t *path;
+
+  if (!cairo)
+    return NULL;
+
+  if (last && last->path && _giza_same_path (&last->path->cairo, cairo))
     {
-      cairo_path_destroy (cairo);
       last->path->references++;
-      return last->path;
+      path = last->path;
+    }
+  else
+    path = _giza_new_path (cairo);
+
+  cairo_path_destroy (cairo);
+  return path;
+}
+
+/* Puts elements at the end of the path of a step, which gets a path of its own if it
+ * shares one. Returns 0 if there is no memory for them. */
+static int
+_giza_extend_path (giza_step_t *step, const cairo_path_data_t *data, int num_data)
+{
+  giza_step_path_t *path = step->path;
+
+  if (path->references > 1)
+    {
+      path = _giza_new_path (&path->cairo);
+      if (!path)
+        return 0;
+      _giza_release_path (step->path);
+      step->path = path;
     }
 
-  path = malloc (sizeof (*path));
-  if (!path)
+  if (path->cairo.num_data + num_data > path->size)
     {
-      _giza_fail (CAIRO_STATUS_NO_MEMORY);
-      cairo_path_destroy (cairo);
-      return NULL;
+      const int size = MAX (2 * path->size, path->cairo.num_data + num_data);
+      cairo_path_data_t *longer = realloc (path->cairo.data, (size_t) size * sizeof (*longer));
+
+      if (!longer)
+        return 0;
+      path->cairo.data = longer;
+      path->size = size;
     }
-  path->references = 1;
-  path->cairo = cairo;
-  return path;
+
+  _giza_append_elements (path, data, num_data);
+  return 1;
+}
+
+/* A line that has this many pieces does not get more. The time that a viewer needs for a
+ * line can grow much faster than its length: with 200000 points in one line, Ghostscript
+ * took 27 s for a dashed one and librsvg 60 s for a solid one, and 0.7 s and 1 s with
+ * 1000 in each. With longer lines the files are less than 1% smaller. */
+#define MAX_PIECES 1000
+
+/* Whether a step is a line that looks the same if the current pen goes on from its end as
+ * if that draws another line. This is so if the pen is the same, opaque, and has round
+ * ends and corners. The dashes have to go on too. */
+static int
+_giza_can_go_on (const giza_step_t *step)
+{
+  const giza_drawing_t *drawing = Dev[id].drawing;
+  const giza_step_pen_t pen = _giza_current_pen ();
+  cairo_path_data_type_t end;
+
+  if (step->kind != GIZA_STEP_LINE || step->outline)
+    return 0;
+
+  end = step->path->cairo.data[step->path->last].header.type;
+  return (end == CAIRO_PATH_LINE_TO || end == CAIRO_PATH_CURVE_TO)
+    && pen.colour[3] == 1. && pen.op == CAIRO_OPERATOR_OVER
+    && pen.cap == CAIRO_LINE_CAP_ROUND && pen.join == CAIRO_LINE_JOIN_ROUND
+    && _giza_same_pen_and_dashes (step->pen, &pen)
+    && (pen.ndashes == 0 || (Dev[id].dash == drawing->dash
+                             && Dev[id].dash_offset == drawing->dash_offset));
+}
+
+static int
+_giza_same_point (const cairo_path_data_t *a, const cairo_path_data_t *b)
+{
+  return a->point.x == b->point.x && a->point.y == b->point.y;
+}
+
+/**
+ * Makes the current path a part of the last step, if that is a line which goes on with it.
+ * Returns whether it did.
+ *
+ * A dashed line does not come back to its start, for the reason that is given at
+ * _giza_stroke_dashes.
+ */
+static int
+_giza_join_last_line (void)
+{
+  giza_step_t *last = _giza_last_step ();
+  const cairo_path_data_t *start = NULL, *first, *end;
+  cairo_path_t *line;
+  int i, length, closed = 0, joins;
+
+  /* a piece has two elements, and so has the move to the start */
+  if (!last || !_giza_can_go_on (last) || last->path->cairo.num_data >= 2 * (MAX_PIECES + 1))
+    return 0;
+
+  line = _giza_copy_current_path ();
+  if (!line)
+    return 0;
+
+  /* what follows the first moves */
+  for (i = 0; i < line->num_data; i += line->data[i].header.length)
+    {
+      if (!start && line->data[i].header.type != CAIRO_PATH_MOVE_TO)
+        start = &line->data[i];
+      closed |= line->data[i].header.type == CAIRO_PATH_CLOSE_PATH;
+    }
+  length = (int) (line->data + line->num_data - start);
+
+  first = &last->path->cairo.data[1];
+  end = &last->path->cairo.data[last->path->cairo.num_data - 1];
+  joins = !closed && _giza_same_point (&start[-1], end)
+    && (last->pen->ndashes == 0 || !_giza_same_point (&start[length - 1], first));
+  if (joins && !_giza_extend_path (last, start, length))
+    _giza_fail (CAIRO_STATUS_NO_MEMORY);
+
+  cairo_path_destroy (line);
+  return joins;
 }
 
 /* Whether a step can be added. After an error cairo draws nothing more with a
@@ -304,11 +458,14 @@ _giza_add_path (giza_step_kind_t kind, int keep_path)
   if (!_giza_context_is_good ())
     return;
 
-  memset (&step, 0, sizeof (step));
-  step.kind = kind;
-  step.path = _giza_current_path ();
-  if (step.path)
-    _giza_add_step (step);
+  if (kind != GIZA_STEP_LINE || !_giza_join_last_line ())
+    {
+      memset (&step, 0, sizeof (step));
+      step.kind = kind;
+      step.path = _giza_current_path ();
+      if (step.path)
+        _giza_add_step (step);
+    }
   if (!keep_path)
     cairo_new_path (Dev[id].context);
 }
@@ -325,6 +482,19 @@ _giza_ink_stroke (int keep_path)
     cairo_stroke_preserve (Dev[id].context);
   else
     cairo_stroke (Dev[id].context);
+}
+
+/**
+ * Remembers where the last step, which is a dashed line, ends in its pattern
+ */
+void
+_giza_keep_end_of_dashes (void)
+{
+  if (!Dev[id].drawing)
+    return;
+
+  Dev[id].drawing->dash = Dev[id].dash;
+  Dev[id].drawing->dash_offset = Dev[id].dash_offset;
 }
 
 /**
@@ -904,15 +1074,15 @@ _giza_replay_step (cairo_t *context, const giza_step_t *step)
     case GIZA_STEP_LINE:
       if (step->outline)
         {
-          cairo_append_path (context, step->outline->cairo);
+          cairo_append_path (context, &step->outline->cairo);
           cairo_clip (context);
         }
-      cairo_append_path (context, step->path->cairo);
+      cairo_append_path (context, &step->path->cairo);
       cairo_set_matrix (context, &matrix);
       cairo_stroke (context);
       break;
     case GIZA_STEP_FILL:
-      cairo_append_path (context, step->path->cairo);
+      cairo_append_path (context, &step->path->cairo);
       cairo_fill (context);
       break;
     case GIZA_STEP_TEXT:

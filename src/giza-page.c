@@ -15,9 +15,9 @@
  * PGPLOT's pages for PostScript, PDF, SVG and PNG files.
  *
  * What is drawn on such a page is recorded on a surface, in units of 1/1000 inch, and
- * painted on that of the file when the page is complete. For PDF and SVG it is kept as
- * a list of steps until then (giza-drawing.c), and recorded from that. The rules for
- * the size of the page and its place on the paper are those of PGPLOT's psdriv.f.
+ * painted on that of the file when the page is complete. It is kept as a list of steps
+ * until then (giza-drawing.c), and recorded from that. The rules for the size of the page
+ * and its place on the paper are those of PGPLOT's psdriv.f.
  *
  * A page of a PNG file is drawn directly on its pixels, of which there are 85
  * to the inch, and written when it is complete. The rules are those of
@@ -226,7 +226,8 @@ _giza_page_init (giza_page_t *page, const giza_device_kind_t *kind,
   memset (page, 0, sizeof (*page));
   page->line_unit_mm = LINE_UNIT_INCHES * MM_PER_INCH;
   page->raster = kind->type == GIZA_DEVICE_PNG;
-  page->listed = kind->type == GIZA_DEVICE_PDF || kind->type == GIZA_DEVICE_VPDF
+  page->listed = !page->raster;
+  page->holes = kind->type == GIZA_DEVICE_PDF || kind->type == GIZA_DEVICE_VPDF
     || kind->type == GIZA_DEVICE_SVG || kind->type == GIZA_DEVICE_VSVG;
   if (page->raster)
     {

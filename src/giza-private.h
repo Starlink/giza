@@ -188,7 +188,7 @@ typedef struct
   giza_page_t page;
   /* set if surface is one of PGPLOT's pages: puts it in its file */
   void (*paint_page) (void);
-  /* giza-drawing-private.h; what is drawn on the page, if that is a PDF or SVG file.
+  /* giza-drawing-private.h; what is drawn on the page, if page.listed is set.
    * Until the page is complete surface is then only used to measure text. */
   struct giza_drawing *drawing;
   cairo_surface_t *file;  /* the file's surface, or NULL between files */
