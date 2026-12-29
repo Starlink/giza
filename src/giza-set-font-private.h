@@ -31,6 +31,13 @@ giza_font_t *_giza_cache_get_font (const char *family, cairo_font_slant_t slant,
 giza_font_t *_giza_cache_get_font_again (const char *family, cairo_font_slant_t slant,
                                          cairo_font_weight_t weight, int from_file);
 
+/* A new font of Cairo, which the caller destroys */
+cairo_font_face_t *_giza_resolve_font (const char *family, cairo_font_slant_t slant,
+                                       cairo_font_weight_t weight, int *from_file);
+
+/* Sets the font of a context, and how its letters are smoothed */
+void _giza_use_font (cairo_t *context, const giza_font_t *font);
+
 /* Whether the font of the system for a family is drawn with outlines in one color. Any other
  * is an image. */
 int _giza_has_outlines (const char *family, cairo_font_slant_t slant,

@@ -1217,7 +1217,7 @@ _giza_replay_text (cairo_t *context, const giza_step_t *step, const cairo_matrix
   int i;
 
   if (font)
-    cairo_set_font_face (context, font->font);
+    _giza_use_font (context, font);
   cairo_set_font_matrix (context, &step->font->matrix);
 
   for (i = 0; i < step->npieces; i++)

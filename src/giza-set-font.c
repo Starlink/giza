@@ -53,7 +53,6 @@
 
 /* internal font cache actions */
 void          _giza_cache_release_font(giza_font_t*);
-cairo_font_face_t* _giza_resolve_font(const char*, cairo_font_slant_t, cairo_font_weight_t, int*);
 
 #define MEASURED_SIZE 1000.
 
@@ -247,6 +246,27 @@ _giza_font_capital (void)
   return Dev[id].capital > 0. ? Dev[id].capital : 1.;
 }
 
+/**
+ * Lets a context write in a font, with letters that are smoothed in gray. Fontconfig can ask
+ * for the red, green and blue parts of the pixels of a screen to be used instead. That is
+ * wrong in a file, which is looked at on other screens, scaled and printed, and an image with
+ * a transparent background cannot hold it.
+ *
+ * For letters CAIRO_ANTIALIAS_GOOD is the same as CAIRO_ANTIALIAS_GRAY, but until Cairo 1.17.4
+ * what fontconfig asks for takes the place of the latter.
+ */
+void
+_giza_use_font (cairo_t *context, const giza_font_t *font)
+{
+  cairo_font_options_t *options = cairo_font_options_create ();
+
+  cairo_get_font_options (context, options);
+  cairo_font_options_set_antialias (options, CAIRO_ANTIALIAS_GOOD);
+  cairo_set_font_options (context, options);
+  cairo_font_options_destroy (options);
+  cairo_set_font_face (context, font->font);
+}
+
 /* Selects a font. If it has no capital letters, it is given the size of a font in which
  * they have this height, or if that is 0, of the one before it. */
 static void
@@ -285,7 +305,7 @@ _giza_select_font (const char *font, cairo_font_slant_t slant, cairo_font_weight
      Dev[id].capital = capital;
 
    /* And tell cairo to use this'un */
-   cairo_set_font_face(Dev[id].context, Dev[id].Font->font);
+   _giza_use_font (Dev[id].context, Dev[id].Font);
 
    double oldCh;
    giza_get_character_height (&oldCh);

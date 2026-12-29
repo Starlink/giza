@@ -16,7 +16,7 @@ clean-local:
 		test-equal-levels.dir test-drawing-steps.dir \
 		test-line-pieces.dir test-drawing-holes.dir test-drawing-file.dir \
 		test-cpgwedg.dir test-image-levels.dir test-append.dir \
-		test-spare-colours.dir
+		test-spare-colours.dir test-gray-text.dir
 
 if HAVE_OSXCOCOA
 LDADD += ../../src/libgiza-osxcocoa-main.la
@@ -34,7 +34,8 @@ auto_ctests = test-format-number test-giza-round test-glyph-fallback test-pdf te
 	test-query-user test-trim test-cpgshls test-long-prefix \
 	test-pgplot-defaults test-write-error test-equal-levels test-drawing-steps \
 	test-line-pieces test-drawing-holes test-drawing-file test-cpgwedg \
-	test-image-levels test-array-places test-append test-spare-colours
+	test-image-levels test-array-places test-append test-spare-colours \
+	test-gray-text
 
 noinst_HEADERS = check.h
 
@@ -66,6 +67,7 @@ check_PROGRAMS = $(auto_ctests) $(interactive_ctests)
 
 test_append_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_spare_colours_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
+test_gray_text_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_array_places_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_box_axes_LDADD = $(CPGPLOT_LDADD)
 test_cpgbin_LDADD = $(CPGPLOT_LDADD)
