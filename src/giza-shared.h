@@ -68,6 +68,8 @@
 
 #define GIZA_COLOUR_INDEX_MIN 0
 #define GIZA_COLOUR_INDEX_MAX 271
+/* Those above GIZA_COLOUR_INDEX_MAX are spare. Images by value never use them. */
+#define GIZA_COLOUR_INDEX_LAST 335
 
 #define GIZA_COLOUR_PALETTE_DEFAULT 0
 #define GIZA_COLOR_PALETTE_DEFAULT 0

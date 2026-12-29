@@ -28,6 +28,7 @@
 #include "giza-drivers-private.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <giza.h>
 #include <math.h>
 
@@ -144,7 +145,7 @@ _giza_set_source (int ci)
  * Represented colours can be changed via giza_set_colour_representation.
  *
  * Input:
- *   -ci :- The new colour index.
+ *   -ci :- The new colour index, from 0 to GIZA_COLOUR_INDEX_LAST.
  */
 void
 giza_set_colour_index (int ci)
@@ -152,7 +153,7 @@ giza_set_colour_index (int ci)
   if (!_giza_check_device_ready ("giza_set_colour_index"))
     return;
 
-  if (ci < GIZA_COLOUR_INDEX_MIN || ci > GIZA_COLOUR_INDEX_MAX)
+  if (ci < GIZA_COLOUR_INDEX_MIN || ci > GIZA_COLOUR_INDEX_LAST)
     {
       _giza_warning ("giza_set_colour_index",
                    "Invalid colour index, colour index not set");
@@ -184,6 +185,11 @@ giza_get_colour_index (int *ci)
  * Settings: giza_set_colour_representation
  *
  * Synopsis: Allows the user to set the colour represented by the given colour index.
+ *
+ * The indices from GIZA_COLOUR_INDEX_MAX + 1 to GIZA_COLOUR_INDEX_LAST are spare: no palette
+ * or colour table sets them and images by value do not use them. giza_query_device returns
+ * which of them is free. One that is not set has the colour that index 1 had when the device
+ * was opened.
  *
  * Input:
  *   -ci   :- Which colour index to set.
@@ -247,7 +253,7 @@ giza_set_colour_representation_alpha (int ci, double red, double green,
       return;
     }
 
-  if (ci < GIZA_COLOUR_INDEX_MIN || ci > GIZA_COLOUR_INDEX_MAX)
+  if (ci < GIZA_COLOUR_INDEX_MIN || ci > GIZA_COLOUR_INDEX_LAST)
     {
       _giza_warning ("giza_set_colour_representation",
                    "Invalid colour index, colour representation not set");
@@ -265,6 +271,8 @@ giza_set_colour_representation_alpha (int ci, double red, double green,
   colour[1] = green;
   colour[2] = blue;
   colour[3] = alpha;
+  if (ci >= GIZA_FIRST_SPARE_COLOUR)
+    _giza_colours ()->spare_is_set[ci - GIZA_FIRST_SPARE_COLOUR] = 1;
 
   /* If we are changing the current colour index
      make the change teke effect immediately
@@ -405,7 +413,7 @@ giza_get_colour_representation (int ci, double *red, double *green,
       return;
     }
 
-  if (ci < GIZA_COLOUR_INDEX_MIN || ci > GIZA_COLOUR_INDEX_MAX)
+  if (ci < GIZA_COLOUR_INDEX_MIN || ci > GIZA_COLOUR_INDEX_LAST)
     {
       _giza_warning ("giza_get_colour_representation",
                    "Invalid colour index");
@@ -430,7 +438,7 @@ giza_get_colour_representation_float (int ci, float *red, float *green,
   if (!_giza_check_device_open ("giza_get_colour_representation_float"))
     return;
 
-  if (ci < GIZA_COLOUR_INDEX_MIN || ci > GIZA_COLOUR_INDEX_MAX)
+  if (ci < GIZA_COLOUR_INDEX_MIN || ci > GIZA_COLOUR_INDEX_LAST)
     {
       _giza_error ("giza_get_colour_representation_float",
                  "Invalid colour index");
@@ -469,7 +477,7 @@ giza_get_colour_representation_alpha (int ci, double *red, double *green,
       return;
     }
 
-  if (ci < GIZA_COLOUR_INDEX_MIN || ci > GIZA_COLOUR_INDEX_MAX)
+  if (ci < GIZA_COLOUR_INDEX_MIN || ci > GIZA_COLOUR_INDEX_LAST)
     {
       _giza_warning ("giza_get_colour_representation",
                    "Invalid colour index");
@@ -497,7 +505,7 @@ giza_get_colour_representation_alpha_float (int ci, float *red, float *green,
   if (!_giza_check_device_open ("giza_get_colour_representation_float"))
     return;
 
-  if (ci < GIZA_COLOUR_INDEX_MIN || ci > GIZA_COLOUR_INDEX_MAX)
+  if (ci < GIZA_COLOUR_INDEX_MIN || ci > GIZA_COLOUR_INDEX_LAST)
     {
       _giza_error ("giza_get_colour_representation_float",
                  "Invalid colour index");
@@ -527,8 +535,40 @@ _giza_init_colour_index (void)
     {
       colours->index[i][3] = 1.;
     }
+  _giza_init_spare_colours ();
 
   giza_set_colour_index (1);
+}
+
+/**
+ * Makes all spare indices of the current device unset. Until one is set it has the
+ * color of index 1, which PGPLOT draws with for an index that there is not.
+ */
+void
+_giza_init_spare_colours (void)
+{
+  giza_colours_t *colours = _giza_colours ();
+  int ci;
+
+  memset (colours->spare_is_set, 0, sizeof (colours->spare_is_set));
+  for (ci = GIZA_FIRST_SPARE_COLOUR; ci <= GIZA_COLOUR_INDEX_LAST; ci++)
+    memcpy (colours->index[ci], colours->index[GIZA_FOREGROUND_COLOUR],
+            sizeof (colours->index[ci]));
+}
+
+/**
+ * The first spare index of the current device that has not been set, or
+ * GIZA_COLOUR_INDEX_LAST + 1 if all of them have
+ */
+int
+_giza_next_spare_colour (void)
+{
+  const giza_colours_t *colours = _giza_colours ();
+  int ci = GIZA_FIRST_SPARE_COLOUR;
+
+  while (ci <= GIZA_COLOUR_INDEX_LAST && colours->spare_is_set[ci - GIZA_FIRST_SPARE_COLOUR])
+    ci++;
+  return ci;
 }
 
 /**

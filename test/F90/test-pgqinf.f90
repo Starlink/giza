@@ -3,12 +3,19 @@
 ! GNU Lesser General Public License (LGPL, see COPYING.LESSER for details).
 !
 program test_pgqinf
-! Test that PGQINF says after PGEND whether a file could not be written
+! Test that PGQINF says after PGEND whether a file could not be written, and which
+! of the spare colors have been set
  implicit none
  character(len=*), parameter :: name = 'test-pgqinf.pdf'
  character(len=80) :: value
  integer :: length, pgbeg
  external :: pgbeg
+
+ if (pgbeg(0, '/null', 1, 1) /= 1) stop 5
+ call pgscr(272, 0.2, 0.4, 0.6)
+ call pgqinf('SPARE COLORS', value, length)
+ if (length /= 11 .or. value /= '272 273 335') stop 6
+ call pgend
 
  call execute_command_line('rm -rf '//name)
  if (pgbeg(0, name//'/pdf', 1, 1) /= 1) stop 1

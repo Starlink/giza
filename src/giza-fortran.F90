@@ -207,6 +207,7 @@ module giza
   integer, parameter, public :: giza_foreground_color = GIZA_FOREGROUND_COLOR
   integer, parameter, public :: giza_colour_index_min = GIZA_COLOUR_INDEX_MIN
   integer, parameter, public :: giza_colour_index_max = GIZA_COLOUR_INDEX_MAX
+  integer, parameter, public :: giza_colour_index_last = GIZA_COLOUR_INDEX_LAST
   integer, parameter, public :: giza_colour_palette_default = GIZA_COLOUR_PALETTE_DEFAULT
   integer, parameter, public :: giza_color_palette_default = GIZA_COLOR_PALETTE_DEFAULT
   integer, parameter, public :: giza_colour_palette_pgplot = GIZA_COLOUR_PALETTE_PGPLOT

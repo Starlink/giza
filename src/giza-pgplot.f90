@@ -1464,6 +1464,8 @@ subroutine PGQINF (ITEM, VALUE, LENGTH)
     value = 'NO'
  case('WRITE ERROR','write error')
     call giza_query_device('write error',value)
+ case('SPARE COLORS','spare colors')
+    call giza_query_device('spare colors',value)
  case default
     value = ' '
  end select

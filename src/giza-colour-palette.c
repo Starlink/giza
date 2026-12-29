@@ -465,5 +465,6 @@ _giza_init_pgplot_colours (void)
       _giza_set_colour_from_environment (GIZA_BACKGROUND_COLOUR, "PGPLOT_BACKGROUND");
       _giza_set_colour_from_environment (GIZA_FOREGROUND_COLOUR, "PGPLOT_FOREGROUND");
     }
+  _giza_init_spare_colours ();
   _giza_draw_new_background ();
 }

@@ -685,18 +685,21 @@ _giza_clear_pixel (unsigned char *array, int pixNum, int ci)
 static void
 _giza_colour_pixel_index (unsigned char *array, uint16_t *indices, int pixNum, int ci)
 {
-  double r, g, b,alpha;
+  double r, g, b,alpha,half;
   /* as in grpxpx.f */
-  if (ci < GIZA_COLOUR_INDEX_MIN || ci > GIZA_COLOUR_INDEX_MAX) ci = 1;
+  if (ci < GIZA_COLOUR_INDEX_MIN || ci > GIZA_COLOUR_INDEX_LAST) ci = 1;
   if (indices) indices[pixNum] = (uint16_t) ci;
   if (_giza_clear_pixel (array, pixNum, ci)) return;
   giza_get_colour_representation_alpha(ci, &r, &g, &b, &alpha);
   /* set the alpha */
   array[pixNum * 4 + 3] = (unsigned char) (alpha * 255.);
-  /* set the red, green, and blue */
-  array[pixNum * 4 + 2] = (unsigned char) (r * 255.);
-  array[pixNum * 4 + 1] = (unsigned char) (g * 255.);
-  array[pixNum * 4 + 0] = (unsigned char) (b * 255.);
+  /* set the red, green, and blue. A spare index has exactly the colour that it was set to,
+   * like a line, so these are rounded for it. For the others they are cut off, as they are
+   * for images by value. */
+  half = ci > GIZA_COLOUR_INDEX_MAX ? 0.5 : 0.;
+  array[pixNum * 4 + 2] = (unsigned char) (r * 255. + half);
+  array[pixNum * 4 + 1] = (unsigned char) (g * 255. + half);
+  array[pixNum * 4 + 0] = (unsigned char) (b * 255. + half);
 }
 
 /**

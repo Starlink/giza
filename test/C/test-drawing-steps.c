@@ -249,7 +249,7 @@ check_image (const char *device)
 
   /* a number that no color has is that of color 1 */
   numbers[0] = -1;
-  numbers[1] = GIZA_COLOUR_INDEX_MAX + 1;
+  numbers[1] = GIZA_COLOUR_INDEX_LAST + 1;
   numbers[2] = 65536;
   numbers[3] = 1;
   cpgpixl (numbers, NPIXELS, NPIXELS, 1, NPIXELS, 1, NPIXELS, 1.f, 2.f, 1.f, 2.f);

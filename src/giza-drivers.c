@@ -869,6 +869,10 @@ _giza_init_device_struct(giza_device_t* ptrDev) {
  *                   and the reason (e.g. giza.png: No space left on device), or
  *                   nothing if there is none. Ask after closing the device, as that
  *                   is when files are completed, and before opening another one.
+ *  "spare colors" :- returns three numbers (e.g. 272 275 335), the first and last of the
+ *                    colour indices above those of images, and between them the first one
+ *                    whose colour has not been set since the device was opened, which is
+ *                    one more than the last if all have; or nothing if no device is open
  *
  */
 int
@@ -975,6 +979,16 @@ giza_query_device (const char *querytype, char *returnval, int* rlen)
   else if (!strcasecmp(querytype,"write error"))
     {
        strncpy(returnval, _giza_get_write_error (), max_chars);
+    }
+  /* Query the spare colour indices */
+  else if (!strcasecmp(querytype,"spare colors"))
+    {
+       returnval[0] = '\0';
+       if (Dev[id].deviceOpen)
+         snprintf (returnval, (size_t) max_chars + 1, "%d %d %d", GIZA_FIRST_SPARE_COLOUR,
+                   _giza_next_spare_colour (), GIZA_COLOUR_INDEX_LAST);
+       else
+         ierr = 1;
     }
   returnval[max_chars] = '\0'; /* make sure string is null-terminated */
   return ierr;

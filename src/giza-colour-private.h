@@ -27,6 +27,10 @@
 #define GIZA_CTAB_SAVE_MAX 10
 #define GIZA_CTAB_MAXSIZE 256
 
+/* The spare color indices */
+#define GIZA_FIRST_SPARE_COLOUR (GIZA_COLOUR_INDEX_MAX + 1)
+#define GIZA_N_SPARE_COLOURS (GIZA_COLOUR_INDEX_LAST - GIZA_COLOUR_INDEX_MAX)
+
 typedef struct
 {
   int n;
@@ -40,7 +44,8 @@ typedef struct
 typedef struct giza_colours
 {
   /* red, green, blue and alpha of each colour index */
-  double index[GIZA_COLOUR_INDEX_MAX - GIZA_COLOUR_INDEX_MIN + 1][4];
+  double index[GIZA_COLOUR_INDEX_LAST - GIZA_COLOUR_INDEX_MIN + 1][4];
+  char spare_is_set[GIZA_N_SPARE_COLOURS]; /* since the device was opened */
   int index_min, index_max; /* the indices that giza_set_colour_table sets */
   giza_ctab table;          /* the colour table, or ramp, that images use */
   giza_ctab saved[GIZA_CTAB_SAVE_MAX];
@@ -53,6 +58,8 @@ giza_colours_t *_giza_colours (void);
 
 void _giza_set_range_from_colour_table (int cimin, int cimax);
 void _giza_init_colour_index (void);
+void _giza_init_spare_colours (void);
+int _giza_next_spare_colour (void);
 void _giza_init_pgplot_colours (void); /* PGOPEN */
 int _giza_set_colour_by_name (int ci, const char *name); /* PGSCRN; 0 if known */
 void _giza_device_rgb (double *red, double *green, double *blue);
