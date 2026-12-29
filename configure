@@ -21848,6 +21848,16 @@ printf '%s\n' "#define GIZA_PGPLOT_PAGES 1" >>confdefs.h
 
 fi
 
+# --- files that a device adds to ---
+# without flock two programs that add to a file at the same time can lose what one of them draws
+ac_fn_c_check_func "$LINENO" "flock" "ac_cv_func_flock"
+if test "x$ac_cv_func_flock" = xyes
+then :
+  printf '%s\n' "#define HAVE_FLOCK 1" >>confdefs.h
+
+fi
+
+
 ac_config_files="$ac_config_files Makefile src/Makefile src/cpgplot.pc src/giza.pc src/pgplot.pc src/giza-version.h test/Makefile test/C/Makefile test/F90/Makefile"
 
 { printf '%s\n' "$as_me:${as_lineno-$LINENO}: ====== Compilation flags being used ======" >&5

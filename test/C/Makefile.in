@@ -141,7 +141,8 @@ am__EXEEXT_2 = test-format-number$(EXEEXT) test-giza-round$(EXEEXT) \
 	test-drawing-steps$(EXEEXT) test-line-pieces$(EXEEXT) \
 	test-drawing-holes$(EXEEXT) test-drawing-file$(EXEEXT) \
 	test-cpgwedg$(EXEEXT) test-image-levels$(EXEEXT) \
-	test-array-places$(EXEEXT) $(am__EXEEXT_1)
+	test-array-places$(EXEEXT) test-append$(EXEEXT) \
+	$(am__EXEEXT_1)
 @HAVE_CAIRO_XLIB_TRUE@am__EXEEXT_3 = test-cairo-xw$(EXEEXT)
 @HAVE_X11_TRUE@am__EXEEXT_4 = test-XOpenDisplay$(EXEEXT)
 am__EXEEXT_5 = test-arrow$(EXEEXT) test-box$(EXEEXT) \
@@ -161,6 +162,8 @@ AM_V_lt = $(am__v_lt_@AM_V@)
 am__v_lt_ = $(am__v_lt_@AM_DEFAULT_V@)
 am__v_lt_0 = --silent
 am__v_lt_1 = 
+test_append_SOURCES = test-append.c
+test_append_OBJECTS = test-append.$(OBJEXT)
 test_array_places_SOURCES = test-array-places.c
 test_array_places_OBJECTS = test-array-places.$(OBJEXT)
 test_arrow_SOURCES = test-arrow.c
@@ -361,6 +364,7 @@ test_xw_render_shm_SOURCES = test-xw-render-shm.c
 test_xw_render_shm_OBJECTS = test-xw-render-shm.$(OBJEXT)
 am__DEPENDENCIES_1 =
 test_XOpenDisplay_DEPENDENCIES = $(LDADD) $(am__DEPENDENCIES_1)
+test_append_DEPENDENCIES = $(CPGPLOT_LDADD) $(am__DEPENDENCIES_1)
 test_array_places_DEPENDENCIES = $(CPGPLOT_LDADD) \
 	$(am__DEPENDENCIES_1)
 test_arrow_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
@@ -470,12 +474,12 @@ DEFAULT_INCLUDES = -I.@am__isrc@ -I$(top_builddir)
 depcomp = $(SHELL) $(top_srcdir)/build/depcomp
 am__maybe_remake_depfiles = depfiles
 am__depfiles_remade = ./$(DEPDIR)/test-XOpenDisplay.Po \
-	./$(DEPDIR)/test-array-places.Po ./$(DEPDIR)/test-arrow.Po \
-	./$(DEPDIR)/test-axis-ends.Po ./$(DEPDIR)/test-band.Po \
-	./$(DEPDIR)/test-box-axes.Po ./$(DEPDIR)/test-box.Po \
-	./$(DEPDIR)/test-cairo-device.Po ./$(DEPDIR)/test-cairo-xw.Po \
-	./$(DEPDIR)/test-change-page.Po ./$(DEPDIR)/test-circle.Po \
-	./$(DEPDIR)/test-colour-index.Po \
+	./$(DEPDIR)/test-append.Po ./$(DEPDIR)/test-array-places.Po \
+	./$(DEPDIR)/test-arrow.Po ./$(DEPDIR)/test-axis-ends.Po \
+	./$(DEPDIR)/test-band.Po ./$(DEPDIR)/test-box-axes.Po \
+	./$(DEPDIR)/test-box.Po ./$(DEPDIR)/test-cairo-device.Po \
+	./$(DEPDIR)/test-cairo-xw.Po ./$(DEPDIR)/test-change-page.Po \
+	./$(DEPDIR)/test-circle.Po ./$(DEPDIR)/test-colour-index.Po \
 	./$(DEPDIR)/test-colour-limits.Po \
 	./$(DEPDIR)/test-contour-lines.Po ./$(DEPDIR)/test-contour.Po \
 	./$(DEPDIR)/test-cpgbin.Po ./$(DEPDIR)/test-cpgconb.Po \
@@ -539,58 +543,58 @@ AM_V_CCLD = $(am__v_CCLD_@AM_V@)
 am__v_CCLD_ = $(am__v_CCLD_@AM_DEFAULT_V@)
 am__v_CCLD_0 = @echo "  CCLD    " $@;
 am__v_CCLD_1 = 
-SOURCES = test-XOpenDisplay.c test-array-places.c test-arrow.c \
-	test-axis-ends.c test-band.c test-box.c test-box-axes.c \
-	test-cairo-device.c test-cairo-xw.c test-change-page.c \
-	test-circle.c test-colour-index.c test-colour-limits.c \
-	test-contour.c test-contour-lines.c test-cpgbin.c \
-	test-cpgconb.c test-cpgconf.c test-cpgconl.c test-cpgcons.c \
-	test-cpgconx.c test-cpghi2d.c test-cpglen.c test-cpgpnts.c \
-	test-cpgscrl.c test-cpgshls.c test-cpgvsiz.c test-cpgwedg.c \
-	test-device-names.c test-drawing-file.c test-drawing-holes.c \
-	test-drawing-steps.c test-environment.c test-equal-levels.c \
-	test-error-bars.c test-first-text.c test-format-number.c \
-	test-giza-round.c test-giza-xw.c test-glyph-fallback.c \
-	test-histogram.c test-image-levels.c test-line-cap.c \
-	test-line-pieces.c test-line-style.c test-long-prefix.c \
-	test-mirrored-window.c test-no-window-device.c \
-	test-openclose.c test-output-files.c test-page-pgplot.c \
-	test-page-semantics.c test-pdf.c test-pggray.c \
-	test-pgplot-defaults.c test-png.c test-png-pgplot.c \
-	test-points.c test-print-colours.c test-print-render.c \
-	test-ps-font.c test-qtext.c test-qtext-extent.c \
-	test-query-user.c test-rectangle.c test-render.c \
-	test-save-devices.c test-save-full.c test-select-device.c \
-	test-set-line-width.c test-sizes-pgplot.c test-streamplot.c \
-	test-svg.c test-text-pgplot.c test-trim.c test-unicode.c \
-	test-vector.c test-viewport-clip.c test-window.c \
-	test-write-error.c test-xw-render-shm.c
-DIST_SOURCES = test-XOpenDisplay.c test-array-places.c test-arrow.c \
-	test-axis-ends.c test-band.c test-box.c test-box-axes.c \
-	test-cairo-device.c test-cairo-xw.c test-change-page.c \
-	test-circle.c test-colour-index.c test-colour-limits.c \
-	test-contour.c test-contour-lines.c test-cpgbin.c \
-	test-cpgconb.c test-cpgconf.c test-cpgconl.c test-cpgcons.c \
-	test-cpgconx.c test-cpghi2d.c test-cpglen.c test-cpgpnts.c \
-	test-cpgscrl.c test-cpgshls.c test-cpgvsiz.c test-cpgwedg.c \
-	test-device-names.c test-drawing-file.c test-drawing-holes.c \
-	test-drawing-steps.c test-environment.c test-equal-levels.c \
-	test-error-bars.c test-first-text.c test-format-number.c \
-	test-giza-round.c test-giza-xw.c test-glyph-fallback.c \
-	test-histogram.c test-image-levels.c test-line-cap.c \
-	test-line-pieces.c test-line-style.c test-long-prefix.c \
-	test-mirrored-window.c test-no-window-device.c \
-	test-openclose.c test-output-files.c test-page-pgplot.c \
-	test-page-semantics.c test-pdf.c test-pggray.c \
-	test-pgplot-defaults.c test-png.c test-png-pgplot.c \
-	test-points.c test-print-colours.c test-print-render.c \
-	test-ps-font.c test-qtext.c test-qtext-extent.c \
-	test-query-user.c test-rectangle.c test-render.c \
-	test-save-devices.c test-save-full.c test-select-device.c \
-	test-set-line-width.c test-sizes-pgplot.c test-streamplot.c \
-	test-svg.c test-text-pgplot.c test-trim.c test-unicode.c \
-	test-vector.c test-viewport-clip.c test-window.c \
-	test-write-error.c test-xw-render-shm.c
+SOURCES = test-XOpenDisplay.c test-append.c test-array-places.c \
+	test-arrow.c test-axis-ends.c test-band.c test-box.c \
+	test-box-axes.c test-cairo-device.c test-cairo-xw.c \
+	test-change-page.c test-circle.c test-colour-index.c \
+	test-colour-limits.c test-contour.c test-contour-lines.c \
+	test-cpgbin.c test-cpgconb.c test-cpgconf.c test-cpgconl.c \
+	test-cpgcons.c test-cpgconx.c test-cpghi2d.c test-cpglen.c \
+	test-cpgpnts.c test-cpgscrl.c test-cpgshls.c test-cpgvsiz.c \
+	test-cpgwedg.c test-device-names.c test-drawing-file.c \
+	test-drawing-holes.c test-drawing-steps.c test-environment.c \
+	test-equal-levels.c test-error-bars.c test-first-text.c \
+	test-format-number.c test-giza-round.c test-giza-xw.c \
+	test-glyph-fallback.c test-histogram.c test-image-levels.c \
+	test-line-cap.c test-line-pieces.c test-line-style.c \
+	test-long-prefix.c test-mirrored-window.c \
+	test-no-window-device.c test-openclose.c test-output-files.c \
+	test-page-pgplot.c test-page-semantics.c test-pdf.c \
+	test-pggray.c test-pgplot-defaults.c test-png.c \
+	test-png-pgplot.c test-points.c test-print-colours.c \
+	test-print-render.c test-ps-font.c test-qtext.c \
+	test-qtext-extent.c test-query-user.c test-rectangle.c \
+	test-render.c test-save-devices.c test-save-full.c \
+	test-select-device.c test-set-line-width.c test-sizes-pgplot.c \
+	test-streamplot.c test-svg.c test-text-pgplot.c test-trim.c \
+	test-unicode.c test-vector.c test-viewport-clip.c \
+	test-window.c test-write-error.c test-xw-render-shm.c
+DIST_SOURCES = test-XOpenDisplay.c test-append.c test-array-places.c \
+	test-arrow.c test-axis-ends.c test-band.c test-box.c \
+	test-box-axes.c test-cairo-device.c test-cairo-xw.c \
+	test-change-page.c test-circle.c test-colour-index.c \
+	test-colour-limits.c test-contour.c test-contour-lines.c \
+	test-cpgbin.c test-cpgconb.c test-cpgconf.c test-cpgconl.c \
+	test-cpgcons.c test-cpgconx.c test-cpghi2d.c test-cpglen.c \
+	test-cpgpnts.c test-cpgscrl.c test-cpgshls.c test-cpgvsiz.c \
+	test-cpgwedg.c test-device-names.c test-drawing-file.c \
+	test-drawing-holes.c test-drawing-steps.c test-environment.c \
+	test-equal-levels.c test-error-bars.c test-first-text.c \
+	test-format-number.c test-giza-round.c test-giza-xw.c \
+	test-glyph-fallback.c test-histogram.c test-image-levels.c \
+	test-line-cap.c test-line-pieces.c test-line-style.c \
+	test-long-prefix.c test-mirrored-window.c \
+	test-no-window-device.c test-openclose.c test-output-files.c \
+	test-page-pgplot.c test-page-semantics.c test-pdf.c \
+	test-pggray.c test-pgplot-defaults.c test-png.c \
+	test-png-pgplot.c test-points.c test-print-colours.c \
+	test-print-render.c test-ps-font.c test-qtext.c \
+	test-qtext-extent.c test-query-user.c test-rectangle.c \
+	test-render.c test-save-devices.c test-save-full.c \
+	test-select-device.c test-set-line-width.c test-sizes-pgplot.c \
+	test-streamplot.c test-svg.c test-text-pgplot.c test-trim.c \
+	test-unicode.c test-vector.c test-viewport-clip.c \
+	test-window.c test-write-error.c test-xw-render-shm.c
 am__can_run_installinfo = \
   case $$AM_UPDATE_INFO_DIR in \
     n|no|NO) false;; \
@@ -1007,7 +1011,7 @@ auto_ctests = test-format-number test-giza-round test-glyph-fallback \
 	test-pgplot-defaults test-write-error test-equal-levels \
 	test-drawing-steps test-line-pieces test-drawing-holes \
 	test-drawing-file test-cpgwedg test-image-levels \
-	test-array-places $(am__append_4)
+	test-array-places test-append $(am__append_4)
 noinst_HEADERS = check.h
 
 # Tests that need an X display (use /xw or "?" which defaults to /xw)
@@ -1017,6 +1021,7 @@ interactive_ctests = test-arrow test-box test-change-page test-circle \
 	test-points test-qtext test-rectangle test-set-line-width \
 	test-vector test-window test-contour test-render test-band \
 	$(am__append_2) $(am__append_3)
+test_append_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_array_places_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_box_axes_LDADD = $(CPGPLOT_LDADD)
 test_cpgbin_LDADD = $(CPGPLOT_LDADD)
@@ -1101,6 +1106,10 @@ clean-checkPROGRAMS:
 test-XOpenDisplay$(EXEEXT): $(test_XOpenDisplay_OBJECTS) $(test_XOpenDisplay_DEPENDENCIES) $(EXTRA_test_XOpenDisplay_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-XOpenDisplay$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_XOpenDisplay_OBJECTS) $(test_XOpenDisplay_LDADD) $(LIBS)
+
+test-append$(EXEEXT): $(test_append_OBJECTS) $(test_append_DEPENDENCIES) $(EXTRA_test_append_DEPENDENCIES) 
+	$(AM_JOBSERVER)@rm -f test-append$(EXEEXT)
+	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_append_OBJECTS) $(test_append_LDADD) $(LIBS)
 
 test-array-places$(EXEEXT): $(test_array_places_OBJECTS) $(test_array_places_DEPENDENCIES) $(EXTRA_test_array_places_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-array-places$(EXEEXT)
@@ -1429,6 +1438,7 @@ distclean-compile:
 	-rm -f *.tab.c
 
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-XOpenDisplay.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-append.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-array-places.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-arrow.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-axis-ends.Po@am__quote@ # am--include-marker
@@ -2167,6 +2177,13 @@ test-array-places.log: test-array-places$(EXEEXT)
 	--log-file $$b.log --trs-file $$b.trs \
 	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
 	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test-append.log: test-append$(EXEEXT)
+	@p='test-append$(EXEEXT)'; \
+	b='test-append'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
 test-xw-render-shm.log: test-xw-render-shm$(EXEEXT)
 	@p='test-xw-render-shm$(EXEEXT)'; \
 	b='test-xw-render-shm'; \
@@ -2308,6 +2325,7 @@ clean-am: clean-checkPROGRAMS clean-generic clean-libtool clean-local \
 
 distclean: distclean-am
 	-rm -f ./$(DEPDIR)/test-XOpenDisplay.Po
+	-rm -f ./$(DEPDIR)/test-append.Po
 	-rm -f ./$(DEPDIR)/test-array-places.Po
 	-rm -f ./$(DEPDIR)/test-arrow.Po
 	-rm -f ./$(DEPDIR)/test-axis-ends.Po
@@ -2434,6 +2452,7 @@ installcheck-am:
 
 maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/test-XOpenDisplay.Po
+	-rm -f ./$(DEPDIR)/test-append.Po
 	-rm -f ./$(DEPDIR)/test-array-places.Po
 	-rm -f ./$(DEPDIR)/test-arrow.Po
 	-rm -f ./$(DEPDIR)/test-axis-ends.Po
@@ -2559,7 +2578,7 @@ clean-local:
 		test-cpgvsiz.dir test-output-files.dir test-write-error.dir \
 		test-equal-levels.dir test-drawing-steps.dir \
 		test-line-pieces.dir test-drawing-holes.dir test-drawing-file.dir \
-		test-cpgwedg.dir test-image-levels.dir
+		test-cpgwedg.dir test-image-levels.dir test-append.dir
 
 # Tell versions [3.59,3.63) of GNU make to not export all variables.
 # Otherwise a system limit (for SysV at least) may be exceeded.
