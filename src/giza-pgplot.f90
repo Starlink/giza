@@ -68,7 +68,8 @@ contains
  end function units_giza
 
 !----------------------------------------------------------------
-! Routine to convert PGPLOT "trans" array to giza "affine" array
+! Routine to convert PGPLOT "trans" array to giza "affine" array,
+! for routines where element (1,1) is at (0.5,0.5)
 !----------------------------------------------------------------
  subroutine convert_tr_to_affine(tr,affine)
   implicit none
@@ -79,8 +80,8 @@ contains
   affine(2) = TR(5)
   affine(3) = TR(3)
   affine(4) = TR(6)
-  affine(5) = TR(1) + 0.5 * TR(2)
-  affine(6) = TR(4) + 0.5 * TR(6)
+  affine(5) = TR(1) + 0.5 * (TR(2) + TR(3))
+  affine(6) = TR(4) + 0.5 * (TR(5) + TR(6))
 
  end subroutine convert_tr_to_affine
 

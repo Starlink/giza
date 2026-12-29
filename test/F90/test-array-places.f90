@@ -6,7 +6,8 @@ program test_array_places
 ! Test the places that TR gives to the elements of an array, for a range that
 ! starts with the first one and for others. An image has element (I,J) in the
 ! parallelogram from I-0.5 to I+0.5 and from J-0.5 to J+0.5, and nothing for
-! elements that are not in the range
+! elements that are not in the range. Contours go from the middle of one element
+! to that of the next, and arrows start there
  use, intrinsic :: iso_c_binding, only:c_ptr,c_int,c_char,c_int8_t,c_null_char,c_f_pointer
  implicit none
  character(len=*), parameter :: file = 'test-array-places.png'
@@ -17,7 +18,8 @@ program test_array_places
  real, parameter    :: turned(6)     = (/ 3., 0.8, -0.6, -1.5, 0.6, 0.8 /)
  real, parameter    :: transposed(6) = (/ 0., 0., 1., 0., 1., 0. /)
  real, parameter    :: sheared(6)    = (/ 0., 0.75, 0.5, 1., 0., 1. /)
- real    :: a(ni,nj)
+ character(len=6), parameter :: names(6) = (/ 'PGCONT','PGCONS','PGCONB','PGCONL','PGCONF','PGVECT' /)
+ real    :: a(ni,nj), columns(ni,nj), length(ni,nj), zero(ni,nj)
  integer :: i, j, nfail
 
  ! the page that was read last
@@ -61,6 +63,9 @@ program test_array_places
  do j = 1, nj
     do i = 1, ni
        a(i,j) = real(i + ni*(j-1))
+       columns(i,j) = real(i)
+       length(i,j) = 0.4
+       zero(i,j) = 0.
     enddo
  enddo
 
@@ -83,6 +88,8 @@ contains
   call check(text, tr, 1, ni, 1, nj)
   call check(text, tr, 3, 7, 2, 5)
   call check(text, tr, 4, 4, 6, 6)
+  call check_lines(text, tr, 1, ni, 1, nj)
+  call check_lines(text, tr, 3, 7, 2, 5)
  end subroutine check_all
 
  ! Draw a range of the elements with both routines, and look at the pixels
@@ -111,6 +118,38 @@ contains
   call pgclos
   call look('PGGRAY, '//text, tr, i1, i2, j1, j2)
  end subroutine check
+
+ ! Draw a range of the elements with the routines for contours and arrows
+ subroutine check_lines(text, tr, i1, i2, j1, j2)
+  character(len=*), intent(in) :: text
+  real,             intent(in) :: tr(6)
+  integer,          intent(in) :: i1, i2, j1, j2
+  integer, external :: pgopen
+  real, parameter   :: level(1) = (/ 4.5 /)
+  integer :: k
+
+  do k = 1, size(names)
+     if (pgopen(file//'/PNG') <= 0) stop 2
+     call open_window
+     select case (names(k))
+     case ('PGCONT')
+        call pgcont(columns, ni, nj, i1, i2, j1, j2, level, 1, tr)
+     case ('PGCONS')
+        call pgcons(columns, ni, nj, i1, i2, j1, j2, level, 1, tr)
+     case ('PGCONB')
+        call pgconb(columns, ni, nj, i1, i2, j1, j2, level, 1, tr, -1.)
+     case ('PGCONL')
+        call pgconl(columns, ni, nj, i1, i2, j1, j2, level(1), tr, ' ', 100, 100)
+     case ('PGCONF')
+        call pgconf(columns, ni, nj, i1, i2, j1, j2, 3.5, 5.5, tr)
+     case ('PGVECT')
+        call pgsch(0.2)
+        call pgvect(length, zero, ni, nj, i1, i2, j1, j2, 1., 1, tr, -1.)
+     end select
+     call pgclos
+     call look_for_lines(names(k), text, tr, i1, i2, j1, j2)
+  enddo
+ end subroutine check_lines
 
  ! A new page with a window that is all of it
  subroutine open_window
@@ -163,6 +202,76 @@ contains
      nfail = nfail + 1
   endif
  end subroutine look
+
+ subroutine look_for_lines(name, text, tr, i1, i2, j1, j2)
+  character(len=*), intent(in) :: name, text
+  real,             intent(in) :: tr(6)
+  integer,          intent(in) :: i1, i2, j1, j2
+  real    :: middle, across
+  integer :: nwrong
+  logical :: is_in_range
+
+  call read_page
+  nwrong = 0
+  middle = 0.5*(j1 + j2)
+  select case (name)
+  case ('PGVECT')
+     do j = 1, nj
+        do i = 1, ni
+           is_in_range = (i >= i1 .and. i <= i2 .and. j >= j1 .and. j <= j2)
+           call expect(tr, real(i), real(j), 0.1, is_in_range, nwrong)
+           call expect(tr, real(i), real(j), 0.3, is_in_range, nwrong)
+           call expect(tr, real(i), real(j), -0.15, .false., nwrong)
+        enddo
+     enddo
+  case ('PGCONF')
+     do i = 0, 4
+        across = 3.7 + 0.4*i
+        call expect(tr, across, j1 + 0.2, 0., .true., nwrong)
+        call expect(tr, across, middle, 0., .true., nwrong)
+        call expect(tr, across, j2 - 0.2, 0., .true., nwrong)
+        call expect(tr, across, j1 - 0.2, 0., .false., nwrong)
+        call expect(tr, across, j2 + 0.2, 0., .false., nwrong)
+     enddo
+     call expect(tr, 3.3, middle, 0., .false., nwrong)
+     call expect(tr, 5.7, middle, 0., .false., nwrong)
+  case default
+     call expect(tr, 4.5, j1 + 0.2, 0., .true., nwrong)
+     call expect(tr, 4.5, middle, 0., .true., nwrong)
+     call expect(tr, 4.5, j2 - 0.2, 0., .true., nwrong)
+     call expect(tr, 4.5, j1 - 0.2, 0., .false., nwrong)
+     call expect(tr, 4.5, j2 + 0.2, 0., .false., nwrong)
+     call expect(tr, 4.3, middle, 0., .false., nwrong)
+     call expect(tr, 4.7, middle, 0., .false., nwrong)
+  end select
+  call destroy(surface)
+
+  if (nwrong > 0) then
+     write(*,'(5a,4(i0,a),i0,a)') ' FAIL ', name, ', ', text, ', elements ', i1, ' to ', i2, ' and ', j1, &
+        ' to ', j2, ': ', nwrong, ' places are wrong'
+     nfail = nfail + 1
+  endif
+ end subroutine look_for_lines
+
+ ! Count a place that is wrong. It is the one that TR gives to (I,J), which are not
+ ! whole numbers here, or at a distance to the right of it
+ subroutine expect(tr, i, j, right, is_drawn, nwrong)
+  real,    intent(in)    :: tr(6), i, j, right
+  logical, intent(in)    :: is_drawn
+  integer, intent(inout) :: nwrong
+  integer :: column, row, m, n
+  logical :: found
+
+  column = int((tr(1) + tr(2)*i + tr(3)*j + right - xmin)/(xmax - xmin)*width)
+  row = int((ymax - tr(4) - tr(5)*i - tr(6)*j)/(ymax - ymin)*height)
+  found = .false.
+  do m = -1, 1
+     do n = -1, 1
+        if (abs(pixel(column + m, row + n) - pixel(1, 1)) > 50) found = .true.
+     enddo
+  enddo
+  if (found .neqv. is_drawn) nwrong = nwrong + 1
+ end subroutine expect
 
  subroutine read_page
   surface = read_png(file//c_null_char)

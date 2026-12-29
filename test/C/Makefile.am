@@ -33,7 +33,7 @@ auto_ctests = test-format-number test-giza-round test-glyph-fallback test-pdf te
 	test-query-user test-trim test-cpgshls test-long-prefix \
 	test-pgplot-defaults test-write-error test-equal-levels test-drawing-steps \
 	test-line-pieces test-drawing-holes test-drawing-file test-cpgwedg \
-	test-image-levels
+	test-image-levels test-array-places
 
 noinst_HEADERS = check.h
 
@@ -63,6 +63,7 @@ endif
 TESTS = $(auto_ctests)
 check_PROGRAMS = $(auto_ctests) $(interactive_ctests)
 
+test_array_places_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_box_axes_LDADD = $(CPGPLOT_LDADD)
 test_cpgbin_LDADD = $(CPGPLOT_LDADD)
 test_cpglen_LDADD = $(CPGPLOT_LDADD)
