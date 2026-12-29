@@ -8,6 +8,7 @@
  * numbers.
  */
 #include "check.h"
+#include "giza-private.h"
 
 #include <cairo/cairo.h>
 #include <cpgplot.h>
@@ -463,6 +464,9 @@ typedef struct
   int x, y;
 } ticks_t;
 
+/* The width in pixels of the widest character for find_ticks, on a page of the default size */
+#define CHARACTER_WIDTH 32.
+
 /* Draw the axes in all panels of a page, whose size is in inches, and count their ticks */
 static void
 find_ticks (panels_t panels, float width, float height, int with_box, ticks_t *ticks)
@@ -470,9 +474,14 @@ find_ticks (panels_t panels, float width, float height, int with_box, ticks_t *t
   const int n = panels.nx * panels.ny;
   cairo_surface_t *image;
   double x, y;
-  int i;
+  int i, style;
 
   cpgopen ("a.png/PNG");
+  /* In Giza's own style the length of a tick and the interval depend on the widest character
+   * of the font, which gets the same width in all fonts. The changes come after that. */
+  giza_get_page_style (&style);
+  if (style == GIZA_PAGE_STYLE_GIZA)
+    cpgsch (CHARACTER_WIDTH / _giza_char_width ());
   cpgpap (width, height / width);
   cpgsubp (panels.nx, panels.ny);
   for (i = 0; i < n; i++)

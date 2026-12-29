@@ -20,6 +20,9 @@
 /* The files are written in a directory of their own */
 #define DIR_NAME "test-box-axes.dir"
 
+/* The width in pixels that the widest character has at size 1 in Giza's own style */
+#define CHARACTER_WIDTH 32.
+
 /* The largest distance in pixels between two texts that are in the same place, which is
  * more than the errors of single precision and less than anybody could see */
 #define SAME_PLACE 0.02
@@ -46,13 +49,27 @@ typedef struct
 static const char *const style_names[] = { "Giza's own", "PGPLOT's" };
 static const int styles[] = { GIZA_PAGE_STYLE_GIZA, GIZA_PAGE_STYLE_PGPLOT };
 
+/* Set the size of characters. In Giza's own style the length of a tick, and the interval
+ * that PGBOX chooses, depend on the widest character of the font. It gets the same width
+ * in all fonts, so that these do not depend on the fonts that a system has. */
+static void
+set_size (double size)
+{
+  int style;
+
+  cpgsch (size);
+  giza_get_page_style (&style);
+  if (style == GIZA_PAGE_STYLE_GIZA)
+    cpgsch (size * size * CHARACTER_WIDTH / _giza_char_width ());
+}
+
 /* A page with an axis that goes along x or y. The other one has zero in the middle, for
  * option A. */
 static void
 open_page (int vertical, const axis_t *axis)
 {
   CHECK (cpgopen ("a.png/PNG") > 0);
-  cpgsch (axis->size > 0. ? axis->size : 1.);
+  set_size (axis->size > 0. ? axis->size : 1.);
   cpgsvp (0.2, 0.8, 0.2, 0.8);
   if (axis->in_double)
     giza_set_window (vertical ? -1. : axis->first, vertical ? 1. : axis->last,
