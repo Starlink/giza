@@ -2,11 +2,13 @@
  *
  * The numbers, ticks and grid lines of PGBOX: which there are, and where they are.
  *
- * For the numbers an axis is drawn on a page of its own, and compared with a page on
- * which PGMTXT has written the same numbers one by one. Ticks and grid lines are found
- * by the pixels that they color. That is done in both page styles.
+ * For the numbers the text of an axis is kept in a list, and compared with that of the
+ * same numbers when PGMTXT writes them one by one. Ticks and grid lines are found by the
+ * pixels that they color. That is done in both page styles.
  */
 #include "check.h"
+#include "giza-private.h"
+#include "giza-drawing-private.h"
 
 #include <cairo/cairo.h>
 #include <cpgplot.h>
@@ -17,6 +19,10 @@
 
 /* The files are written in a directory of their own */
 #define DIR_NAME "test-box-axes.dir"
+
+/* The largest distance in pixels between two texts that are in the same place, which is
+ * more than the errors of single precision and less than anybody could see */
+#define SAME_PLACE 0.02
 
 /* Sides of the frame, where PGBOX writes numbers with options N and M */
 enum { CONVENTIONAL, OTHER, N_SIDES };
@@ -67,18 +73,102 @@ draw_box (int vertical, const axis_t *axis, const char *options, int nsub)
     cpgbox (xopt, axis->interval, nsub, yopt, axis->interval, nsub);
 }
 
-/* Close the page, and return the file, which the caller frees */
-static char *
-close_page (size_t *size)
+/* From here on what is drawn on the page is kept in a list */
+static void
+start_list (void)
 {
-  struct stat info;
-  char *bytes;
+  Dev[id].drawing = _giza_drawing_create (0);
+  CHECK (Dev[id].drawing != NULL);
+}
 
+/* Close the page, and return the list, which the caller frees. As there is nothing on the
+ * page itself, a file of it would only take time. */
+static giza_drawing_t *
+close_page (void)
+{
+  giza_drawing_t *list = Dev[id].drawing;
+
+  Dev[id].drawing = NULL;
+  Dev[id].marked = 0;
   cpgclos ();
-  bytes = slurp ("a.png");
-  CHECK (bytes != NULL && stat ("a.png", &info) == 0);
-  *size = bytes ? (size_t) info.st_size : 0;
-  return bytes;
+  CHECK (list && list->status == CAIRO_STATUS_SUCCESS);
+  return list;
+}
+
+/* The number of pieces of text in a list, or -1 if it has anything else */
+static int
+count_pieces (const giza_drawing_t *list)
+{
+  int i, n = 0;
+
+  for (i = 0; list && i < list->nsteps; i++)
+    {
+      if (list->steps[i].kind != GIZA_STEP_TEXT)
+        return -1;
+      n += list->steps[i].npieces;
+    }
+  return n;
+}
+
+/* A piece of the text in a list, counting from 0 */
+static const giza_step_piece_t *
+find_piece (const giza_drawing_t *list, int n, const giza_step_t **step)
+{
+  for (*step = list->steps; n >= (*step)->npieces; (*step)++)
+    n -= (*step)->npieces;
+  return &(*step)->pieces[n];
+}
+
+static int
+same_clip (const giza_box_t *a, const giza_box_t *b)
+{
+  return fabs (a->x1 - b->x1) < SAME_PLACE && fabs (a->y1 - b->y1) < SAME_PLACE
+    && fabs (a->x2 - b->x2) < SAME_PLACE && fabs (a->y2 - b->y2) < SAME_PLACE;
+}
+
+/* Whether two pieces are the same text, in the same font, size, color and place, of which
+ * the same part can be seen */
+static int
+same_piece (const giza_drawing_t *a, int i, const giza_drawing_t *b, int k)
+{
+  const giza_step_t *step, *other_step;
+  const giza_step_piece_t *piece = find_piece (a, i, &step);
+  const giza_step_piece_t *other = find_piece (b, k, &other_step);
+  const giza_step_font_t *font = step->font, *other_font = other_step->font;
+  const cairo_matrix_t *m = &font->matrix, *n = &other_font->matrix;
+
+  return strcmp (step->text + piece->start, other_step->text + other->start) == 0
+    && strcmp (font->family, other_font->family) == 0
+    && font->slant == other_font->slant && font->weight == other_font->weight
+    && memcmp (step->pen->colour, other_step->pen->colour, sizeof (step->pen->colour)) == 0
+    && same_clip (&step->pen->clip, &other_step->pen->clip)
+    && fabs (m->xx - n->xx) < 1.e-6 && fabs (m->xy - n->xy) < 1.e-6
+    && fabs (m->yx - n->yx) < 1.e-6 && fabs (m->yy - n->yy) < 1.e-6
+    && hypot (piece->x - other->x, piece->y - other->y) < SAME_PLACE;
+}
+
+/* Whether two lists have the same text and nothing else. The order can be another one:
+ * PGBOX starts at the smallest number, and not at the start of the axis. */
+static int
+same_texts (const giza_drawing_t *a, const giza_drawing_t *b)
+{
+  enum { MOST = 200 };
+  const int n = count_pieces (a);
+  char is_found[MOST] = "";
+  int i, k;
+
+  if (n <= 0 || n > MOST || count_pieces (b) != n)
+    return 0;
+  for (i = 0; i < n; i++)
+    {
+      for (k = 0; k < n; k++)
+        if (!is_found[k] && same_piece (a, i, b, k))
+          break;
+      if (k == n)
+        return 0;
+      is_found[k] = 1;
+    }
+  return 1;
 }
 
 /* Write a number where pgbox.f, or Giza in its own style, does. The numbers of a y axis can
@@ -108,16 +198,18 @@ numbers_are_right (int style, const axis_t *axis)
       {
         const int vertical = direction > 0, upright = direction == 2;
         const number_t *number;
-        char options[20], *box, *numbers;
-        size_t box_size, numbers_size;
+        giza_drawing_t *box, *numbers;
+        char options[20];
 
         snprintf (options, sizeof (options), "%s%s%s", axis->options,
                   side == OTHER ? "M" : "N", upright ? "V" : "");
         open_page (vertical, axis);
+        start_list ();
         draw_box (vertical, axis, options, 0);
-        box = close_page (&box_size);
+        box = close_page ();
 
         open_page (vertical, axis);
+        start_list ();
         for (number = axis->numbers; number->text; number++)
           {
             const double place = (number->value - axis->first) / (axis->last - axis->first);
@@ -126,10 +218,9 @@ numbers_are_right (int style, const axis_t *axis)
             write_number (style, side, vertical, upright, fmax (0., fmin (1., place)),
                           number->text);
           }
-        numbers = close_page (&numbers_size);
+        numbers = close_page ();
 
-        if (!box || !numbers || box_size != numbers_size
-            || memcmp (box, numbers, box_size) != 0)
+        if (!same_texts (box, numbers))
           {
             fprintf (stderr, "%s pages, %s axis from %.10g to %.10g in %s precision,"
                      " options %s: wrong numbers\n",
@@ -137,8 +228,8 @@ numbers_are_right (int style, const axis_t *axis)
                      axis->first, axis->last, axis->in_double ? "double" : "single", options);
             good = 0;
           }
-        free (box);
-        free (numbers);
+        _giza_drawing_destroy (box);
+        _giza_drawing_destroy (numbers);
       }
   return good;
 }
