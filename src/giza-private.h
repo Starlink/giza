@@ -233,6 +233,7 @@ void _giza_set_pgplot_line_width (int lw);
 void _giza_set_fortran_line_width (int lw);
 void _giza_get_fortran_line_width (int *lw);
 void _giza_draw_bin_tops (int n, const float *x, const float *dat, int centre); /* PGBIN */
+int _giza_is_in_array (int sizex, int sizey, int i2, int j2); /* PGIMAG and PGGRAY */
 void _giza_set_pgplot_environment (float xmin, float xmax, float ymin, float ymax,
                                    int just, int axis); /* PGENV */
 void _giza_draw_symbol_device (double xd, double yd, int symbol);

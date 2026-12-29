@@ -83,8 +83,13 @@ void giza_set_image_transfer_function(int itf) {
     return;
   if (itf < 0 || itf > 2)
     {
+      /* as in PGSITF, on PGPLOT's page it is linear then */
+      const int is_pgplot = Dev[id].page.units_per_inch > 0.;
+
       _giza_warning ("giza_set_image_transfer_function",
-                  "Invalid image transfer function, not set");
+                  "Invalid image transfer function, %s", is_pgplot ? "set to linear" : "not set");
+      if (is_pgplot)
+        Dev[id].itf = 0;
       return;
     }
   Dev[id].itf = itf;

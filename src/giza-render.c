@@ -63,6 +63,32 @@ _giza_new_indices (int width, int height)
     ? malloc ((size_t) width * (size_t) height * sizeof (uint16_t)) : NULL;
 }
 
+/* Whether PGIMAG and PGGRAY draw elements up to (i2,j2), counted from 1, of an array. On
+ * PGPLOT's pages they refuse a range that goes beyond it, with a warning. */
+int
+_giza_is_in_array (int sizex, int sizey, int i2, int j2)
+{
+  if (!_giza_check_device_ready ("giza_render"))
+    return 0;
+  if (Dev[id].page.units_per_inch <= 0. || (i2 <= sizex && j2 <= sizey))
+    return 1;
+
+  _giza_warning ("giza_render", "Index range outside array bounds, skipping render.");
+  return 0;
+}
+
+/* Whether there are colour indices for images, with a warning if not, as in PGIMAG */
+static int
+_giza_has_image_colours (const char *source)
+{
+  int cimin, cimax;
+
+  giza_get_colour_index_range (&cimin, &cimax);
+  if (cimin > cimax)
+    _giza_warning (source, "not enough colours available, skipping render.");
+  return cimin <= cimax;
+}
+
 /* Makes the colour indices of the range for images a linear ramp from the colour 1 at the
  * lowest to the colour 0 at the highest, as in grgray.f. The range can have these two in
  * it. If it is a single index, that gets the colour 1. */
@@ -87,7 +113,8 @@ _giza_set_pggray_ramp (void)
 /**
  * Drawing: giza_render
  *
- * Synopsis: Renders data to the device.
+ * Synopsis: Renders data to the device. If the ranges go beyond the data, what there is of
+ *           them is drawn.
  *
  * Input:
  *  -sizex         :- The dimensions of data in the x-direction
@@ -133,7 +160,10 @@ giza_render (int sizex, int sizey, const double* data, int i1, int i2,
 /**
  * Drawing: giza_render_transparent
  *
- * Synopsis: Same as giza_render, but data < valMin rendered as transparent
+ * Synopsis: Same as giza_render, but what gets the colour of zero on the colour ramp is
+ *           transparent. This is the data at valMin and below it. If valMin is more than
+ *           valMax, it is the data at valMin and above it with PGPLOT's page, and
+ *           otherwise the data at valMax and below it.
  *
  */
 void
@@ -188,6 +218,8 @@ _giza_render (int sizex, int sizey, const double* data, int i1, int i2,
                   "foreground level = background level, skipping render.");
       return;
     }
+  if (!_giza_has_image_colours ("giza_render"))
+    return;
   /* Clamp indices to array bounds to avoid OOB reads */
   if (i2 >= sizex) i2 = sizex - 1;
   if (j2 >= sizey) j2 = sizey - 1;
@@ -384,6 +416,8 @@ _giza_render_float (int sizex, int sizey, const float* data, int i1,
                   "foreground level = background level, skipping render.");
       return;
     }
+  if (!_giza_has_image_colours ("giza_render_float"))
+    return;
   /* Clamp indices to array bounds to avoid OOB reads */
   if (i2 >= sizex) i2 = sizex - 1;
   if (j2 >= sizey) j2 = sizey - 1;

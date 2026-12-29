@@ -59,5 +59,7 @@ void _giza_device_rgb (double *red, double *green, double *blue);
 int _giza_background_is_clear (void);
 void _giza_set_source (int ci);
 void _giza_init_colour_table (void);
+void _giza_draw_wedge (const char *side, float disp, float width, float fg, float bg,
+                       const char *label); /* PGWEDG */
 void _giza_hls_to_rgb (double hue, double lightness, double saturation,
                        double *red, double *green, double *blue);

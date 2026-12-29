@@ -2,7 +2,8 @@
  *
  * The colors that PGGRAY, PGIMAG and PGWEDG give to values on PGPLOT's pages, where the
  * first level can be the larger one. The rules are those of grgray.f, grimg1.f and
- * pgwedg.f. Giza's own style has other ones, which are checked too.
+ * pgwedg.f, and for invalid arguments those of pggray.f, pgimag.f, pgsitf.f and pgscir.f.
+ * Giza's own style has other ones, which are checked too.
  */
 #include "check.h"
 #include "giza-private.h"
@@ -427,6 +428,310 @@ check_nothing (const char *device)
   cpgclos ();
 }
 
+/* Images of ranges that go beyond the array */
+static void
+draw_wrong_ranges (void)
+{
+  const float data[4] = { 0.f, 1.f, 2.f, 3.f }, tr[6] = { 0.f, 1.f, 0.f, 0.f, 0.f, 1.f };
+
+  cpggray (data, 2, 2, 1, 3, 1, 2, 0.f, 3.f, tr);
+  cpggray (data, 2, 2, 1, 2, 1, 3, 0.f, 3.f, tr);
+  cpgimag (data, 2, 2, 1, 3, 1, 2, 0.f, 3.f, tr);
+  cpgimag (data, 2, 2, 2, 2, 2, 3, 0.f, 3.f, tr);
+}
+
+/* giza_render draws what there is of such a range */
+static void
+check_beyond_array (const char *device)
+{
+  const double data[4] = { 0., 1., 2., 3. }, affine[6] = { 1., 0., 0., 1., 0.5, 0.5 };
+  const float floats[4] = { 0.f, 1.f, 2.f, 3.f }, same[6] = { 1.f, 0.f, 0.f, 1.f, 0.5f, 0.5f };
+  cairo_surface_t *pages[4];
+  int i;
+
+  for (i = 0; i < 4; i++)
+    {
+      const int last = i % 2 ? 2 : 1;
+
+      open_page (device, &papers[2]);
+      set_table ();
+      cpgsvp (LEFT, RIGHT, BOTTOM, TOP);
+      cpgswin (0.f, 4.f, 0.f, 4.f);
+      if (i < 2)
+        giza_render (2, 2, data, 0, last, 0, last, 0., 3., GIZA_EXTEND_NONE,
+                     GIZA_FILTER_NEAREST, affine);
+      else
+        giza_render_float (2, 2, floats, 0, last, 0, last, 0.f, 3.f, GIZA_EXTEND_NONE,
+                           GIZA_FILTER_NEAREST, same);
+      pages[i] = close_page (device);
+      CHECK (is_colour (pixel (pages[i], LEFT + (RIGHT - LEFT) / 4., BOTTOM + (TOP - BOTTOM) / 4.),
+                        table_start, table_end, 0., 1.));
+      CHECK (is_same_page (pages[i], pages[0]));
+    }
+  for (i = 0; i < 4; i++)
+    cairo_surface_destroy (pages[i]);
+}
+
+/* Images for which there have to be colors */
+static void
+draw_without_colours (void)
+{
+  draw_image (0, 0, LOW, HIGH);
+  draw_image (0, 1, LOW, HIGH);
+  draw_image (1, 0, LOW, HIGH);
+  draw_image (1, 1, LOW, HIGH);
+}
+
+/* A page with a line, and something that may draw nothing. Its messages are put in *text,
+ * which the caller frees. */
+static cairo_surface_t *
+draw_line_and (const char *device, void (*draw) (void), int low, int high, char **text)
+{
+  open_page (device, &papers[2]);
+  cpgsvp (LEFT, RIGHT, BOTTOM, TOP);
+  cpgswin (0.f, 3.f, 0.f, 3.f);
+  cpgmove (0.f, 0.f);
+  cpgdraw (3.f, 3.f);
+  set_table ();
+  cpgscir (low, high);
+  catch_messages ();
+  if (draw)
+    draw ();
+  *text = caught_messages ();
+  CHECK (count_not_in_ramp (16, 271, table_start, table_end) == 0);
+  return close_page (device);
+}
+
+/* PGGRAY and PGIMAG refuse a range beyond the array and an empty range of colors, for which
+ * giza_render draws nothing either. They do not change the colors then. */
+static void
+check_refused (const char *device)
+{
+  cairo_surface_t *line, *page;
+  char *text;
+
+  line = draw_line_and (device, NULL, 16, 271, &text);
+  free (text);
+
+  page = draw_line_and (device, draw_wrong_ranges, 16, 271, &text);
+  CHECK (count (text, "outside array bounds") == 4);
+  CHECK (is_same_page (page, line));
+  free (text);
+  cairo_surface_destroy (page);
+
+  page = draw_line_and (device, draw_without_colours, 50, 40, &text);
+  CHECK (count (text, "not enough colours available") == 4);
+  CHECK (is_same_page (page, line));
+  free (text);
+  cairo_surface_destroy (page);
+  cairo_surface_destroy (line);
+}
+
+static int
+has_range (int low, int high)
+{
+  int now_low, now_high;
+
+  cpgqcir (&now_low, &now_high);
+  return now_low == low && now_high == high;
+}
+
+static int
+has_transfer (int transfer)
+{
+  int now;
+
+  cpgqitf (&now);
+  return now == transfer;
+}
+
+/* Each device starts with a linear transfer function and the whole range of colors. PGSITF
+ * sets a linear one for an unknown number, and PGSCIR an empty range if the first number is
+ * above the second. */
+static void
+check_settings (const char *device)
+{
+  char *text;
+  int first, i;
+
+  first = cpgopen (device);
+  CHECK (first > 0 && has_transfer (0) && has_range (16, 271));
+  cpgsitf (1);
+  cpgscir (20, 30);
+  cpgclos ();
+  first = cpgopen (device);
+  CHECK (first > 0 && has_transfer (0) && has_range (16, 271));
+  cpgsitf (2);
+  cpgscir (20, 30);
+  CHECK (cpgopen ("unused.pdf/PDF") > 0 && has_transfer (0) && has_range (16, 271));
+  cpgclos ();
+  cpgslct (first);
+  CHECK (has_transfer (2) && has_range (20, 30));
+
+  for (i = 0; i < 2; i++)
+    {
+      cpgsitf (1);
+      catch_messages ();
+      cpgsitf (i == 0 ? 3 : -1);
+      text = caught_messages ();
+      CHECK (has_transfer (0));
+      CHECK (count (text, "Invalid image transfer function") == 1);
+      free (text);
+    }
+
+  cpgscir (50, 40);
+  CHECK (has_range (50, 40));
+  cpgscir (300, -5);
+  CHECK (has_range (271, 0));
+  cpgscir (-5, 300);
+  CHECK (has_range (0, 271));
+  cpgclos ();
+}
+
+/* PGWEDG draws a gray bar if it is given only an edge, and giza_colour_bar one in the colors
+ * that there are */
+static void
+check_edge (const char *device)
+{
+  static const char *const edges[] = { "R", "RG", "RI" };
+  cairo_surface_t *pages[4];
+  int i;
+
+  for (i = 0; i < 4; i++)
+    {
+      open_page (device, &papers[2]);
+      set_table ();
+      cpgsvp (LEFT, RIGHT, BOTTOM, TOP);
+      if (i < 3)
+        cpgwedg (edges[i], 1.f, 4.f, LOW, HIGH, "label");
+      else
+        giza_colour_bar ("R", 1., 4., LOW, HIGH, "label");
+      pages[i] = close_page (device);
+    }
+  CHECK (is_same_page (pages[0], pages[1]));
+  CHECK (!is_same_page (pages[0], pages[2]));
+  CHECK (is_same_page (pages[2], pages[3]));
+  for (i = 0; i < 4; i++)
+    cairo_surface_destroy (pages[i]);
+}
+
+/* A page with several images one above the other. Each of them has its own levels, transfer
+ * function, range and ramp of colors, and the colors 0 and 1 change before it. An image keeps
+ * the colors that it is drawn with. */
+#define NIMAGES 6
+
+static void
+check_several_images (const char *device)
+{
+  static const struct
+  {
+    int is_gray, transfer, low, high;
+    float first, second;
+    int paper;
+    rgb_t start, end; /* of the color table */
+  } images[NIMAGES] = {
+    { 0, 0, 16, 271, 2.f, 5.f, 0, { 0.1f, 0.8f, 0.5f }, { 0.9f, 0.2f, 0.3f } },
+    { 1, 1, 16, 271, 5.f, 2.f, 2, { 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f } },
+    { 0, 2, 30, 230, 4.5f, 3.f, 1, { 0.f, 0.f, 1.f }, { 1.f, 1.f, 0.f } },
+    { 1, 0, 60, 260, 1.f, 6.f, 1, { 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f } },
+    { 0, 1, 16, 271, 3.f, 4.f, 2, { 1.f, 0.f, 0.f }, { 0.f, 1.f, 0.f } },
+    { 1, 2, 20, 271, 4.f, 3.5f, 0, { 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f } }
+  };
+  const float transform[6] = { 0.f, 1.f, 0.f, 0.f, 0.f, 1.f };
+  const float place[2] = { 0.f, 1.f };
+  float values[NCELLS];
+  cairo_surface_t *page;
+  int i, k;
+
+  for (i = 0; i < NCELLS; i++)
+    values[i] = value_of (i);
+
+  open_page (device, &papers[0]);
+  for (k = 0; k < NIMAGES; k++)
+    {
+      const paper_t *paper = &papers[images[k].paper];
+      const float red[2] = { images[k].start.red, images[k].end.red };
+      const float green[2] = { images[k].start.green, images[k].end.green };
+      const float blue[2] = { images[k].start.blue, images[k].end.blue };
+
+      cpgscr (0, paper->background.red, paper->background.green, paper->background.blue);
+      cpgscr (1, paper->foreground.red, paper->foreground.green, paper->foreground.blue);
+      cpgsitf (images[k].transfer);
+      cpgscir (images[k].low, images[k].high);
+      cpgsvp (LEFT, RIGHT, 0.1f + 0.12f * k, 0.2f + 0.12f * k);
+      cpgswin (0.5f, NCELLS + 0.5f, 0.5f, 1.5f);
+      if (images[k].is_gray)
+        cpggray (values, NCELLS, 1, 1, NCELLS, 1, 1, images[k].first, images[k].second,
+                 transform);
+      else
+        {
+          cpgctab (place, red, green, blue, 2, 1.f, 0.5f);
+          cpgimag (values, NCELLS, 1, 1, NCELLS, 1, 1, images[k].first, images[k].second,
+                   transform);
+        }
+    }
+  page = close_page (device);
+
+  for (k = 0; k < NIMAGES; k++)
+    {
+      const paper_t *paper = &papers[images[k].paper];
+      const rgb_t start = images[k].is_gray ? paper->foreground : images[k].start;
+      const rgb_t end = images[k].is_gray ? paper->background : images[k].end;
+      int wrong = 0;
+
+      for (i = 0; i < NCELLS; i++)
+        wrong += !is_colour (pixel (page, LEFT + (RIGHT - LEFT) * (i + 0.5) / NCELLS,
+                                    0.15 + 0.12 * k), start, end,
+                             place_of (images[k].transfer, values[i], images[k].first,
+                                       images[k].second), 2.);
+      if (wrong)
+        fprintf (stderr, "%s: %d of %d cells of image %d have the wrong color\n", device, wrong,
+                 NCELLS, k);
+      CHECK (wrong == 0);
+    }
+  cairo_surface_destroy (page);
+}
+
+/* Giza's own style keeps a transfer function that is set, makes a range of colors of one that
+ * is empty, draws what there is of a range beyond the array, and has a colored bar if PGWEDG
+ * is given only an edge */
+static void
+check_own_settings (void)
+{
+  const float data[4] = { 0.f, 1.f, 2.f, 3.f }, tr[6] = { 0.f, 1.f, 0.f, 0.f, 0.f, 1.f };
+  cairo_surface_t *pages[4];
+  char *text;
+  int i;
+
+  CHECK (cpgopen ("own.png/PNG") > 0);
+  cpgsitf (2);
+  cpgscir (50, 40);
+  catch_messages ();
+  cpgsitf (3);
+  text = caught_messages ();
+  CHECK (has_transfer (2) && has_range (40, 40));
+  CHECK (count (text, "Invalid image transfer function") == 1);
+  free (text);
+  cpgclos ();
+
+  for (i = 0; i < 4; i++)
+    {
+      open_page ("own.png/PNG", &papers[2]);
+      set_table ();
+      cpgsvp (LEFT, RIGHT, BOTTOM, TOP);
+      cpgswin (0.5f, 3.5f, 0.5f, 3.5f);
+      if (i < 2)
+        cpgimag (data, 2, 2, 1, i == 0 ? 2 : 3, 1, 2, 0.f, 3.f, tr);
+      else
+        cpgwedg (i == 2 ? "R" : "RI", 1.f, 4.f, LOW, HIGH, " ");
+      pages[i] = close_page ("own.png/PNG");
+    }
+  CHECK (is_same_page (pages[0], pages[1]));
+  CHECK (is_same_page (pages[2], pages[3]));
+  for (i = 0; i < 4; i++)
+    cairo_surface_destroy (pages[i]);
+}
+
 /* In Giza's own style exchanged levels are the same, and PGGRAY draws the background level
  * black and the foreground level white, whatever the colors 0 and 1 are. A gray bar is black
  * at the lower level, and its samples run into each other. The ticks at whole numbers reach
@@ -501,6 +806,11 @@ main (void)
           check_range (devices[i], is_double, 0, 255);
         }
       check_nothing (devices[i]);
+      check_refused (devices[i]);
+      check_beyond_array (devices[i]);
+      check_settings (devices[i]);
+      check_edge (devices[i]);
+      check_several_images (devices[i]);
     }
 
   CHECK (giza_set_page_style (GIZA_PAGE_STYLE_GIZA) == 0);
@@ -510,5 +820,6 @@ main (void)
         check_own_style (is_gray, transfer, LOW, HIGH);
         check_own_style (is_gray, transfer, HIGH, LOW);
       }
+  check_own_settings ();
   return failures != 0;
 }

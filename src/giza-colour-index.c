@@ -536,11 +536,10 @@ _giza_init_colour_index (void)
  *
  * Synopsis: Set the range of colour indices that are affected by giza_set_colour_table
  *
- * Note: giza_render is not affected by this setting
- *
  * Input:
  *  -cimin  :- lowest colour index in range
- *  -cimax  :- highest colour index in range
+ *  -cimax  :- highest colour index in range. If it is less than cimin, the range is empty with
+ *             PGPLOT's page, so that images are not drawn, and otherwise it is only this index.
  */
 void
 giza_set_colour_index_range (int cimin, int cimax)
@@ -550,9 +549,9 @@ giza_set_colour_index_range (int cimin, int cimax)
   /* constrain both colour indices to be within GIZA_COLOUR_INDEX_MIN, GIZA_COLOUR_INDEX_MAX */
   colours->index_min = MAX(GIZA_COLOUR_INDEX_MIN, MIN(cimin, GIZA_COLOUR_INDEX_MAX));
   colours->index_max = MIN(GIZA_COLOUR_INDEX_MAX, MAX(cimax, GIZA_COLOUR_INDEX_MIN));
-  /* Now make sure that index_min <= index_max */
-  colours->index_min = MIN(colours->index_min, colours->index_max);
-  colours->index_max = MAX(colours->index_min, colours->index_max);
+  /* Now make sure that index_min <= index_max. PGSCIR does not */
+  if (Dev[id].page.units_per_inch <= 0.)
+    colours->index_min = MIN(colours->index_min, colours->index_max);
 }
 
 /**

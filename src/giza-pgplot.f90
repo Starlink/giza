@@ -40,6 +40,14 @@
 module gizapgplot
  implicit none
 
+ interface
+    ! 0 if PGIMAG and PGGRAY draw nothing since (i2,j2) is not in the array
+    integer(kind=c_int) function is_in_array(idim,jdim,i2,j2) bind(C, name="_giza_is_in_array")
+      use, intrinsic :: iso_c_binding, only:c_int
+      integer(kind=c_int), value, intent(in) :: idim,jdim,i2,j2
+    end function is_in_array
+ end interface
+
 contains
 !------------------------------------------------------------
 ! Function to convert PGPLOT units value to giza units value
@@ -746,12 +754,13 @@ end subroutine PGFUNY
 !------------------------------------------------------------------------
 subroutine PGGRAY (A, IDIM, JDIM, I1, I2, J1, J2, FG, BG, TR)
  use giza,       only:giza_render_gray_shade,giza_extend_none,giza_filter_nearest
- use gizapgplot, only:convert_tr_to_image_affine
+ use gizapgplot, only:convert_tr_to_image_affine,is_in_array
  implicit none
  integer, intent(in) :: IDIM, JDIM, I1, I2, J1, J2
  real,    intent(in) :: A(IDIM,JDIM), FG, BG, TR(6)
  real, dimension(6)  :: affine
 
+ if (is_in_array(idim,jdim,i2,j2) == 0) return
  call convert_tr_to_image_affine(tr,i1,j1,affine)
  call giza_render_gray_shade(idim,jdim,a,i1-1,i2-1,j1-1,j2-1,fg,bg,giza_extend_none,giza_filter_nearest,affine)
 
@@ -848,12 +857,13 @@ end subroutine PGIDEN
 !------------------------------------------------------------------------
 subroutine PGIMAG (A, IDIM, JDIM, I1, I2, J1, J2, A1, A2, TR)
  use giza,       only:giza_render,giza_extend_none,giza_filter_nearest
- use gizapgplot, only:convert_tr_to_image_affine
+ use gizapgplot, only:convert_tr_to_image_affine,is_in_array
  implicit none
  integer, intent(in) :: IDIM, JDIM, I1, I2, J1, J2
  real,    intent(in) :: A(IDIM,JDIM), A1, A2, TR(6)
  real                :: affine(6)
 
+ if (is_in_array(idim,jdim,i2,j2) == 0) return
  call convert_tr_to_image_affine(tr,i1,j1,affine)
  call giza_render(idim,jdim,a,i1-1,i2-1,j1-1,j2-1,a1,a2,giza_extend_none,giza_filter_nearest,affine)
 
@@ -2110,12 +2120,20 @@ end subroutine PGVSTD
 ! Status: IMPLEMENTED
 !------------------------------------------------------------------------
 subroutine PGWEDG(SIDE, DISP, WIDTH, FG, BG, LABEL)
- use giza, only:giza_colour_bar
+ use, intrinsic :: iso_c_binding, only:c_float,c_char,c_null_char
  implicit none
  character *(*), intent(in) :: SIDE,LABEL
  real,           intent(in) :: DISP, WIDTH, FG, BG
 
- call giza_colour_bar(SIDE, DISP, WIDTH, FG, BG, LABEL)
+ interface
+    subroutine draw_wedge(side,disp,width,fg,bg,label) bind(C, name="_giza_draw_wedge")
+      import :: c_float, c_char
+      character(kind=c_char), dimension(*), intent(in) :: side, label
+      real(kind=c_float), value, intent(in) :: disp,width,fg,bg
+    end subroutine draw_wedge
+ end interface
+
+ call draw_wedge(SIDE//c_null_char, DISP, WIDTH, FG, BG, LABEL//c_null_char)
 
 end subroutine PGWEDG
 

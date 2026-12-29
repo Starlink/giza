@@ -23,6 +23,7 @@
  */
 
 #include "giza-private.h"
+#include "giza-colour-private.h"
 #include <giza.h>
 #include <string.h>
 
@@ -36,6 +37,9 @@ static double const label_separation = 2.2;
 static double const ramp_band_inner = 0.9;
 static double const ramp_band_outer = 1.1;
 
+static void _giza_draw_colour_bar (const char *side, double disp, double width, double valMin,
+                                   double valMax, const char *label, int greyscale);
+
 static int
 _giza_label_is_blank (const char *label)
 {
@@ -48,6 +52,13 @@ _giza_label_is_blank (const char *label)
       label++;
     }
   return 1;
+}
+
+/* Whether the letters for a bar ask for a gray one */
+static int
+_giza_is_gray (const char *side)
+{
+  return strchr (side, 'G') || strchr (side, 'g');
 }
 
 /* Draws the colors of the bar, which has some samples along it and one across. The
@@ -105,6 +116,30 @@ void
 giza_colour_bar (const char *side, double disp, double width,
                  double valMin, double valMax, const char *label)
 {
+  if (!_giza_check_device_ready ("giza_colour_bar"))
+    return;
+
+  _giza_draw_colour_bar (side, disp, width, valMin, valMax, label, _giza_is_gray (side));
+}
+
+/* Draws the bar of PGWEDG, whose foreground level is fg. On PGPLOT's pages it is one of PGGRAY
+ * if there is no letter after the one for the edge, as in pgwedg.f. */
+void
+_giza_draw_wedge (const char *side, float disp, float width, float fg, float bg,
+                  const char *label)
+{
+  if (!_giza_check_device_ready ("giza_colour_bar"))
+    return;
+
+  _giza_draw_colour_bar (side, disp, width, fg, bg, label, _giza_is_gray (side)
+                         || (Dev[id].page.units_per_inch > 0. && strlen (side) < 2));
+}
+
+/* Draws a bar and its annotation, as giza_colour_bar. It is gray if greyscale is not 0. */
+static void
+_giza_draw_colour_bar (const char *side, double disp, double width,
+                       double valMin, double valMax, const char *label, int greyscale)
+{
   double xmin, xmax, ymin, ymax;
   double vptxmin, vptxmax, vptymin, vptymax;
   double xch, ych;
@@ -116,10 +151,6 @@ giza_colour_bar (const char *side, double disp, double width,
   double vmin, vmax, dx;
   int i;
   int bottom = 0, top = 0, left = 0, right = 0;
-  int greyscale = 0;
-
-  if (!_giza_check_device_ready ("giza_colour_bar"))
-    return;
 
   giza_get_window (&xmin, &xmax, &ymin, &ymax);
   giza_get_viewport (GIZA_UNITS_NORMALIZED, &vptxmin, &vptxmax, &vptymin, &vptymax);
@@ -159,9 +190,6 @@ giza_colour_bar (const char *side, double disp, double width,
     left = 1;
   else if (strchr (side, 'R') || strchr (side, 'r'))
     right = 1;
-
-  if (strchr (side, 'G') || strchr (side, 'g'))
-    greyscale = 1;
 
   wedge_xmin = vptxmin;
   wedge_xmax = vptxmax;

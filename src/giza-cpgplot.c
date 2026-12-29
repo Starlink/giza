@@ -532,6 +532,10 @@ void cpggray(const float *a, int idim, int jdim, int i1, int i2, \
  int j1, int j2, float fg, float bg, const float *tr)
 {
   float affine[6];
+
+  if (!_giza_is_in_array(idim,jdim,i2,j2))
+    return;
+
   affine[0] = tr[1];
   affine[1] = tr[4];
   affine[2] = tr[2];
@@ -639,6 +643,10 @@ void cpgimag(const float *a, int idim, int jdim, int i1, int i2, \
  int j1, int j2, float a1, float a2, const float *tr)
 {
   float affine[6];
+
+  if (!_giza_is_in_array(idim,jdim,i2,j2))
+    return;
+
   affine[0] = tr[1];
   affine[1] = tr[4];
   affine[2] = tr[2];
@@ -1474,7 +1482,7 @@ void cpgvstd(void)
 void cpgwedg(const char *side, float disp, float width, \
  float fg, float bg, const char *label)
 {
-  giza_colour_bar_float(side,disp,width,fg,bg,label);
+  _giza_draw_wedge(side,disp,width,fg,bg,label);
 }
 
 /***************************************************************
