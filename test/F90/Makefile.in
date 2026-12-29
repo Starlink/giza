@@ -113,7 +113,7 @@ am__EXEEXT_1 = test-2D$(EXEEXT) test-fortran$(EXEEXT) \
 	test-pgbeg$(EXEEXT) test-page-style$(EXEEXT) \
 	test-pgbin$(EXEEXT) test-pgshls$(EXEEXT) \
 	test-pgdefaults$(EXEEXT) test-pgqinf$(EXEEXT) \
-	test-pgwedg$(EXEEXT)
+	test-pgwedg$(EXEEXT) test-array-places$(EXEEXT)
 am__EXEEXT_2 = test-pgaxis$(EXEEXT)
 test_2D_SOURCES = test-2D.f90
 test_2D_OBJECTS = test-2D.$(OBJEXT)
@@ -122,6 +122,8 @@ AM_V_lt = $(am__v_lt_@AM_V@)
 am__v_lt_ = $(am__v_lt_@AM_DEFAULT_V@)
 am__v_lt_0 = --silent
 am__v_lt_1 = 
+test_array_places_SOURCES = test-array-places.f90
+test_array_places_OBJECTS = test-array-places.$(OBJEXT)
 test_fortran_SOURCES = test-fortran.f90
 test_fortran_OBJECTS = test-fortran.$(OBJEXT)
 test_fortran_LDADD = $(LDADD)
@@ -186,6 +188,8 @@ test_unicode_SOURCES = test-unicode.f90
 test_unicode_OBJECTS = test-unicode.$(OBJEXT)
 test_unicode_LDADD = $(LDADD)
 test_2D_DEPENDENCIES = ../../src/libpgplot.la ../../src/libgiza.la
+am__DEPENDENCIES_1 =
+test_array_places_DEPENDENCIES = $(LDADD) $(am__DEPENDENCIES_1)
 test_fortran_DEPENDENCIES = ../../src/libpgplot.la \
 	../../src/libgiza.la
 test_page_style_DEPENDENCIES = ../../src/libpgplot.la \
@@ -241,20 +245,20 @@ AM_V_FCLD = $(am__v_FCLD_@AM_V@)
 am__v_FCLD_ = $(am__v_FCLD_@AM_DEFAULT_V@)
 am__v_FCLD_0 = @echo "  FCLD    " $@;
 am__v_FCLD_1 = 
-SOURCES = test-2D.f90 test-fortran.f90 test-page-style.f90 \
-	test-pgaxis.f90 test-pgbeg.f90 test-pgbin.f90 test-pgconb.f90 \
-	test-pgconf.f90 test-pgconl.f90 test-pgcons.f90 \
-	test-pgcont-large.f90 test-pgconx.f90 test-pgdefaults.f90 \
-	test-pghi2d.f90 test-pglen.f90 test-pgpnts.f90 test-pgqinf.f90 \
-	test-pgqvp.f90 test-pgscrl.f90 test-pgshls.f90 test-pgwedg.f90 \
-	test-unicode.f90
-DIST_SOURCES = test-2D.f90 test-fortran.f90 test-page-style.f90 \
-	test-pgaxis.f90 test-pgbeg.f90 test-pgbin.f90 test-pgconb.f90 \
-	test-pgconf.f90 test-pgconl.f90 test-pgcons.f90 \
-	test-pgcont-large.f90 test-pgconx.f90 test-pgdefaults.f90 \
-	test-pghi2d.f90 test-pglen.f90 test-pgpnts.f90 test-pgqinf.f90 \
-	test-pgqvp.f90 test-pgscrl.f90 test-pgshls.f90 test-pgwedg.f90 \
-	test-unicode.f90
+SOURCES = test-2D.f90 test-array-places.f90 test-fortran.f90 \
+	test-page-style.f90 test-pgaxis.f90 test-pgbeg.f90 \
+	test-pgbin.f90 test-pgconb.f90 test-pgconf.f90 test-pgconl.f90 \
+	test-pgcons.f90 test-pgcont-large.f90 test-pgconx.f90 \
+	test-pgdefaults.f90 test-pghi2d.f90 test-pglen.f90 \
+	test-pgpnts.f90 test-pgqinf.f90 test-pgqvp.f90 test-pgscrl.f90 \
+	test-pgshls.f90 test-pgwedg.f90 test-unicode.f90
+DIST_SOURCES = test-2D.f90 test-array-places.f90 test-fortran.f90 \
+	test-page-style.f90 test-pgaxis.f90 test-pgbeg.f90 \
+	test-pgbin.f90 test-pgconb.f90 test-pgconf.f90 test-pgconl.f90 \
+	test-pgcons.f90 test-pgcont-large.f90 test-pgconx.f90 \
+	test-pgdefaults.f90 test-pghi2d.f90 test-pglen.f90 \
+	test-pgpnts.f90 test-pgqinf.f90 test-pgqvp.f90 test-pgscrl.f90 \
+	test-pgshls.f90 test-pgwedg.f90 test-unicode.f90
 am__can_run_installinfo = \
   case $$AM_UPDATE_INFO_DIR in \
     n|no|NO) false;; \
@@ -652,12 +656,13 @@ CLEANFILES = *.png *.pdf *.ps *.svg
 auto_ftests = test-2D test-fortran test-unicode \
 	test-pgpnts test-pgconb test-pgconf test-pgconl test-pgconx test-pghi2d test-pgscrl \
 	test-pglen test-pgqvp test-pgcont-large test-pgcons test-pgbeg test-page-style \
-	test-pgbin test-pgshls test-pgdefaults test-pgqinf test-pgwedg
+	test-pgbin test-pgshls test-pgdefaults test-pgqinf test-pgwedg test-array-places
 
 
 # Tests that need an X display
 interactive_ftests = test-pgaxis
 AM_DEFAULT_SOURCE_EXT = .f90
+test_array_places_LDADD = $(LDADD) $(CAIRO_LIBS)
 test_output_files = giza-test.png giza-test-2D.png test-unicode-f90.png
 all: all-am
 
@@ -700,6 +705,10 @@ clean-checkPROGRAMS:
 test-2D$(EXEEXT): $(test_2D_OBJECTS) $(test_2D_DEPENDENCIES) $(EXTRA_test_2D_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-2D$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_FCLD)$(FCLINK) $(test_2D_OBJECTS) $(test_2D_LDADD) $(LIBS)
+
+test-array-places$(EXEEXT): $(test_array_places_OBJECTS) $(test_array_places_DEPENDENCIES) $(EXTRA_test_array_places_DEPENDENCIES) 
+	$(AM_JOBSERVER)@rm -f test-array-places$(EXEEXT)
+	$(AM_JOBSERVER)$(AM_V_FCLD)$(FCLINK) $(test_array_places_OBJECTS) $(test_array_places_LDADD) $(LIBS)
 
 test-fortran$(EXEEXT): $(test_fortran_OBJECTS) $(test_fortran_DEPENDENCIES) $(EXTRA_test_fortran_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-fortran$(EXEEXT)
@@ -1167,6 +1176,13 @@ test-pgqinf.log: test-pgqinf$(EXEEXT)
 test-pgwedg.log: test-pgwedg$(EXEEXT)
 	@p='test-pgwedg$(EXEEXT)'; \
 	b='test-pgwedg'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test-array-places.log: test-array-places$(EXEEXT)
+	@p='test-array-places$(EXEEXT)'; \
+	b='test-array-places'; \
 	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
 	--log-file $$b.log --trs-file $$b.trs \
 	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
