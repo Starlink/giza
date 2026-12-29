@@ -172,6 +172,8 @@ am__libgiza_la_SOURCES_DIST = giza-annotate.c giza-arrow-style.c \
 	giza-device-names-private.h giza-page.c giza-page-private.h \
 	giza-output-file.c giza-output-file-private.h giza-drawing.c \
 	giza-drawing-holes.c giza-drawing-private.h \
+	giza-drawing-file.c giza-drawing-container.c \
+	giza-drawing-limits.c giza-drawing-file-private.h \
 	giza-colour-palette.c giza-colour-table.c giza-contour.c \
 	giza-contour-trace.c giza-cursor-routines.c \
 	giza-device-has-cursor.c giza-draw-background.c giza-draw.c \
@@ -223,6 +225,9 @@ am_libgiza_la_OBJECTS = libgiza_la-giza-annotate.lo \
 	libgiza_la-giza-device-names.lo libgiza_la-giza-page.lo \
 	libgiza_la-giza-output-file.lo libgiza_la-giza-drawing.lo \
 	libgiza_la-giza-drawing-holes.lo \
+	libgiza_la-giza-drawing-file.lo \
+	libgiza_la-giza-drawing-container.lo \
+	libgiza_la-giza-drawing-limits.lo \
 	libgiza_la-giza-colour-palette.lo \
 	libgiza_la-giza-colour-table.lo libgiza_la-giza-contour.lo \
 	libgiza_la-giza-contour-trace.lo \
@@ -308,7 +313,10 @@ am__depfiles_remade = ./$(DEPDIR)/libcpgplot_la-giza-cpgplot.Plo \
 	./$(DEPDIR)/libgiza_la-giza-device-names.Plo \
 	./$(DEPDIR)/libgiza_la-giza-draw-background.Plo \
 	./$(DEPDIR)/libgiza_la-giza-draw.Plo \
+	./$(DEPDIR)/libgiza_la-giza-drawing-container.Plo \
+	./$(DEPDIR)/libgiza_la-giza-drawing-file.Plo \
 	./$(DEPDIR)/libgiza_la-giza-drawing-holes.Plo \
+	./$(DEPDIR)/libgiza_la-giza-drawing-limits.Plo \
 	./$(DEPDIR)/libgiza_la-giza-drawing.Plo \
 	./$(DEPDIR)/libgiza_la-giza-driver-cairo.Plo \
 	./$(DEPDIR)/libgiza_la-giza-driver-eps.Plo \
@@ -639,6 +647,8 @@ libgiza_la_SOURCES = giza-annotate.c giza-arrow-style.c giza-arrow.c \
 	giza-device-names-private.h giza-page.c giza-page-private.h \
 	giza-output-file.c giza-output-file-private.h giza-drawing.c \
 	giza-drawing-holes.c giza-drawing-private.h \
+	giza-drawing-file.c giza-drawing-container.c \
+	giza-drawing-limits.c giza-drawing-file-private.h \
 	giza-colour-palette.c giza-colour-table.c giza-contour.c \
 	giza-contour-trace.c giza-cursor-routines.c \
 	giza-device-has-cursor.c giza-draw-background.c giza-draw.c \
@@ -807,7 +817,10 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libgiza_la-giza-device-names.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libgiza_la-giza-draw-background.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libgiza_la-giza-draw.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libgiza_la-giza-drawing-container.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libgiza_la-giza-drawing-file.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libgiza_la-giza-drawing-holes.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libgiza_la-giza-drawing-limits.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libgiza_la-giza-drawing.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libgiza_la-giza-driver-cairo.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libgiza_la-giza-driver-eps.Plo@am__quote@ # am--include-marker
@@ -1044,6 +1057,27 @@ libgiza_la-giza-drawing-holes.lo: giza-drawing-holes.c
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_JOBSERVER)$(AM_V_CC)source='giza-drawing-holes.c' object='libgiza_la-giza-drawing-holes.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_JOBSERVER@am__nodep@)$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libgiza_la_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -c -o libgiza_la-giza-drawing-holes.lo `test -f 'giza-drawing-holes.c' || echo '$(srcdir)/'`giza-drawing-holes.c
+
+libgiza_la-giza-drawing-file.lo: giza-drawing-file.c
+@am__fastdepCC_TRUE@	$(AM_JOBSERVER)$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libgiza_la_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -MT libgiza_la-giza-drawing-file.lo -MD -MP -MF $(DEPDIR)/libgiza_la-giza-drawing-file.Tpo -c -o libgiza_la-giza-drawing-file.lo `test -f 'giza-drawing-file.c' || echo '$(srcdir)/'`giza-drawing-file.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libgiza_la-giza-drawing-file.Tpo $(DEPDIR)/libgiza_la-giza-drawing-file.Plo
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_JOBSERVER)$(AM_V_CC)source='giza-drawing-file.c' object='libgiza_la-giza-drawing-file.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_JOBSERVER@am__nodep@)$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libgiza_la_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -c -o libgiza_la-giza-drawing-file.lo `test -f 'giza-drawing-file.c' || echo '$(srcdir)/'`giza-drawing-file.c
+
+libgiza_la-giza-drawing-container.lo: giza-drawing-container.c
+@am__fastdepCC_TRUE@	$(AM_JOBSERVER)$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libgiza_la_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -MT libgiza_la-giza-drawing-container.lo -MD -MP -MF $(DEPDIR)/libgiza_la-giza-drawing-container.Tpo -c -o libgiza_la-giza-drawing-container.lo `test -f 'giza-drawing-container.c' || echo '$(srcdir)/'`giza-drawing-container.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libgiza_la-giza-drawing-container.Tpo $(DEPDIR)/libgiza_la-giza-drawing-container.Plo
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_JOBSERVER)$(AM_V_CC)source='giza-drawing-container.c' object='libgiza_la-giza-drawing-container.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_JOBSERVER@am__nodep@)$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libgiza_la_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -c -o libgiza_la-giza-drawing-container.lo `test -f 'giza-drawing-container.c' || echo '$(srcdir)/'`giza-drawing-container.c
+
+libgiza_la-giza-drawing-limits.lo: giza-drawing-limits.c
+@am__fastdepCC_TRUE@	$(AM_JOBSERVER)$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libgiza_la_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -MT libgiza_la-giza-drawing-limits.lo -MD -MP -MF $(DEPDIR)/libgiza_la-giza-drawing-limits.Tpo -c -o libgiza_la-giza-drawing-limits.lo `test -f 'giza-drawing-limits.c' || echo '$(srcdir)/'`giza-drawing-limits.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libgiza_la-giza-drawing-limits.Tpo $(DEPDIR)/libgiza_la-giza-drawing-limits.Plo
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_JOBSERVER)$(AM_V_CC)source='giza-drawing-limits.c' object='libgiza_la-giza-drawing-limits.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_JOBSERVER@am__nodep@)$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libgiza_la_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -c -o libgiza_la-giza-drawing-limits.lo `test -f 'giza-drawing-limits.c' || echo '$(srcdir)/'`giza-drawing-limits.c
 
 libgiza_la-giza-colour-palette.lo: giza-colour-palette.c
 @am__fastdepCC_TRUE@	$(AM_JOBSERVER)$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libgiza_la_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -MT libgiza_la-giza-colour-palette.lo -MD -MP -MF $(DEPDIR)/libgiza_la-giza-colour-palette.Tpo -c -o libgiza_la-giza-colour-palette.lo `test -f 'giza-colour-palette.c' || echo '$(srcdir)/'`giza-colour-palette.c
@@ -1791,7 +1825,10 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-device-names.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-draw-background.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-draw.Plo
+	-rm -f ./$(DEPDIR)/libgiza_la-giza-drawing-container.Plo
+	-rm -f ./$(DEPDIR)/libgiza_la-giza-drawing-file.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-drawing-holes.Plo
+	-rm -f ./$(DEPDIR)/libgiza_la-giza-drawing-limits.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-drawing.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-driver-cairo.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-driver-eps.Plo
@@ -1922,7 +1959,10 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-device-names.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-draw-background.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-draw.Plo
+	-rm -f ./$(DEPDIR)/libgiza_la-giza-drawing-container.Plo
+	-rm -f ./$(DEPDIR)/libgiza_la-giza-drawing-file.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-drawing-holes.Plo
+	-rm -f ./$(DEPDIR)/libgiza_la-giza-drawing-limits.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-drawing.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-driver-cairo.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-driver-eps.Plo
