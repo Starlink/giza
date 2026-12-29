@@ -1342,7 +1342,8 @@ void _giza_trim(char *str) {
 
 /**
  * Internal utility to construct device filenames
- * given the prefix, the device extension and page number
+ * given the prefix, the device extension and page number.
+ * The extension has the case in which it was given, if it was.
  */
 void _giza_get_filename_for_device (char *filename, char *prefix, int pgNum, char *extension,
                                     int lastpage)
@@ -1360,8 +1361,14 @@ void _giza_get_filename_for_device (char *filename, char *prefix, int pgNum, cha
   _giza_trim(prefixtrim);
   _giza_trim(ext);
 
-  if (!strstr(lprefix,lextens)) {
-  /* Add the device extension if prefix string does not already contain it */
+  /* the frames of a movie have another one than the movie */
+  const int is_removed = strcasecmp (Dev[id].extension, ext) == 0;
+  if (is_removed)
+    ext = Dev[id].extension;
+
+  if (is_removed || !strstr(lprefix,lextens)) {
+  /* Add the device extension if it was removed from the prefix string, or that
+   * does not already contain it */
      if (pgNum == 0 && lastpage != 0) {
         snprintf (filename, 4096, "%s%s", prefixtrim, ext);
      } else {
@@ -1380,7 +1387,8 @@ void _giza_get_filename_for_device (char *filename, char *prefix, int pgNum, cha
         const char *slash = strrchr (prefixtrim, '/');
         const char *dot = strrchr (slash ? slash : prefixtrim, '.');
         const int stem = dot ? (int) (dot - prefixtrim) : (int) strlen (prefixtrim);
-        snprintf (filename, 4096, "%.*s_%04d%s", stem, prefixtrim, pgNum, ext);
+        snprintf (filename, 4096, "%.*s_%04d%s", stem, prefixtrim, pgNum,
+                  dot && strcasecmp (dot, ext) == 0 ? dot : ext);
      }
   }
 }

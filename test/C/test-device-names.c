@@ -5,15 +5,18 @@
  */
 #include "giza-private.h"
 #include "giza-drivers-private.h"
+#include "giza-driver-eps-private.h"
 #include "giza-driver-xw-private.h"
 #include "check.h"
 
 #include <cpgplot.h>
+#include <dirent.h>
 #include <giza.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
 #define DIR_NAME "test-device names.v2"
+#define ENDINGS_DIR "test-device-names.dir"
 
 typedef struct
 {
@@ -290,6 +293,127 @@ two_pages (const char *device)
   giza_close_device ();
 }
 
+/* Remove what is in a directory. Returns how many files there were, and how many of them have
+ * one of some names, the last of which is NULL. A disk can take two names that differ in the
+ * case of a letter for the same one, and the directory has the name that was given. */
+static int
+empty_directory (const char *directory, const char *const *names, int *found)
+{
+  DIR *dir = opendir (directory);
+  struct dirent *entry;
+  int i, n = 0;
+
+  *found = 0;
+  while (dir && (entry = readdir (dir)) != NULL)
+    {
+      char path[2048];
+
+      if (strcmp (entry->d_name, ".") == 0 || strcmp (entry->d_name, "..") == 0)
+        continue;
+      n++;
+      for (i = 0; names[i]; i++)
+        *found += strcmp (entry->d_name, names[i]) == 0;
+      snprintf (path, sizeof (path), "%s/%s", directory, entry->d_name);
+      remove (path);
+    }
+  if (dir)
+    closedir (dir);
+  return n;
+}
+
+/* The files of two pages have the ending that was given, whatever its case, if that is the one
+ * of their type */
+static void
+check_endings (void)
+{
+  static const struct
+  {
+    const char *device;
+    int style;
+    const char *files[3];
+  } endings[] = {
+    { "Upper.PDF", GIZA_PAGE_STYLE_GIZA, { "Upper.PDF" } },
+    { "Upper.Ps", GIZA_PAGE_STYLE_GIZA, { "Upper.Ps" } },
+    { "Upper.SVG", GIZA_PAGE_STYLE_GIZA, { "Upper_0000.SVG", "Upper_0001.SVG" } },
+    { "Upper.PNG", GIZA_PAGE_STYLE_GIZA, { "Upper_0000.PNG", "Upper_0001.PNG" } },
+#ifdef _GIZA_HAS_EPS
+    { "Upper.EPS", GIZA_PAGE_STYLE_GIZA, { "Upper_0000.EPS", "Upper_0001.EPS" } },
+#endif
+    { "Upper.MP4", GIZA_PAGE_STYLE_GIZA, { "Upper.MP4" } },
+    { "Upper.PDF/APPEND", GIZA_PAGE_STYLE_GIZA, { "Upper.PDF" } },
+    { "Upper.PNG/APPEND", GIZA_PAGE_STYLE_GIZA, { "Upper_0000.PNG", "Upper_0001.PNG" } },
+    /* also if it is there twice */
+    { "Upper.pdf.PDF", GIZA_PAGE_STYLE_GIZA, { "Upper.pdf.PDF" } },
+    { "Upper.svg.SVG", GIZA_PAGE_STYLE_GIZA, { "Upper.svg_0000.SVG", "Upper.svg_0001.SVG" } },
+    /* or the type is named as well */
+    { "Upper.PDF/PDF", GIZA_PAGE_STYLE_GIZA, { "Upper.PDF" } },
+    { "Upper.PNG/PNG", GIZA_PAGE_STYLE_GIZA, { "Upper_0000.PNG", "Upper_0001.PNG" } },
+    /* that of another type is a part of the name */
+    { "Upper.PDF/PNG", GIZA_PAGE_STYLE_GIZA, { "Upper.PDF_0000.png", "Upper.PDF_0001.png" } },
+    { "Upper.PNG/PDF", GIZA_PAGE_STYLE_GIZA, { "Upper.PNG.pdf" } },
+
+    { "Upper.PDF", GIZA_PAGE_STYLE_PGPLOT, { "Upper.PDF" } },
+    { "Upper.Ps", GIZA_PAGE_STYLE_PGPLOT, { "Upper.Ps" } },
+    { "Upper.SVG", GIZA_PAGE_STYLE_PGPLOT, { "Upper.SVG", "Upper.SVG_2" } },
+    { "Upper.PNG", GIZA_PAGE_STYLE_PGPLOT, { "Upper.PNG", "Upper.PNG_2" } },
+#ifdef _GIZA_HAS_EPS
+    { "Upper.EPS", GIZA_PAGE_STYLE_PGPLOT, { "Upper_0000.EPS", "Upper_0001.EPS" } },
+#endif
+    { "Upper.MP4", GIZA_PAGE_STYLE_PGPLOT, { "Upper.MP4" } },
+    { "Upper.PDF/APPEND", GIZA_PAGE_STYLE_PGPLOT, { "Upper.PDF" } },
+    { "Upper.SVG/APPEND", GIZA_PAGE_STYLE_PGPLOT, { "Upper.SVG" } },
+  };
+  static const char *const none[] = { NULL };
+  const char *path = getenv ("PATH");
+  char *saved = path ? strdup (path) : NULL;
+  FILE *fp;
+  size_t i;
+  int found;
+
+  mkdir (ENDINGS_DIR, 0777);
+  mkdir (ENDINGS_DIR "/bin", 0777);
+  mkdir (ENDINGS_DIR "/files", 0777);
+  /* what a run that failed has left */
+  empty_directory (ENDINGS_DIR "/files", none, &found);
+  /* this ffmpeg makes a movie of any frames */
+  fp = fopen (ENDINGS_DIR "/bin/ffmpeg", "w");
+  CHECK (fp != NULL);
+  if (fp)
+    {
+      fputs ("#!/bin/sh\nfor last do :; done\necho movie > \"$last\"\n", fp);
+      fclose (fp);
+      chmod (ENDINGS_DIR "/bin/ffmpeg", 0777);
+    }
+  setenv ("PATH", ENDINGS_DIR "/bin", 1);
+
+  for (i = 0; i < sizeof (endings) / sizeof (endings[0]); i++)
+    {
+      const char *const *files = endings[i].files;
+      char device[100];
+      int n;
+
+      CHECK (giza_set_page_style (endings[i].style) == 0);
+      snprintf (device, sizeof (device), ENDINGS_DIR "/files/%s", endings[i].device);
+      two_pages (device);
+      n = empty_directory (ENDINGS_DIR "/files", files, &found);
+      if (n != found || found != 1 + (files[1] != NULL))
+        {
+          fprintf (stderr, "%s: %d files, of which %d have the right name\n",
+                   endings[i].device, n, found);
+          failures++;
+        }
+    }
+  CHECK (giza_set_page_style (GIZA_PAGE_STYLE_GIZA) == 0);
+
+  if (saved)
+    setenv ("PATH", saved, 1);
+  free (saved);
+  empty_directory (ENDINGS_DIR "/bin", none, &found);
+  rmdir (ENDINGS_DIR "/bin");
+  CHECK (rmdir (ENDINGS_DIR "/files") == 0);
+  CHECK (rmdir (ENDINGS_DIR) == 0);
+}
+
 static void
 check_files (void)
 {
@@ -533,6 +657,7 @@ main (void)
   check_refused_names ();
   check_long_file ();
   check_movies ();
+  check_endings ();
   check_files ();
   check_cpgplot ();
   check_prompt ();
