@@ -8,7 +8,7 @@ CLEANFILES = *.png *.pdf *.ps *.svg
 auto_ftests = test-2D test-fortran test-unicode \
 	test-pgpnts test-pgconb test-pgconf test-pgconl test-pgconx test-pghi2d test-pgscrl \
 	test-pglen test-pgqvp test-pgcont-large test-pgcons test-pgbeg test-page-style \
-	test-pgbin test-pgshls test-pgdefaults test-pgqinf test-pgwedg
+	test-pgbin test-pgshls test-pgdefaults test-pgqinf test-pgwedg test-array-places
 
 # Tests that need an X display
 interactive_ftests = test-pgaxis
@@ -16,6 +16,8 @@ interactive_ftests = test-pgaxis
 TESTS = $(auto_ftests)
 check_PROGRAMS = $(auto_ftests) $(interactive_ftests)
 AM_DEFAULT_SOURCE_EXT = .f90
+
+test_array_places_LDADD = $(LDADD) $(CAIRO_LIBS)
 
 test_output_files = giza-test.png giza-test-2D.png test-unicode-f90.png
 

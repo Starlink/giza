@@ -84,6 +84,25 @@ contains
 
  end subroutine convert_tr_to_affine
 
+!----------------------------------------------------------------
+! The same for an image of the elements from (I1,J1) onwards.
+! In giza_render, that element goes from 0 to 1 in each direction
+!----------------------------------------------------------------
+ subroutine convert_tr_to_image_affine(tr,i1,j1,affine)
+  implicit none
+  real, dimension(6), intent(in)  :: tr
+  integer,            intent(in)  :: i1, j1
+  real, dimension(6), intent(out) :: affine
+
+  affine(1) = TR(2)
+  affine(2) = TR(5)
+  affine(3) = TR(3)
+  affine(4) = TR(6)
+  affine(5) = TR(1) + TR(2)*(I1 - 0.5) + TR(3)*(J1 - 0.5)
+  affine(6) = TR(4) + TR(5)*(I1 - 0.5) + TR(6)*(J1 - 0.5)
+
+ end subroutine convert_tr_to_image_affine
+
 end module gizapgplot
 
 !------------------------------------------------------------------------
@@ -726,13 +745,13 @@ end subroutine PGFUNY
 !------------------------------------------------------------------------
 subroutine PGGRAY (A, IDIM, JDIM, I1, I2, J1, J2, FG, BG, TR)
  use giza,       only:giza_render_gray_shade,giza_extend_none,giza_filter_nearest
- use gizapgplot, only:convert_tr_to_affine
+ use gizapgplot, only:convert_tr_to_image_affine
  implicit none
  integer, intent(in) :: IDIM, JDIM, I1, I2, J1, J2
  real,    intent(in) :: A(IDIM,JDIM), FG, BG, TR(6)
  real, dimension(6)  :: affine
 
- call convert_tr_to_affine(tr,affine)
+ call convert_tr_to_image_affine(tr,i1,j1,affine)
  call giza_render_gray_shade(idim,jdim,a,i1-1,i2-1,j1-1,j2-1,fg,bg,giza_extend_none,giza_filter_nearest,affine)
 
 end subroutine PGGRAY
@@ -828,13 +847,13 @@ end subroutine PGIDEN
 !------------------------------------------------------------------------
 subroutine PGIMAG (A, IDIM, JDIM, I1, I2, J1, J2, A1, A2, TR)
  use giza,       only:giza_render,giza_extend_none,giza_filter_nearest
- use gizapgplot, only:convert_tr_to_affine
+ use gizapgplot, only:convert_tr_to_image_affine
  implicit none
  integer, intent(in) :: IDIM, JDIM, I1, I2, J1, J2
  real,    intent(in) :: A(IDIM,JDIM), A1, A2, TR(6)
  real                :: affine(6)
 
- call convert_tr_to_affine(tr,affine)
+ call convert_tr_to_image_affine(tr,i1,j1,affine)
  call giza_render(idim,jdim,a,i1-1,i2-1,j1-1,j2-1,a1,a2,giza_extend_none,giza_filter_nearest,affine)
 
 end subroutine PGIMAG
