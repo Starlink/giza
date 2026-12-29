@@ -165,22 +165,27 @@ end subroutine PGAXIS
 ! Status: IMPLEMENTED
 !------------------------------------------------------------------------
 integer function PGBAND (MODE, POSN, XREF, YREF, X, Y, CH)
- use giza, only:giza_band
+ use, intrinsic :: iso_c_binding, only:c_char, c_float, c_int
  implicit none
  integer, intent(in) :: MODE, POSN
  real, intent(in)    :: XREF, YREF
  real, intent(inout) :: X, Y
  character*(*), intent(out) :: CH
- integer :: ierr
+ character(kind=c_char) :: key
 
- ierr = giza_band(MODE, POSN, XREF, YREF, X, Y, CH)
+ interface
+    integer(c_int) function read_band(mode, posn, xref, yref, x, y, ch) &
+       bind(C, name="_giza_read_pgplot_band")
+     import
+     integer(c_int), value, intent(in) :: mode, posn
+     real(c_float), value, intent(in)  :: xref, yref
+     real(c_float), intent(inout)      :: x, y
+     character(kind=c_char), intent(out) :: ch
+    end function read_band
+ end interface
 
- !--PGBAND returns 1 on successful completion
- if (ierr.eq.0) then
-    PGBAND = 1
- else
-    PGBAND = 0
- endif
+ PGBAND = read_band(MODE, POSN, XREF, YREF, X, Y, key)
+ CH = key
 
 end function PGBAND
 
@@ -551,12 +556,22 @@ end subroutine PGCTAB
 ! Status: IMPLEMENTED
 !------------------------------------------------------------------------
 integer function PGCURS (X, Y, CH)
- use giza, only:giza_get_key_press
+ use, intrinsic :: iso_c_binding, only:c_char, c_float, c_int
  implicit none
  real,          intent(inout) :: X, Y
  character*(*), intent(out)   :: CH
+ character(kind=c_char) :: key
 
- PGCURS = giza_get_key_press(X, Y, CH)
+ interface
+    integer(c_int) function read_cursor(x, y, ch) bind(C, name="_giza_read_pgplot_cursor")
+     import
+     real(c_float), intent(inout) :: x, y
+     character(kind=c_char), intent(out) :: ch
+    end function read_cursor
+ end interface
+
+ PGCURS = read_cursor(X, Y, key)
+ CH = key
 
 end function PGCURS
 

@@ -94,14 +94,16 @@ giza_band (int mode, int moveCurs, double xanc, double yanc, double *x, double *
 int
 giza_band_float (int mode, int moveCurs, float xanc, float yanc, float *x, float *y, char *ch)
 {
-  int success;
-  double dx, dy;
+  int failed;
+  double dx = moveCurs ? *x : 0., dy = moveCurs ? *y : 0.;
 
-  success = giza_band (mode, moveCurs, (double) xanc, (double) yanc, &dx, &dy, ch);
+  failed = giza_band (mode, moveCurs, (double) xanc, (double) yanc, &dx, &dy, ch);
+  if (failed)
+    return failed;
   *x = (float) dx;
   *y = (float) dy;
 
-  return success;
+  return 0;
 }
 
 /* Gets the line width of a context, and the dashes that _giza_set_line_style gave it */

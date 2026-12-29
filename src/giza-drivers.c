@@ -1143,7 +1143,7 @@ _giza_get_key_press (int mode, int moveCurs, int nanc, const double *xanch, cons
     case GIZA_DEVICE_VSVG:
     case GIZA_DEVICE_PS:
     case GIZA_DEVICE_VPS:
-      _giza_warning ("giza_get_key_press", "Current device does not support a cursor, returning x = 0, y = 0, ch = a");
+      _giza_warning ("giza_get_key_press", "Current device does not support a cursor");
       return 1;
 #ifdef _GIZA_HAS_SCREEN
     case GIZA_DEVICE_SCREEN:

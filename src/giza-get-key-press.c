@@ -65,18 +65,47 @@ giza_get_key_press (double *x, double *y, char *ch)
 int
 giza_get_key_press_float (float *x, float *y,char *ch)
 {
-  int success;
+  int failed;
   double dx;
   double dy;
 
   double xanc[1], yanc[1];
   xanc[0] = 0.;
   yanc[0] = 0.;
-  success = _giza_get_key_press (0, 0, 1, xanc, yanc, &dx, &dy, ch);
+  failed = _giza_get_key_press (0, 0, 1, xanc, yanc, &dx, &dy, ch);
+  if (failed)
+    return failed;
   *x = (float) dx;
   *y = (float) dy;
 
-  return success;
+  return 0;
+}
+
+/**
+ * What PGCURS returns: 1, or 0 and a character of 0 if the device has no cursor, and then the
+ * position stays
+ */
+int
+_giza_read_pgplot_cursor (float *x, float *y, char *ch)
+{
+  const int failed = giza_get_key_press_float (x, y, ch);
+
+  if (failed)
+    *ch = '\0';
+  return !failed;
+}
+
+/**
+ * The same for PGBAND
+ */
+int
+_giza_read_pgplot_band (int mode, int posn, float xref, float yref, float *x, float *y, char *ch)
+{
+  const int failed = giza_band_float (mode, posn, xref, yref, x, y, ch);
+
+  if (failed)
+    *ch = '\0';
+  return !failed;
 }
 
 /**

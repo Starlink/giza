@@ -35,7 +35,7 @@ auto_ctests = test-format-number test-giza-round test-glyph-fallback test-pdf te
 	test-pgplot-defaults test-write-error test-equal-levels test-drawing-steps \
 	test-line-pieces test-drawing-holes test-drawing-file test-cpgwedg \
 	test-image-levels test-array-places test-append test-spare-colours \
-	test-gray-text
+	test-gray-text test-cpgcurs
 
 noinst_HEADERS = check.h every-step.h
 
@@ -76,6 +76,7 @@ test_gray_text_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_array_places_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_box_axes_LDADD = $(CPGPLOT_LDADD)
 test_cpgbin_LDADD = $(CPGPLOT_LDADD)
+test_cpgcurs_LDADD = $(CPGPLOT_LDADD)
 test_cpglen_LDADD = $(CPGPLOT_LDADD)
 test_cpgpnts_LDADD = $(CPGPLOT_LDADD)
 test_cpgconb_LDADD = $(CPGPLOT_LDADD)

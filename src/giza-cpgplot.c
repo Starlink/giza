@@ -138,7 +138,7 @@ void cpgaxis(const char *opt, float x1, float y1, float x2, float y2, \
 int cpgband(int mode, int posn, float xref, float yref, float *x,\
             float *y, char *ch_scalar)
 {
-   return giza_band_float(mode,posn,xref,yref,x,y,ch_scalar);
+   return _giza_read_pgplot_band(mode,posn,xref,yref,x,y,ch_scalar);
 }
 
 /***************************************************************
@@ -423,7 +423,7 @@ void cpgctab(const float *l, const float *r, const float *g, \
  ***************************************************************/
 int cpgcurs(float *x, float *y, char *ch_scalar)
 {
-   return giza_get_key_press_float(x,y,ch_scalar);
+   return _giza_read_pgplot_cursor(x,y,ch_scalar);
 }
 
 /***************************************************************

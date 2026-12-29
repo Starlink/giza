@@ -237,6 +237,9 @@ double _giza_set_in_range (double val, double val1, double val2);
 void _giza_get_markerheight (double *mheight);
 double _giza_symbol_width (int symbol);
 double _giza_line_thickness (double lw);
+int _giza_read_pgplot_cursor (float *x, float *y, char *ch); /* PGCURS */
+int _giza_read_pgplot_band (int mode, int posn, float xref, float yref, float *x, float *y,
+                            char *ch); /* PGBAND */
 void _giza_set_pgplot_line_width (int lw);
 void _giza_set_fortran_line_width (int lw);
 void _giza_get_fortran_line_width (int *lw);
