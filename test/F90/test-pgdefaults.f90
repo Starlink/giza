@@ -8,6 +8,8 @@ program test_pgdefaults
  use, intrinsic :: iso_c_binding, only:c_char,c_int,c_null_char
  implicit none
  character(len=*), parameter :: file = 'test-pgdefaults.png', other = 'test-pgdefaults-2.png'
+ ! a name that gives no type, and is not that of the program
+ character(len=*), parameter :: plain = 'test-pgdefaults-3'
  integer, external :: pgopen, pgbeg
  integer :: nfail
 
@@ -29,7 +31,7 @@ program test_pgdefaults
  call check('a name', pgopen(other//'/TPNG') > 0, other//'/TPNG')
 
  call set('PGPLOT_TYPE', 'VCPS')
- call check('a name without a type', pgopen('test-pgdefaults') > 0, 'test-pgdefaults/VCPS')
+ call check('a name without a type', pgopen(plain) > 0, plain//'/VCPS')
 
  call set('PGPLOT_ENVOPT', 'IV')
  call draw(file, 0, ' ')

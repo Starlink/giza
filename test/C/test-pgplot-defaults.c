@@ -14,6 +14,8 @@
 
 #define FILE_1 "test-pgplot-defaults-1.png"
 #define FILE_2 "test-pgplot-defaults-2.png"
+/* one whose name gives no type, and is not that of the program */
+#define FILE_3 "test-pgplot-defaults-3"
 #define ANSWERS "test-pgplot-defaults.in"
 #define MESSAGES "test-pgplot-defaults.txt"
 
@@ -164,12 +166,12 @@ check_devices (void)
   CHECK (answers_open (FILE_2 "/PNG\n", FILE_2 "/PNG"));
 
   /* the type can come from the other variable */
-  set_variable ("PGPLOT_DEV", "test-pgplot-defaults");
+  set_variable ("PGPLOT_DEV", FILE_3);
   CHECK (opens ("", ""));
   set_variable ("PGPLOT_TYPE", "VCPS");
-  CHECK (opens ("", "test-pgplot-defaults/VCPS"));
-  CHECK (answers_open ("\n", "test-pgplot-defaults/VCPS"));
-  CHECK (answers_open ("test-pgplot-defaults\n", "test-pgplot-defaults/VCPS"));
+  CHECK (opens ("", FILE_3 "/VCPS"));
+  CHECK (answers_open ("\n", FILE_3 "/VCPS"));
+  CHECK (answers_open (FILE_3 "\n", FILE_3 "/VCPS"));
 
   /* it is a device and not a question */
   set_variable ("PGPLOT_TYPE", NULL);
@@ -336,8 +338,7 @@ int
 main (void)
 {
   const char *const files[] = {
-    FILE_1, FILE_2, ANSWERS, MESSAGES, "test-pgplot-defaults",
-    "test-pgplot-defaults.ps"
+    FILE_1, FILE_2, FILE_3, FILE_3 ".ps", ANSWERS, MESSAGES
   };
   int style;
   size_t i;
