@@ -977,15 +977,21 @@ check_after_borrowed (const char *device, const char *value)
     }
 }
 
-/* The box of PGQTXT is as high as the ink, and a margin of 4 units above and below */
+/* The box of PGQTXT is as high as the ink, and a margin of 4 units above and below. The
+ * strings with a nabla are left out if no font has one. */
 static void
 check_borrowed_box (const char *value)
 {
-  static const char *const strings[] = { "\\(583)", "\\gQ\\gb", "x\\d\\(583)\\u" };
+  static const char *const strings[] = { "\\gQ\\gb", "\\(583)", "x\\d\\(583)\\u" };
+  char name[80];
+  const int n = find_font ("q.ps/VCPS", value, 1, "\u2207", name, sizeof (name)) != NO_FONT
+                ? 3 : 1;
   int font, i;
 
+  if (n < 3)
+    fprintf (stderr, "no box of a nabla was measured, as no font has one\n");
   for (font = 1; font <= 4; font++)
-    for (i = 0; i < 3; i++)
+    for (i = 0; i < n; i++)
       {
         float xbox[4], ybox[4];
         double height;
