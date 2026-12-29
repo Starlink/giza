@@ -216,10 +216,11 @@ check_text (void)
   CHECK (near (box.x2 - box.x1, capital + POINT, 0.03 * capital + POINT));
 }
 
-/* The size of the text below, a unit of its grid in inches, and where it starts */
-#define TEXT_SIZE 20.
+/* The size of the text below, a unit of its grid in inches, and where it starts. There is
+ * room on the page for two blanks and a letter in a font where all are equally wide. */
+#define TEXT_SIZE 16.
 #define TEXT_GRID (TEXT_SIZE * PAGE_CHARACTER / GRID_PER_CHARACTER)
-#define TEXT_X 2.
+#define TEXT_X 1.
 #define TEXT_Y 5.
 #define UPWARD_X 5.
 /* what the edge of a letter can be out by, a point apart */
@@ -317,21 +318,22 @@ check_scripts (void)
 static void
 check_text_length (void)
 {
-  /* What is before a letter, and how far that moves it and its box, in blanks. In
-   * grtext.f \b goes back by the width of the last character, at the size of the next,
-   * each time. */
-  static const struct { const char *before; double blanks; } shifts[] = {
-    { "", 0. },
-    { "  ", 2. },
-    { "\\u \\d", 0.75 },
-    { "\\d \\u", 0.75 },
-    { "\\u \\u \\d\\d", 1.3125 },
-    { " \\b", 0. },
-    { "   \\b\\b", 1. },
-    { "H\\b", 0. },
-    { " \\u\\b\\d", 0.25 },
-    { "\\u \\d\\b", -0.25 },
-    { "\\b", 0. }
+  /* What is before a letter, how far that moves it and its box, and how far the blanks
+   * reach, both in blanks. In grtext.f \b goes back by the width of the last character, at
+   * the size of the next, each time. The length is that to the furthest point reached,
+   * which is not the end of the letter if the blanks are as wide. */
+  static const struct { const char *before; double blanks, reached; } shifts[] = {
+    { "", 0., 0. },
+    { "  ", 2., 2. },
+    { "\\u \\d", 0.75, 0.75 },
+    { "\\d \\u", 0.75, 0.75 },
+    { "\\u \\u \\d\\d", 1.3125, 1.3125 },
+    { " \\b", 0., 1. },
+    { "   \\b\\b", 1., 3. },
+    { "H\\b", 0., 0. },
+    { " \\u\\b\\d", 0.25, 1. },
+    { "\\u \\d\\b", -0.25, 0.75 },
+    { "\\b", 0., 0. }
   };
   static const char *strings[] = {
     "IH", "\\uH", "I\\u\\uH", "I\\dH\\u", "\\u\\fsI\\d\\frH", "\\uH\\d\\bH", "IH\\b"
@@ -361,7 +363,8 @@ check_text_length (void)
           box = measure_text (font, 0., 0., string);
 
           good = near (box.x2 - plain.x2, shifts[i].blanks * blank, POINT)
-            & near (length - letter, shifts[i].blanks * blank, 0.001)
+            & near (length, MAX (shifts[i].blanks * blank + letter,
+                                 shifts[i].reached * blank), 0.001)
             & near (xbox[3] - xletter[3], shifts[i].blanks * blank, 0.001);
           /* what is before it can be drawn too, and is then a part of the box */
           if (strchr (shifts[i].before, 'H') == NULL)
@@ -434,6 +437,8 @@ check_text_box (void)
           const char *string = boxes[i].string;
           const double size = half ? 0.5 * TEXT_SIZE : TEXT_SIZE;
           const double unit = size * PAGE_CHARACTER / GRID_PER_CHARACTER;
+          /* cairo's box of a letter is a little too large before it is in whole points */
+          const double tolerance = POINT + 0.05 * unit;
           box_t ink;
           int good;
 
@@ -443,10 +448,10 @@ check_text_box (void)
           ink = close_and_measure ();
 
           measure_box (font, size, 0., 0., string, xflat, yflat);
-          good = near (xflat[0], ink.x1 - 5. * unit, POINT)
-            & near (xflat[2], ink.x2 + 5. * unit, POINT)
-            & near (yflat[0], ink.y1 - 4. * unit, POINT)
-            & near (yflat[2], ink.y2 + 4. * unit, POINT)
+          good = near (xflat[0], ink.x1 - 5. * unit, tolerance)
+            & near (xflat[2], ink.x2 + 5. * unit, tolerance)
+            & near (yflat[0], ink.y1 - 4. * unit, tolerance)
+            & near (yflat[2], ink.y2 + 4. * unit, tolerance)
             & near (yflat[0], TEXT_Y + boxes[i].bottom * unit, 0.5 * unit)
             & near (yflat[2], TEXT_Y + boxes[i].top * unit, 0.5 * unit)
             /* lower left, upper left, upper right, lower right */
