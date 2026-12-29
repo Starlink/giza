@@ -142,7 +142,8 @@ am__EXEEXT_2 = test-format-number$(EXEEXT) test-giza-round$(EXEEXT) \
 	test-drawing-holes$(EXEEXT) test-drawing-file$(EXEEXT) \
 	test-cpgwedg$(EXEEXT) test-image-levels$(EXEEXT) \
 	test-array-places$(EXEEXT) test-append$(EXEEXT) \
-	test-spare-colours$(EXEEXT) $(am__EXEEXT_1)
+	test-spare-colours$(EXEEXT) test-gray-text$(EXEEXT) \
+	$(am__EXEEXT_1)
 @HAVE_CAIRO_XLIB_TRUE@am__EXEEXT_3 = test-cairo-xw$(EXEEXT)
 @HAVE_X11_TRUE@am__EXEEXT_4 = test-XOpenDisplay$(EXEEXT)
 am__EXEEXT_5 = test-arrow$(EXEEXT) test-box$(EXEEXT) \
@@ -257,6 +258,8 @@ test_giza_xw_LDADD = $(LDADD)
 test_glyph_fallback_SOURCES = test-glyph-fallback.c
 test_glyph_fallback_OBJECTS = test-glyph-fallback.$(OBJEXT)
 test_glyph_fallback_LDADD = $(LDADD)
+test_gray_text_SOURCES = test-gray-text.c
+test_gray_text_OBJECTS = test-gray-text.$(OBJEXT)
 test_histogram_SOURCES = test-histogram.c
 test_histogram_OBJECTS = test-histogram.$(OBJEXT)
 test_histogram_LDADD = $(LDADD)
@@ -412,6 +415,7 @@ test_giza_round_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_giza_xw_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_glyph_fallback_DEPENDENCIES = ../../src/libgiza.la \
 	$(am__append_1)
+test_gray_text_DEPENDENCIES = $(CPGPLOT_LDADD) $(am__DEPENDENCIES_1)
 test_histogram_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_image_levels_DEPENDENCIES = $(CPGPLOT_LDADD) \
 	$(am__DEPENDENCIES_1)
@@ -502,9 +506,10 @@ am__depfiles_remade = ./$(DEPDIR)/test-XOpenDisplay.Po \
 	./$(DEPDIR)/test-format-number.Po \
 	./$(DEPDIR)/test-giza-round.Po ./$(DEPDIR)/test-giza-xw.Po \
 	./$(DEPDIR)/test-glyph-fallback.Po \
-	./$(DEPDIR)/test-histogram.Po ./$(DEPDIR)/test-image-levels.Po \
-	./$(DEPDIR)/test-line-cap.Po ./$(DEPDIR)/test-line-pieces.Po \
-	./$(DEPDIR)/test-line-style.Po ./$(DEPDIR)/test-long-prefix.Po \
+	./$(DEPDIR)/test-gray-text.Po ./$(DEPDIR)/test-histogram.Po \
+	./$(DEPDIR)/test-image-levels.Po ./$(DEPDIR)/test-line-cap.Po \
+	./$(DEPDIR)/test-line-pieces.Po ./$(DEPDIR)/test-line-style.Po \
+	./$(DEPDIR)/test-long-prefix.Po \
 	./$(DEPDIR)/test-mirrored-window.Po \
 	./$(DEPDIR)/test-no-window-device.Po \
 	./$(DEPDIR)/test-openclose.Po ./$(DEPDIR)/test-output-files.Po \
@@ -560,9 +565,9 @@ SOURCES = test-XOpenDisplay.c test-append.c test-array-places.c \
 	test-drawing-holes.c test-drawing-steps.c test-environment.c \
 	test-equal-levels.c test-error-bars.c test-first-text.c \
 	test-format-number.c test-giza-round.c test-giza-xw.c \
-	test-glyph-fallback.c test-histogram.c test-image-levels.c \
-	test-line-cap.c test-line-pieces.c test-line-style.c \
-	test-long-prefix.c test-mirrored-window.c \
+	test-glyph-fallback.c test-gray-text.c test-histogram.c \
+	test-image-levels.c test-line-cap.c test-line-pieces.c \
+	test-line-style.c test-long-prefix.c test-mirrored-window.c \
 	test-no-window-device.c test-openclose.c test-output-files.c \
 	test-page-pgplot.c test-page-semantics.c test-pdf.c \
 	test-pggray.c test-pgplot-defaults.c test-png.c \
@@ -587,9 +592,9 @@ DIST_SOURCES = test-XOpenDisplay.c test-append.c test-array-places.c \
 	test-drawing-holes.c test-drawing-steps.c test-environment.c \
 	test-equal-levels.c test-error-bars.c test-first-text.c \
 	test-format-number.c test-giza-round.c test-giza-xw.c \
-	test-glyph-fallback.c test-histogram.c test-image-levels.c \
-	test-line-cap.c test-line-pieces.c test-line-style.c \
-	test-long-prefix.c test-mirrored-window.c \
+	test-glyph-fallback.c test-gray-text.c test-histogram.c \
+	test-image-levels.c test-line-cap.c test-line-pieces.c \
+	test-line-style.c test-long-prefix.c test-mirrored-window.c \
 	test-no-window-device.c test-openclose.c test-output-files.c \
 	test-page-pgplot.c test-page-semantics.c test-pdf.c \
 	test-pggray.c test-pgplot-defaults.c test-png.c \
@@ -1019,7 +1024,7 @@ auto_ctests = test-format-number test-giza-round test-glyph-fallback \
 	test-drawing-steps test-line-pieces test-drawing-holes \
 	test-drawing-file test-cpgwedg test-image-levels \
 	test-array-places test-append test-spare-colours \
-	$(am__append_4)
+	test-gray-text $(am__append_4)
 noinst_HEADERS = check.h
 
 # Tests that need an X display (use /xw or "?" which defaults to /xw)
@@ -1031,6 +1036,7 @@ interactive_ctests = test-arrow test-box test-change-page test-circle \
 	$(am__append_2) $(am__append_3)
 test_append_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_spare_colours_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
+test_gray_text_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_array_places_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_box_axes_LDADD = $(CPGPLOT_LDADD)
 test_cpgbin_LDADD = $(CPGPLOT_LDADD)
@@ -1276,6 +1282,10 @@ test-glyph-fallback$(EXEEXT): $(test_glyph_fallback_OBJECTS) $(test_glyph_fallba
 	$(AM_JOBSERVER)@rm -f test-glyph-fallback$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_glyph_fallback_OBJECTS) $(test_glyph_fallback_LDADD) $(LIBS)
 
+test-gray-text$(EXEEXT): $(test_gray_text_OBJECTS) $(test_gray_text_DEPENDENCIES) $(EXTRA_test_gray_text_DEPENDENCIES) 
+	$(AM_JOBSERVER)@rm -f test-gray-text$(EXEEXT)
+	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_gray_text_OBJECTS) $(test_gray_text_LDADD) $(LIBS)
+
 test-histogram$(EXEEXT): $(test_histogram_OBJECTS) $(test_histogram_DEPENDENCIES) $(EXTRA_test_histogram_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-histogram$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_histogram_OBJECTS) $(test_histogram_LDADD) $(LIBS)
@@ -1491,6 +1501,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-giza-round.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-giza-xw.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-glyph-fallback.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-gray-text.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-histogram.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-image-levels.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-line-cap.Po@am__quote@ # am--include-marker
@@ -2205,6 +2216,13 @@ test-spare-colours.log: test-spare-colours$(EXEEXT)
 	--log-file $$b.log --trs-file $$b.trs \
 	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
 	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test-gray-text.log: test-gray-text$(EXEEXT)
+	@p='test-gray-text$(EXEEXT)'; \
+	b='test-gray-text'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
 test-xw-render-shm.log: test-xw-render-shm$(EXEEXT)
 	@p='test-xw-render-shm$(EXEEXT)'; \
 	b='test-xw-render-shm'; \
@@ -2386,6 +2404,7 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/test-giza-round.Po
 	-rm -f ./$(DEPDIR)/test-giza-xw.Po
 	-rm -f ./$(DEPDIR)/test-glyph-fallback.Po
+	-rm -f ./$(DEPDIR)/test-gray-text.Po
 	-rm -f ./$(DEPDIR)/test-histogram.Po
 	-rm -f ./$(DEPDIR)/test-image-levels.Po
 	-rm -f ./$(DEPDIR)/test-line-cap.Po
@@ -2514,6 +2533,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/test-giza-round.Po
 	-rm -f ./$(DEPDIR)/test-giza-xw.Po
 	-rm -f ./$(DEPDIR)/test-glyph-fallback.Po
+	-rm -f ./$(DEPDIR)/test-gray-text.Po
 	-rm -f ./$(DEPDIR)/test-histogram.Po
 	-rm -f ./$(DEPDIR)/test-image-levels.Po
 	-rm -f ./$(DEPDIR)/test-line-cap.Po
@@ -2602,7 +2622,7 @@ clean-local:
 		test-equal-levels.dir test-drawing-steps.dir \
 		test-line-pieces.dir test-drawing-holes.dir test-drawing-file.dir \
 		test-cpgwedg.dir test-image-levels.dir test-append.dir \
-		test-spare-colours.dir
+		test-spare-colours.dir test-gray-text.dir
 
 # Tell versions [3.59,3.63) of GNU make to not export all variables.
 # Otherwise a system limit (for SysV at least) may be exceeded.
