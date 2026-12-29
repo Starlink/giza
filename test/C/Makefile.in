@@ -137,7 +137,7 @@ am__EXEEXT_2 = test-format-number$(EXEEXT) test-giza-round$(EXEEXT) \
 	test-save-devices$(EXEEXT) test-query-user$(EXEEXT) \
 	test-trim$(EXEEXT) test-cpgshls$(EXEEXT) \
 	test-long-prefix$(EXEEXT) test-pgplot-defaults$(EXEEXT) \
-	$(am__EXEEXT_1)
+	test-write-error$(EXEEXT) $(am__EXEEXT_1)
 @HAVE_CAIRO_XLIB_TRUE@am__EXEEXT_3 = test-cairo-xw$(EXEEXT)
 @HAVE_X11_TRUE@am__EXEEXT_4 = test-XOpenDisplay$(EXEEXT)
 am__EXEEXT_5 = test-arrow$(EXEEXT) test-box$(EXEEXT) \
@@ -335,6 +335,8 @@ test_viewport_clip_OBJECTS = test-viewport-clip.$(OBJEXT)
 test_window_SOURCES = test-window.c
 test_window_OBJECTS = test-window.$(OBJEXT)
 test_window_LDADD = $(LDADD)
+test_write_error_SOURCES = test-write-error.c
+test_write_error_OBJECTS = test-write-error.$(OBJEXT)
 test_xw_render_shm_SOURCES = test-xw-render-shm.c
 test_xw_render_shm_OBJECTS = test-xw-render-shm.$(OBJEXT)
 am__DEPENDENCIES_1 =
@@ -417,6 +419,7 @@ test_unicode_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_vector_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_viewport_clip_DEPENDENCIES = $(LDADD) $(am__DEPENDENCIES_1)
 test_window_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
+test_write_error_DEPENDENCIES = $(CPGPLOT_LDADD)
 test_xw_render_shm_DEPENDENCIES = $(LDADD) $(am__DEPENDENCIES_1)
 AM_V_P = $(am__v_P_@AM_V@)
 am__v_P_ = $(am__v_P_@AM_DEFAULT_V@)
@@ -475,6 +478,7 @@ am__depfiles_remade = ./$(DEPDIR)/test-XOpenDisplay.Po \
 	./$(DEPDIR)/test-text-pgplot.Po ./$(DEPDIR)/test-trim.Po \
 	./$(DEPDIR)/test-unicode.Po ./$(DEPDIR)/test-vector.Po \
 	./$(DEPDIR)/test-viewport-clip.Po ./$(DEPDIR)/test-window.Po \
+	./$(DEPDIR)/test-write-error.Po \
 	./$(DEPDIR)/test-xw-render-shm.Po
 am__mv = mv -f
 AM_JOBSERVER_no =
@@ -518,7 +522,7 @@ SOURCES = test-XOpenDisplay.c test-arrow.c test-axis-ends.c \
 	test-select-device.c test-set-line-width.c test-sizes-pgplot.c \
 	test-streamplot.c test-svg.c test-text-pgplot.c test-trim.c \
 	test-unicode.c test-vector.c test-viewport-clip.c \
-	test-window.c test-xw-render-shm.c
+	test-window.c test-write-error.c test-xw-render-shm.c
 DIST_SOURCES = test-XOpenDisplay.c test-arrow.c test-axis-ends.c \
 	test-band.c test-box.c test-box-axes.c test-cairo-device.c \
 	test-cairo-xw.c test-change-page.c test-circle.c \
@@ -541,7 +545,7 @@ DIST_SOURCES = test-XOpenDisplay.c test-arrow.c test-axis-ends.c \
 	test-select-device.c test-set-line-width.c test-sizes-pgplot.c \
 	test-streamplot.c test-svg.c test-text-pgplot.c test-trim.c \
 	test-unicode.c test-vector.c test-viewport-clip.c \
-	test-window.c test-xw-render-shm.c
+	test-window.c test-write-error.c test-xw-render-shm.c
 am__can_run_installinfo = \
   case $$AM_UPDATE_INFO_DIR in \
     n|no|NO) false;; \
@@ -955,7 +959,7 @@ auto_ctests = test-format-number test-giza-round test-glyph-fallback \
 	test-output-files test-colour-limits test-histogram \
 	test-axis-ends test-save-full test-save-devices \
 	test-query-user test-trim test-cpgshls test-long-prefix \
-	test-pgplot-defaults $(am__append_4)
+	test-pgplot-defaults test-write-error $(am__append_4)
 noinst_HEADERS = check.h
 
 # Tests that need an X display (use /xw or "?" which defaults to /xw)
@@ -992,6 +996,7 @@ test_ps_font_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_select_device_LDADD = $(CPGPLOT_LDADD)
 test_sizes_pgplot_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_text_pgplot_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
+test_write_error_LDADD = $(CPGPLOT_LDADD)
 test_cairo_xw_LDADD = $(LDADD) $(CAIRO_LIBS) $(X11_LIBS)
 test_cairo_device_LDADD = $(LDADD) $(CAIRO_LIBS)
 test_mirrored_window_LDADD = $(LDADD) $(CAIRO_LIBS)
@@ -1321,6 +1326,10 @@ test-window$(EXEEXT): $(test_window_OBJECTS) $(test_window_DEPENDENCIES) $(EXTRA
 	$(AM_JOBSERVER)@rm -f test-window$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_window_OBJECTS) $(test_window_LDADD) $(LIBS)
 
+test-write-error$(EXEEXT): $(test_write_error_OBJECTS) $(test_write_error_DEPENDENCIES) $(EXTRA_test_write_error_DEPENDENCIES) 
+	$(AM_JOBSERVER)@rm -f test-write-error$(EXEEXT)
+	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_write_error_OBJECTS) $(test_write_error_LDADD) $(LIBS)
+
 test-xw-render-shm$(EXEEXT): $(test_xw_render_shm_OBJECTS) $(test_xw_render_shm_DEPENDENCIES) $(EXTRA_test_xw_render_shm_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-xw-render-shm$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_xw_render_shm_OBJECTS) $(test_xw_render_shm_LDADD) $(LIBS)
@@ -1402,6 +1411,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-vector.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-viewport-clip.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-window.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-write-error.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-xw-render-shm.Po@am__quote@ # am--include-marker
 
 $(am__depfiles_remade):
@@ -1998,6 +2008,13 @@ test-pgplot-defaults.log: test-pgplot-defaults$(EXEEXT)
 	--log-file $$b.log --trs-file $$b.trs \
 	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
 	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test-write-error.log: test-write-error$(EXEEXT)
+	@p='test-write-error$(EXEEXT)'; \
+	b='test-write-error'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
 test-xw-render-shm.log: test-xw-render-shm$(EXEEXT)
 	@p='test-xw-render-shm$(EXEEXT)'; \
 	b='test-xw-render-shm'; \
@@ -2209,6 +2226,7 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/test-vector.Po
 	-rm -f ./$(DEPDIR)/test-viewport-clip.Po
 	-rm -f ./$(DEPDIR)/test-window.Po
+	-rm -f ./$(DEPDIR)/test-write-error.Po
 	-rm -f ./$(DEPDIR)/test-xw-render-shm.Po
 	-rm -f Makefile
 distclean-am: clean-am distclean-compile distclean-generic \
@@ -2326,6 +2344,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/test-vector.Po
 	-rm -f ./$(DEPDIR)/test-viewport-clip.Po
 	-rm -f ./$(DEPDIR)/test-window.Po
+	-rm -f ./$(DEPDIR)/test-write-error.Po
 	-rm -f ./$(DEPDIR)/test-xw-render-shm.Po
 	-rm -f Makefile
 maintainer-clean-am: distclean-am maintainer-clean-generic
@@ -2369,7 +2388,7 @@ clean-local:
 	-rm -rf test-page-pgplot.dir test-png-pgplot.dir test-sizes-pgplot.dir \
 		test-text-pgplot.dir test-print-colours.dir test-print-render.dir \
 		test-ps-font.dir test-box-axes.dir test-first-text.dir \
-		test-cpgvsiz.dir test-output-files.dir
+		test-cpgvsiz.dir test-output-files.dir test-write-error.dir
 
 # Tell versions [3.59,3.63) of GNU make to not export all variables.
 # Otherwise a system limit (for SysV at least) may be exceeded.
