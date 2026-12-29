@@ -16,10 +16,25 @@
  *
  * It is checked when the device is opened, and written when its last page is
  * complete. Until then a file that is there stays as it is.
+ *
+ * A file that a device adds to is read when that is opened, and once more when it is
+ * closed, as other programs can add to it in the meantime. The new one is written beside it
+ * and then takes its name, so that there is always a complete file. The old one is locked
+ * from when it is read until then.
+ *
+ * Other programs can do the same at any time, also with a file that does not exist yet. So the
+ * name of a file that is added to is only created in order to lock the file, and only removed
+ * by the device that created it, while that has the lock and the file is still empty. Nothing
+ * is created with that name when the device is opened.
  */
+
+#ifdef HAVE_CONFIG_H
+#include "config.h"
+#endif
 
 #include "giza-private.h"
 #include "giza-drawing-file-private.h"
+#include "giza-drivers-private.h"
 #include "giza-io-private.h"
 #include "giza-output-file-private.h"
 #include <errno.h>
@@ -27,6 +42,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef HAVE_FLOCK
+#include <sys/file.h>
+#endif
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -41,6 +59,28 @@ struct giza_output
   int error;                     /* errno of the first failure, or 0 */
   giza_saved_pages_t pages;      /* what is drawn on them, if the file gets a list of that */
 };
+
+/* The file that the current device adds to, while it is closed */
+struct giza_target
+{
+  FILE *file;                    /* the old one, which is locked until this is closed */
+  char *path;                    /* where it is, and not where a link to it is */
+  struct stat info;
+  int is_locked;                 /* its file system has locks */
+  int is_new;                    /* it was created here, so that there is one to lock */
+  int is_kept;                   /* there is something in it, which stays if anything fails */
+  int failed;                    /* something did */
+};
+
+/* Why a file cannot be added to if it is none of the GIZA_SAVED_ errors. An error of the
+ * system is its errno with a minus sign. */
+#define NOT_ORDINARY 100
+
+/* The name of a new file until it takes the place of the old one, as mkstemp needs it */
+#define TEMPORARY_NAME "giza-XXXXXX"
+
+/* The most symbolic links from one to the next that are followed */
+#define MAX_LINKS 32
 
 /* The first file that could not be written, as "name: reason", or an empty
  * string, and the device that it belongs to */
@@ -64,17 +104,23 @@ _giza_working_directory (void)
 
 /**
  * Reports that a file of the current device could not be written. The first
- * such error is kept, as the calls that write files return nothing.
+ * such error is kept, as the calls that write files return nothing. If there is
+ * a file that the device adds to, that is not replaced any more.
  */
 void
 _giza_keep_write_error (const char *name, const char *reason)
 {
-  _giza_error ("giza_close_device", "Error writing output file \"%s\": %s",
-               name, reason);
+  giza_target_t *target = Dev[id].target;
+  const char *kept = target && target->is_kept ? "; the file was not changed" : "";
+
+  if (target)
+    target->failed = 1;
+  _giza_error ("giza_close_device", "Error writing output file \"%s\": %s%s",
+               name, reason, kept);
   if (write_error[0] != '\0')
     return;
 
-  snprintf (write_error, sizeof (write_error), "%s: %s", name, reason);
+  snprintf (write_error, sizeof (write_error), "%s: %s%s", name, reason, kept);
   write_error_device = id;
 }
 
@@ -172,6 +218,16 @@ _giza_can_create (const char *path)
   return 1;
 }
 
+/* Keeps the directory in which the current device is opened, and finds the path of a file that
+ * is to be there */
+static void
+_giza_start_path (const char *name, char *path, size_t size)
+{
+  free (Dev[id].directory);
+  Dev[id].directory = _giza_working_directory ();
+  _giza_output_path (name, path, size);
+}
+
 /**
  * Prepares the current device to write a file, which stays as it is for now.
  *
@@ -184,10 +240,7 @@ _giza_prepare_output_file (const char *name)
   struct stat info;
   int ok;
 
-  free (Dev[id].directory);
-  Dev[id].directory = _giza_working_directory ();
-  _giza_output_path (name, path, sizeof (path));
-
+  _giza_start_path (name, path, sizeof (path));
   if (stat (path, &info) == 0)
     ok = _giza_can_write (path, &info);
   else
@@ -247,6 +300,381 @@ _giza_write_output (void *closure, const unsigned char *data, unsigned int lengt
   else if (fwrite (data, 1, length, output->file) != length)
     output->error = errno ? errno : EIO;
   return output->error ? CAIRO_STATUS_WRITE_ERROR : CAIRO_STATUS_SUCCESS;
+}
+
+/* Replaces the path of a symbolic link by that of the file which it leads to, and that need not
+ * exist. Links to a directory in the path stay. Returns 0, or -1. */
+static int
+_giza_follow_links (char *path, size_t size)
+{
+  int i;
+
+  for (i = 0; i < MAX_LINKS; i++)
+    {
+      char target[GIZA_MAX_PATH];
+      const char *slash = strrchr (path, '/');
+      const ssize_t length = readlink (path, target, sizeof (target));
+      size_t start = 0;
+
+      if (length < 0)
+        /* another type of file, or none */
+        return errno == EINVAL || errno == ENOENT ? 0 : -1;
+
+      /* one that is relative is so to the directory of the link */
+      if (slash && target[0] != '/')
+        start = (size_t) (slash - path) + 1;
+      if (start + (size_t) length >= size)
+        {
+          errno = ENAMETOOLONG;
+          return -1;
+        }
+      memcpy (path + start, target, (size_t) length);
+      path[start + (size_t) length] = '\0';
+    }
+  errno = ELOOP;
+  return -1;
+}
+
+/* Creates a file with a name of its own beside another one, whose path is not that of a symbolic
+ * link. Returns it, open to be written, or -1. */
+static int
+_giza_create_beside (const char *path, char *name, size_t size)
+{
+  const char *slash = strrchr (path, '/');
+  const int length = slash ? (int) (slash - path) + 1 : 0;
+
+  if ((size_t) snprintf (name, size, "%.*s" TEMPORARY_NAME, length, path) >= size)
+    {
+      errno = ENAMETOOLONG;
+      return -1;
+    }
+  return mkstemp (name);
+}
+
+/* Whether a file can take the place of the one with some path, which need not exist. That is not
+ * touched, and no other one is left. */
+static int
+_giza_can_replace (const char *path)
+{
+  char target[GIZA_MAX_PATH], name[GIZA_MAX_PATH];
+  int file;
+
+  snprintf (target, sizeof (target), "%s", path);
+  if (_giza_follow_links (target, sizeof (target)) != 0)
+    return 0;
+  file = _giza_create_beside (target, name, sizeof (name));
+  if (file < 0)
+    return 0;
+  close (file);
+  unlink (name);
+  return 1;
+}
+
+/* Reads the pages of a file that is open. There are none if it has no bytes. Returns 0, or why
+ * nothing can be added to them. */
+static int
+_giza_read_pages (FILE *file, giza_saved_file_t *saved)
+{
+  unsigned char *data = NULL;
+  size_t length = 0, size = 0;
+  struct stat info;
+  int error = 0;
+
+  if (fstat (fileno (file), &info) != 0)
+    return -errno;
+  do
+    {
+      /* one byte more than there should be, to find the end */
+      const size_t larger = length == 0 ? (size_t) info.st_size + 1 : 2 * size;
+      unsigned char *longer = realloc (data, larger);
+
+      if (!longer)
+        error = GIZA_SAVED_NO_MEMORY;
+      else
+        {
+          data = longer;
+          size = larger;
+          length += fread (data + length, 1, size - length, file);
+          if (ferror (file))
+            error = errno ? -errno : -EIO;
+        }
+    }
+  while (!error && length == size);
+
+  if (!error && length > 0)
+    error = _giza_saved_get (Dev[id].type, data, length, saved);
+  free (data);
+
+  /* there is one page in each SVG file */
+  if (!error && saved->npages > 1
+      && (Dev[id].type == GIZA_DEVICE_SVG || Dev[id].type == GIZA_DEVICE_VSVG))
+    {
+      _giza_saved_free (saved);
+      error = GIZA_SAVED_DAMAGED;
+    }
+  return error;
+}
+
+/**
+ * Prepares the current device to add to a file, and reads its pages. There are none if it does
+ * not exist or is empty.
+ *
+ * Returns 0, or -1 with a message if it cannot be added to. The file stays as it is.
+ */
+int
+_giza_prepare_added_file (const char *name, giza_saved_file_t *saved)
+{
+  char path[GIZA_MAX_PATH];
+  struct stat info;
+  const char *reason;
+  int error = 0;
+
+  saved->npages = 0;
+  saved->pages = NULL;
+  _giza_start_path (name, path, sizeof (path));
+  if (stat (path, &info) == 0 && !S_ISREG (info.st_mode))
+    error = NOT_ORDINARY;
+  else
+    {
+      /* another program can have removed it since, if that had created it to lock it */
+      FILE *file = fopen (path, "r+b");
+
+      if ((!file && errno != ENOENT) || !_giza_can_replace (path))
+        error = -errno;
+      else if (file)
+        error = _giza_read_pages (file, saved);
+      if (file)
+        fclose (file);
+    }
+
+  switch (error)
+    {
+    case 0:
+      return 0;
+    case NOT_ORDINARY:
+      reason = "which is not an ordinary file";
+      break;
+    case GIZA_SAVED_FOREIGN:
+      reason = "which has no saved drawing: another program wrote or changed it, or the plot"
+        " was too large to save";
+      break;
+    case GIZA_SAVED_DAMAGED:
+      reason = "whose saved drawing cannot be read";
+      break;
+    case GIZA_SAVED_NEWER:
+      reason = "which was written by a newer version of Giza";
+      break;
+    default:
+      _giza_error ("giza_open_device", "Cannot open output file \"%s\": %s", name,
+                   strerror (error < 0 ? -error : ENOMEM));
+      return -1;
+    }
+  _giza_error ("giza_open_device", "Cannot add to \"%s\", %s. Delete it or give another name",
+               name, reason);
+  return -1;
+}
+
+/* Locks a file until it is closed, which waits for others that have locked it. Returns 0 if
+ * its file system has no locks. */
+static int
+_giza_lock (FILE *file)
+{
+#ifdef HAVE_FLOCK
+  int status;
+
+  do
+    status = flock (fileno (file), LOCK_EX);
+  while (status != 0 && errno == EINTR);
+  return status == 0;
+#else
+  (void) file;
+  return 0;
+#endif
+}
+
+/* Opens and locks the file with some path, and finds out where it is. It is created if there is
+ * none, so that programs which start a file at the same time wait for each other too.
+ *
+ * Returns 0, or why nothing can be added to it. */
+static int
+_giza_lock_target (const char *path, giza_target_t *target)
+{
+  for (;;)
+    {
+      char place[GIZA_MAX_PATH];
+      struct stat there;
+      int file;
+
+      snprintf (place, sizeof (place), "%s", path);
+      target->is_new = 0;
+      target->is_kept = 1;
+      if (_giza_follow_links (place, sizeof (place)) != 0)
+        return -errno;
+      if (stat (place, &there) == 0 && !S_ISREG (there.st_mode))
+        return NOT_ORDINARY;
+
+      file = open (place, O_RDWR | O_NONBLOCK | O_CLOEXEC);
+      if (file < 0 && errno == ENOENT)
+        {
+          target->is_kept = 0;
+          file = open (place, O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC, 0666);
+          if (file < 0 && errno == EEXIST)
+            /* another program was faster */
+            continue;
+          target->is_new = file >= 0;
+        }
+      if (file < 0)
+        return -errno;
+
+      target->file = fdopen (file, "r+b");
+      target->path = strdup (place);
+      if (!target->file || !target->path)
+        {
+          if (!target->file)
+            close (file);
+          return GIZA_SAVED_NO_MEMORY;
+        }
+      target->is_locked = _giza_lock (target->file);
+
+      /* while this waited for the lock another program can have replaced or removed the file */
+      if (fstat (file, &target->info) != 0)
+        return -errno;
+      if (stat (place, &there) == 0)
+        {
+          if (there.st_dev == target->info.st_dev && there.st_ino == target->info.st_ino)
+            {
+              target->is_kept = there.st_size > 0;
+              return 0;
+            }
+        }
+      else if (errno != ENOENT)
+        return -errno;
+
+      fclose (target->file);
+      free (target->path);
+      target->file = NULL;
+      target->path = NULL;
+    }
+}
+
+/**
+ * Closes the file that the current device adds to, whether there is a new one in its place or
+ * not. It is removed if it was only created to be locked and is still there. That needs the lock,
+ * without which another program could give its own file the name at the same moment.
+ */
+void
+_giza_close_target (void)
+{
+  giza_target_t *target = Dev[id].target;
+  struct stat there;
+
+  if (!target)
+    return;
+
+  if (target->is_new && target->is_locked
+      && stat (target->path, &there) == 0 && there.st_size == 0
+      && there.st_dev == target->info.st_dev && there.st_ino == target->info.st_ino)
+    unlink (target->path);
+  if (target->file)
+    fclose (target->file);
+  free (target->path);
+  free (target);
+  Dev[id].target = NULL;
+}
+
+/**
+ * Locks the file that the current device adds to, and reads its pages. There are none if it is
+ * new or empty.
+ *
+ * Returns 0, or -1 if it cannot be added to, which is kept as an error. It is closed then.
+ */
+int
+_giza_open_target (const char *name, giza_saved_file_t *saved)
+{
+  char path[GIZA_MAX_PATH];
+  const char *reason;
+  int error = GIZA_SAVED_NO_MEMORY;
+
+  saved->npages = 0;
+  saved->pages = NULL;
+  _giza_output_path (name, path, sizeof (path));
+  Dev[id].target = calloc (1, sizeof (*Dev[id].target));
+  if (Dev[id].target)
+    error = _giza_lock_target (path, Dev[id].target);
+  if (!error)
+    error = _giza_read_pages (Dev[id].target->file, saved);
+
+  switch (error)
+    {
+    case 0:
+      if (!Dev[id].target->is_locked)
+        _giza_warning ("giza_close_device", "\"%s\" is on a file system without locks, so "
+                       "what another program adds to it at the same time can be lost", name);
+      return 0;
+    case NOT_ORDINARY:
+      reason = "it is not an ordinary file now";
+      break;
+    case GIZA_SAVED_FOREIGN:
+      reason = "it has no saved drawing now, as another program wrote or changed it";
+      break;
+    case GIZA_SAVED_DAMAGED:
+      reason = "its saved drawing cannot be read now";
+      break;
+    case GIZA_SAVED_NEWER:
+      reason = "a newer version of Giza has written it";
+      break;
+    default:
+      reason = strerror (error < 0 ? -error : ENOMEM);
+      break;
+    }
+  _giza_keep_write_error (name, reason);
+  _giza_close_target ();
+  return -1;
+}
+
+/* Gives a new file the permissions of another one. If the user cannot give it the same group,
+ * its own one gets none. */
+static int
+_giza_copy_permissions (int file, const struct stat *info)
+{
+  mode_t mode = info->st_mode & 07777;
+  struct stat now;
+
+  if (fstat (file, &now) != 0)
+    return -1;
+  if (now.st_gid != info->st_gid && fchown (file, (uid_t) -1, info->st_gid) != 0)
+    mode &= ~(mode_t) (S_ISGID | S_IRWXG);
+  return (now.st_mode & 07777) == mode ? 0 : fchmod (file, mode);
+}
+
+/* Waits until a file is on the disk, if its file system can say so */
+static int
+_giza_sync (int file)
+{
+  return fsync (file) == 0 || errno == EINVAL || errno == ENOTSUP || errno == EOPNOTSUPP
+    ? 0 : -1;
+}
+
+/* Writes what was held to a new file, which then takes the place of the one that is added to.
+ * That stays as it is if anything fails. */
+static void
+_giza_replace_target (giza_output_t *output, const giza_target_t *target)
+{
+  char name[GIZA_MAX_PATH];
+  const int created = _giza_create_beside (target->path, name, sizeof (name));
+  FILE *file = created < 0 ? NULL : fdopen (created, "wb");
+  int is_written = file && fwrite (output->held, 1, output->length, file) == output->length
+    && fflush (file) == 0 && _giza_copy_permissions (created, &target->info) == 0
+    && _giza_sync (created) == 0;
+
+  if (!is_written)
+    output->error = errno ? errno : EIO;
+  if ((file ? fclose (file) : created < 0 ? 0 : close (created)) != 0 && is_written)
+    output->error = errno ? errno : EIO;
+  if (!output->error && rename (name, target->path) != 0)
+    output->error = errno;
+  if (output->error && created >= 0)
+    unlink (name);
 }
 
 /* Opens the file, which replaces one that is there, and writes what was held */
@@ -350,14 +778,25 @@ _giza_save_page (void)
     _giza_saved_add_page (&Dev[id].output->pages, &page);
 }
 
-/* Adds the list of what is drawn to the file, all of which is held. It is written without
- * one if this fails. */
-static void
+/* Adds the list of what is drawn to the file, all of which is held. Returns whether that is to
+ * be written. It is without a list if this fails, but not if it would replace a file that is
+ * added to, as nothing could be added any more. */
+static int
 _giza_add_list (giza_output_t *output)
 {
   const int error = _giza_saved_put_pages (Dev[id].type, &output->held, &output->length,
                                            &output->pages);
 
+  if (error && Dev[id].target && Dev[id].target->is_kept)
+    {
+      _giza_keep_write_error (output->name,
+                              error == GIZA_SAVED_FONT_FILE
+                              ? "the plot has text in a font from a file, which cannot be saved"
+                              : error == GIZA_SAVED_TOO_MUCH || error == GIZA_SAVED_NO_MEMORY
+                              ? "the plot would be too large to save"
+                              : "the new file does not have the form that was expected");
+      return 0;
+    }
   if (error)
     _giza_warning ("giza_close_device", "The file \"%s\" has no list of what is drawn, "
                    "without which nothing can be added to it: %s", output->name,
@@ -366,6 +805,7 @@ _giza_add_list (giza_output_t *output)
                    : error == GIZA_SAVED_NO_MEMORY
                    ? cairo_status_to_string (CAIRO_STATUS_NO_MEMORY)
                    : "it does not have the form that was expected");
+  return 1;
 }
 
 /**
@@ -373,23 +813,28 @@ _giza_add_list (giza_output_t *output)
  * writes its file if asked to. If there already is an error, which for
  * PostScript is so if cairo cannot create its temporary file, a file that is
  * there stays as it is. So it does if there is one at the end of a file that gets a list,
- * as cairo has to complete that before it can be written.
+ * as cairo has to complete that before it can be written. One that the device adds to is
+ * replaced only if there has been no error at all.
  */
 void
 _giza_finish_output (cairo_surface_t *surface, int is_written)
 {
   giza_output_t *output = Dev[id].output;
+  const giza_target_t *target = Dev[id].target;
   const int has_list = output->pages.npages > 0;
   cairo_status_t status;
 
   if (has_list)
     cairo_surface_finish (surface);
   if (is_written && !output->error
-      && cairo_surface_status (surface) == CAIRO_STATUS_SUCCESS)
+      && cairo_surface_status (surface) == CAIRO_STATUS_SUCCESS
+      && !(target && target->is_kept && target->failed)
+      && (!has_list || _giza_add_list (output)))
     {
-      if (has_list)
-        _giza_add_list (output);
-      _giza_start_output (output);
+      if (target)
+        _giza_replace_target (output, target);
+      else
+        _giza_start_output (output);
     }
 
   cairo_surface_finish (surface);

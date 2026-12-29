@@ -16,6 +16,7 @@
 #ifndef GIZA_OUTPUT_FILE_PRIVATE_H
 #define GIZA_OUTPUT_FILE_PRIVATE_H
 
+#include "giza-drawing-file-private.h"
 #include <stddef.h>
 
 /* Buffer sizes for the path of a directory, and of a file of a device in it */
@@ -27,6 +28,13 @@ int  _giza_prepare_output_file (const char *name);
 void _giza_output_path (const char *name, char *path, size_t size);
 int  _giza_output_file_exists (const char *name);
 int  _giza_writes_blank_file (const char *name);
+
+/* A file that the current device adds to, whose pages the caller frees. It is read when the
+ * device is opened, and again when it is closed. From then on until _giza_close_target it is
+ * locked, and a surface with its name replaces it when that is finished. */
+int  _giza_prepare_added_file (const char *name, giza_saved_file_t *saved);
+int  _giza_open_target (const char *name, giza_saved_file_t *saved);
+void _giza_close_target (void);
 
 /* What giza_query_device returns for "write error" */
 void _giza_keep_write_error (const char *name, const char *reason);

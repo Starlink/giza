@@ -153,6 +153,16 @@ giza_device_t Dev[GIZA_MAX_DEVICES];
  *  The type may be abbreviated, in any case, and may be followed
  *  by "/append". The file name before it may be quoted.
  *
+ *  With "/append" a PDF or SVG file in PGPLOT's page style is added to. The
+ *  page has the size of the last one in the file, unless that is empty. What
+ *  is drawn is put on that page when the device is closed. The first call to
+ *  giza_change_page does not clear the page, and any later one clears it and
+ *  does not start another page or file. If the file does not exist it is
+ *  created. It is an error if it was not written by giza, or has no list of
+ *  what is drawn for another reason. The old file stays as it is until there
+ *  is a complete new one, and if nothing is drawn. Several programs can add to
+ *  a file at the same time. Other devices ignore "/append".
+ *
  *  For hardcopy devices, the device type can also be recognised
  *  automatically by specifying the filename
  *  e.g: giza_open_device("plot.png","giza")
@@ -568,8 +578,16 @@ giza_change_page (void)
      if (!newpage) return;
   }
 
+  /* the first page of a device that adds to its file is the last one in that */
+  if (Dev[id].page.adds && !Dev[id].page.advanced)
+    {
+      Dev[id].page.advanced = 1;
+      giza_set_panel (1, 1); /* also calls set_viewport */
+      return;
+    }
+
    /* allow resizing of the device if nothing has been drawn */
-  if (!Dev[id].drawn && !Dev[id].resize
+  if (!Dev[id].drawn && !Dev[id].resize && !Dev[id].page.adds
       && !(Dev[id].paint_page && _giza_page_is_drawn ())) {
 
     /* if nothing has changed, safe to redraw/reset the background colour */
@@ -642,6 +660,9 @@ giza_change_page (void)
       _giza_error ("giza_change_page", "No device open");
       return;
     }
+
+  if (Dev[id].page.adds)
+    Dev[id].page.cleared = 1;
 
   /* Only increase pagenumber if there was content */
   if (Dev[id].drawn)

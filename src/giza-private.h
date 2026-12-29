@@ -110,6 +110,7 @@ typedef struct
 typedef void (*giza_callback_t)(double *x, double *y, int *mode);
 
 typedef struct giza_output giza_output_t;
+typedef struct giza_target giza_target_t;
 
 /* A rectangle in the units of the device. Nothing is in it if x1 is not less
  * than x2, or y1 not less than y2. */
@@ -122,7 +123,8 @@ typedef struct
 {
   int type;
   const giza_device_kind_t *kind; /* the name it was opened by; NULL for /cairo */
-  int append;      /* /APPEND was given; file devices ignore it */
+  int append;      /* /APPEND was given: PDF and SVG files in PGPLOT's page style are added
+                    * to (page.adds), and other devices ignore it */
   int width;
   int height;
   double deviceUnitsPermm;
@@ -187,12 +189,15 @@ typedef struct
   cairo_surface_t *surface;
   giza_output_t *output;  /* giza-output-file.c; how surface, or the one in file, is
                            * written, or NULL if cairo opens the file itself */
+  giza_target_t *target;  /* giza-output-file.c; the old file that is added to, while it is
+                           * read and replaced, or NULL */
   giza_page_t page;
   /* set if surface is one of PGPLOT's pages: puts it in its file */
   void (*paint_page) (void);
   /* giza-drawing-private.h; what is drawn on the page, if page.listed is set.
    * Until the page is complete surface is then only used to measure text. */
   struct giza_drawing *drawing;
+  giza_ended_page_t ended;
   cairo_surface_t *file;  /* the file's surface, or NULL between files */
   char *directory;        /* where the device was opened, for the names of its files;
                            * NULL if they are used as they are */

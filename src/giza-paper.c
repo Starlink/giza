@@ -44,6 +44,7 @@ void
 giza_set_paper_size (int units, double width, double height)
 {
   giza_kept_t kept;
+  int keeps_size, new_width, new_height;
 
   if (!_giza_check_device_ready ("giza_set_paper_size"))
     return;
@@ -63,9 +64,19 @@ giza_set_paper_size (int units, double width, double height)
   if (Dev[id].paint_page)
     _giza_get_kept (&kept);
 
-  _giza_get_specified_size(width, height, units,
-                           &Dev[id].width, &Dev[id].height);
-  
+  _giza_get_specified_size(width, height, units, &new_width, &new_height);
+
+  /* A device that adds to a page has no other one for the new size */
+  keeps_size = Dev[id].paint_page && _giza_page_keeps_size ();
+  if (!keeps_size)
+    {
+      Dev[id].width = new_width;
+      Dev[id].height = new_height;
+    }
+  else if (new_width != Dev[id].width || new_height != Dev[id].height)
+    _giza_warning ("giza_set_paper_size",
+                   "The page keeps its size, as the plot is added to what is on it");
+
   /* reset panel size after paper size change */
   Dev[id].panelwidth  = Dev[id].width/Dev[id].nx;
   Dev[id].panelheight = Dev[id].height/Dev[id].ny;
@@ -74,7 +85,7 @@ giza_set_paper_size (int units, double width, double height)
 
   /* On one of PGPLOT's pages what has been drawn is complete, as in grsets.f,
    * and a new page of the new size starts here */
-  if (Dev[id].paint_page)
+  if (Dev[id].paint_page && !keeps_size)
     _giza_change_paged_device ();
 
   /* already change the coordinate transform */

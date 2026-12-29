@@ -201,6 +201,10 @@ AC_ARG_ENABLE([pgplot-pages],
 AS_IF([test "x$enable_pgplot_pages" != "xno"],
     [AC_DEFINE([GIZA_PGPLOT_PAGES],[1],[Use PGPLOT's page style by default])])
 
+# --- files that a device adds to ---
+# without flock two programs that add to a file at the same time can lose what one of them draws
+AC_CHECK_FUNCS([flock])
+
 AC_CONFIG_FILES([
  Makefile
  src/Makefile

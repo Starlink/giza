@@ -25,6 +25,10 @@
  * PGPLOT's pndriv.c. There a pixel holds a color number, and the color of the
  * background is looked up when the file is written. Here the image is clear
  * where nothing or color 0 has been drawn, and color 0 is put under it then.
+ *
+ * A device for a PDF or SVG file that is opened with /APPEND has one page, on which the steps
+ * of this device are. When it is closed they are put after those of the last page in the file,
+ * and all pages of that are painted again.
  */
 
 #ifdef HAVE_CONFIG_H
@@ -32,7 +36,7 @@
 #endif
 
 #include "giza-private.h"
-#include "giza-drawing-private.h"
+#include "giza-drawing-file-private.h"
 #include "giza-drivers-private.h"
 #include "giza-io-private.h"
 #include "giza-output-file-private.h"
@@ -584,6 +588,9 @@ _giza_new_drawing (void)
   /* without memory for a list the page is drawn on the surface */
   if (page->listed)
     Dev[id].drawing = _giza_drawing_create (page->holes);
+  /* but cannot be added to one in a file */
+  if (page->adds && !Dev[id].drawing)
+    _giza_keep_page_error (CAIRO_STATUS_NO_MEMORY);
   _giza_clip_reset ();
   page->erased = 0;
   page->in_parts = 0;
@@ -696,6 +703,50 @@ _giza_paint_page (void)
     }
 }
 
+/* Whether a page in a file has nothing to show, also if it was drawn on and then erased */
+static int
+_giza_has_nothing (const giza_drawing_t *drawing)
+{
+  int i;
+
+  for (i = 0; i < drawing->nsteps; i++)
+    if (!_giza_is_blank_clear (&drawing->steps[i]))
+      return 0;
+  return 1;
+}
+
+/* Prepares the current device to add to a file. The page gets the size of the last one in that,
+ * unless there is nothing on it. Returns 0, or -1 if the file cannot be added to. */
+static int
+_giza_start_adding (const char *name)
+{
+  giza_page_t *page = &Dev[id].page;
+  giza_saved_file_t saved;
+
+  if (_giza_prepare_added_file (name, &saved) != 0)
+    return -1;
+  if (saved.npages > 0 && !_giza_has_nothing (saved.pages[saved.npages - 1].drawing))
+    {
+      page->width = page->default_width = saved.pages[saved.npages - 1].width;
+      page->height = page->default_height = saved.pages[saved.npages - 1].height;
+      page->continued = 1;
+    }
+  _giza_saved_free (&saved);
+  return 0;
+}
+
+/**
+ * Whether the size of the current page cannot be changed. That is so if the device adds to its
+ * file, and there is something on the page.
+ */
+int
+_giza_page_keeps_size (void)
+{
+  const giza_page_t *page = &Dev[id].page;
+
+  return page->adds && ((page->continued && !page->cleared) || _giza_page_is_drawn ());
+}
+
 /**
  * Opens the current device with one of PGPLOT's pages. Its file is checked here,
  * and gets a surface when a page is complete, as the size can be set until then.
@@ -710,7 +761,17 @@ _giza_open_paged_device (const char *extension, double width, double height,
   char name[GIZA_MAX_PAGE_NAME];
   cairo_status_t status;
 
+  if (!Dev[id].named)
+    snprintf (Dev[id].extension, sizeof (Dev[id].extension), "%s", extension);
+  _giza_paged_device_name (name, sizeof (name));
+
   _giza_page_init (page, Dev[id].kind, width, height, units);
+  if (Dev[id].append && page->holes)
+    {
+      if (_giza_start_adding (name) != 0)
+        return -1;
+      page->adds = 1;
+    }
   Dev[id].width = _giza_nint (page->width * page->units_per_inch);
   Dev[id].height = _giza_nint (page->height * page->units_per_inch);
   Dev[id].deviceUnitsPermm = page->units_per_inch / MM_PER_INCH;
@@ -727,11 +788,7 @@ _giza_open_paged_device (const char *extension, double width, double height,
       return -1;
     }
 
-  if (!Dev[id].named)
-    snprintf (Dev[id].extension, sizeof (Dev[id].extension), "%s", extension);
-  _giza_paged_device_name (name, sizeof (name));
-
-  if (_giza_prepare_output_file (name) != 0)
+  if (!page->adds && _giza_prepare_output_file (name) != 0)
     {
       _giza_discard_drawing ();
       return -1;
@@ -742,6 +799,22 @@ _giza_open_paged_device (const char *extension, double width, double height,
   return 0;
 }
 
+/* Puts the current page aside if there is something on it, in place of an earlier one */
+static void
+_giza_put_page_aside (void)
+{
+  giza_ended_page_t *ended = &Dev[id].ended;
+
+  if (!Dev[id].drawing || !_giza_page_is_drawn ())
+    return;
+  _giza_drawing_destroy (ended->drawing);
+  ended->drawing = Dev[id].drawing;
+  ended->width = Dev[id].page.width;
+  ended->height = Dev[id].page.height;
+  ended->cleared = Dev[id].page.cleared;
+  Dev[id].drawing = NULL;
+}
+
 /**
  * Ends the current page and starts one of the device's current size, with a
  * new cairo context. As in PGPLOT, a page with nothing on it is not output.
@@ -749,7 +822,9 @@ _giza_open_paged_device (const char *extension, double width, double height,
 void
 _giza_change_paged_device (void)
 {
-  if (_giza_page_is_drawn ())
+  if (Dev[id].page.adds)
+    _giza_put_page_aside ();
+  else if (_giza_page_is_drawn ())
     _giza_paint_page ();
   _giza_new_drawing ();
 }
@@ -786,6 +861,100 @@ _giza_finish_page_file (int page_number)
   Dev[id].file = NULL;
 }
 
+/* Puts the steps of a page after those of another one, which is made large enough for both.
+ * The added one has none then. */
+static void
+_giza_join_pages (giza_saved_page_t *page, giza_saved_page_t *added)
+{
+  giza_drawing_t *to = page->drawing, *from = added->drawing;
+  int i;
+
+  if (to->status == CAIRO_STATUS_SUCCESS)
+    to->status = from->status;
+  for (i = 0; i < from->nsteps; i++)
+    if (!_giza_drawing_add (to, from->steps[i]))
+      to->status = CAIRO_STATUS_NO_MEMORY;
+  from->nsteps = 0;
+  to->hole_removed = to->hole_removed || from->hole_removed;
+  page->width = MAX (page->width, added->width);
+  page->height = MAX (page->height, added->height);
+}
+
+/* Paints a page with some steps on the file in place of the current one */
+static void
+_giza_paint_saved_page (giza_saved_page_t *page)
+{
+  _giza_free_drawing ();
+  Dev[id].surface = NULL;
+  Dev[id].drawing = page->drawing;
+  page->drawing = NULL;
+  Dev[id].page.width = page->width;
+  Dev[id].page.height = page->height;
+  _giza_paint_page ();
+}
+
+/* Adds what was drawn on the current device to the last page of its file, or writes a new file
+ * if there is none. The file stays as it is if nothing was drawn. */
+static void
+_giza_add_to_file (void)
+{
+  giza_ended_page_t *ended = &Dev[id].ended;
+  giza_saved_page_t added = { Dev[id].page.width, Dev[id].page.height, Dev[id].drawing };
+  giza_saved_file_t saved;
+  char name[GIZA_MAX_PAGE_NAME];
+  int is_drawn = _giza_page_is_drawn (), cleared = Dev[id].page.cleared, i;
+
+  _giza_paged_device_name (name, sizeof (name));
+  if (!is_drawn && ended->drawing)
+    {
+      _giza_drawing_destroy (added.drawing);
+      added.width = ended->width;
+      added.height = ended->height;
+      added.drawing = ended->drawing;
+      cleared = ended->cleared;
+      ended->drawing = NULL;
+      is_drawn = 1;
+    }
+  Dev[id].drawing = NULL;
+
+  /* without a list the error has been reported */
+  if (added.drawing
+      && (is_drawn || (_giza_writes_blank_file (name) && !_giza_output_file_exists (name)))
+      && _giza_open_target (name, &saved) == 0)
+    {
+      giza_saved_page_t *last = saved.npages > 0 ? &saved.pages[saved.npages - 1] : NULL;
+      cairo_status_t status = CAIRO_STATUS_SUCCESS;
+
+      if (last && is_drawn)
+        {
+          if (cleared || _giza_has_nothing (last->drawing))
+            {
+              const giza_saved_page_t old = *last;
+
+              *last = added;
+              added = old;
+            }
+          else
+            _giza_join_pages (last, &added);
+          status = last->drawing->status;
+        }
+
+      if (status != CAIRO_STATUS_SUCCESS)
+        _giza_keep_page_error (status);
+      else if (!last)
+        _giza_paint_saved_page (&added);
+      else if (is_drawn)
+        for (i = 0; i < saved.npages; i++)
+          _giza_paint_saved_page (&saved.pages[i]);
+      _giza_finish_page_file (1);
+      _giza_close_target ();
+      _giza_saved_free (&saved);
+    }
+  _giza_drawing_destroy (added.drawing);
+  _giza_drawing_destroy (ended->drawing);
+  ended->drawing = NULL;
+}
+
 /**
  * Ends the last page of the current device, whose context has been destroyed.
  * If there is nothing on any page, its file has one blank page or is not written.
@@ -796,7 +965,9 @@ _giza_end_paged_device (void)
   char name[GIZA_MAX_PAGE_NAME];
 
   _giza_paged_device_name (name, sizeof (name));
-  if (_giza_page_is_drawn ()
+  if (Dev[id].page.adds)
+    _giza_add_to_file ();
+  else if (_giza_page_is_drawn ()
       || (Dev[id].pages == 0 && _giza_writes_blank_file (name)))
     _giza_paint_page ();
   _giza_free_drawing ();

@@ -37,6 +37,12 @@ typedef struct {
   int rotated;                       /* landscape PostScript */
   int full_bbox;                     /* PGPLOT_PS_BBOX=MAX */
   int gray;                          /* PS and VPS, unless PGPLOT_PS_COLOR is set */
+  /* PDF and SVG with /APPEND: what is drawn is added to the last page of the file when the
+   * device is closed. The rest is only set with this. */
+  int adds;
+  int continued;                     /* there was something on that page when it was opened */
+  int advanced;                      /* PGPAGE was called, and clears the page the next time */
+  int cleared;                       /* it did so: what the file has on that page goes */
 } giza_page_t;
 
 /* The resolution of a recording. Cairo measures what is on a recording in
@@ -50,6 +56,14 @@ typedef struct {
 #define GIZA_MAX_PAGE_NAME (GIZA_MAX_DEVSTRING + GIZA_MAX_EXTENSION + 16)
 
 struct giza_drawing;   /* the list of steps, in giza-drawing-private.h */
+
+/* The last page with something on it that PGPAGE has ended on a device with /APPEND. The file
+ * gets this one if nothing is drawn on the page after it. */
+typedef struct {
+  struct giza_drawing *drawing;      /* NULL if there is none */
+  double width, height;              /* inches */
+  int cleared;                       /* as in giza_page_t */
+} giza_ended_page_t;
 
 /* The page, and a drawing of it. All but the first two and the last are only
  * for one that is recorded. */
@@ -73,6 +87,7 @@ void _giza_end_paged_device (void);
 void _giza_next_page_filename (char *out, int len);
 void _giza_finish_page_file (int page_number);
 int _giza_page_is_drawn (void);
+int _giza_page_keeps_size (void);
 void _giza_keep_page_error (cairo_status_t status);
 void _giza_default_page_size (double *width, double *height); /* inches */
 
