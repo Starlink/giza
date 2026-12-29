@@ -140,7 +140,8 @@ am__EXEEXT_2 = test-format-number$(EXEEXT) test-giza-round$(EXEEXT) \
 	test-write-error$(EXEEXT) test-equal-levels$(EXEEXT) \
 	test-drawing-steps$(EXEEXT) test-line-pieces$(EXEEXT) \
 	test-drawing-holes$(EXEEXT) test-drawing-file$(EXEEXT) \
-	test-cpgwedg$(EXEEXT) $(am__EXEEXT_1)
+	test-cpgwedg$(EXEEXT) test-image-levels$(EXEEXT) \
+	$(am__EXEEXT_1)
 @HAVE_CAIRO_XLIB_TRUE@am__EXEEXT_3 = test-cairo-xw$(EXEEXT)
 @HAVE_X11_TRUE@am__EXEEXT_4 = test-XOpenDisplay$(EXEEXT)
 am__EXEEXT_5 = test-arrow$(EXEEXT) test-box$(EXEEXT) \
@@ -254,6 +255,8 @@ test_glyph_fallback_LDADD = $(LDADD)
 test_histogram_SOURCES = test-histogram.c
 test_histogram_OBJECTS = test-histogram.$(OBJEXT)
 test_histogram_LDADD = $(LDADD)
+test_image_levels_SOURCES = test-image-levels.c
+test_image_levels_OBJECTS = test-image-levels.$(OBJEXT)
 test_line_cap_SOURCES = test-line-cap.c
 test_line_cap_OBJECTS = test-line-cap.$(OBJEXT)
 test_line_cap_LDADD = $(LDADD)
@@ -400,6 +403,8 @@ test_giza_xw_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_glyph_fallback_DEPENDENCIES = ../../src/libgiza.la \
 	$(am__append_1)
 test_histogram_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
+test_image_levels_DEPENDENCIES = $(CPGPLOT_LDADD) \
+	$(am__DEPENDENCIES_1)
 test_line_cap_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_line_pieces_DEPENDENCIES = $(CPGPLOT_LDADD) $(am__DEPENDENCIES_1)
 test_line_style_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
@@ -484,9 +489,9 @@ am__depfiles_remade = ./$(DEPDIR)/test-XOpenDisplay.Po \
 	./$(DEPDIR)/test-format-number.Po \
 	./$(DEPDIR)/test-giza-round.Po ./$(DEPDIR)/test-giza-xw.Po \
 	./$(DEPDIR)/test-glyph-fallback.Po \
-	./$(DEPDIR)/test-histogram.Po ./$(DEPDIR)/test-line-cap.Po \
-	./$(DEPDIR)/test-line-pieces.Po ./$(DEPDIR)/test-line-style.Po \
-	./$(DEPDIR)/test-long-prefix.Po \
+	./$(DEPDIR)/test-histogram.Po ./$(DEPDIR)/test-image-levels.Po \
+	./$(DEPDIR)/test-line-cap.Po ./$(DEPDIR)/test-line-pieces.Po \
+	./$(DEPDIR)/test-line-style.Po ./$(DEPDIR)/test-long-prefix.Po \
 	./$(DEPDIR)/test-mirrored-window.Po \
 	./$(DEPDIR)/test-no-window-device.Po \
 	./$(DEPDIR)/test-openclose.Po ./$(DEPDIR)/test-output-files.Po \
@@ -541,19 +546,20 @@ SOURCES = test-XOpenDisplay.c test-arrow.c test-axis-ends.c \
 	test-drawing-steps.c test-environment.c test-equal-levels.c \
 	test-error-bars.c test-first-text.c test-format-number.c \
 	test-giza-round.c test-giza-xw.c test-glyph-fallback.c \
-	test-histogram.c test-line-cap.c test-line-pieces.c \
-	test-line-style.c test-long-prefix.c test-mirrored-window.c \
-	test-no-window-device.c test-openclose.c test-output-files.c \
-	test-page-pgplot.c test-page-semantics.c test-pdf.c \
-	test-pggray.c test-pgplot-defaults.c test-png.c \
-	test-png-pgplot.c test-points.c test-print-colours.c \
-	test-print-render.c test-ps-font.c test-qtext.c \
-	test-qtext-extent.c test-query-user.c test-rectangle.c \
-	test-render.c test-save-devices.c test-save-full.c \
-	test-select-device.c test-set-line-width.c test-sizes-pgplot.c \
-	test-streamplot.c test-svg.c test-text-pgplot.c test-trim.c \
-	test-unicode.c test-vector.c test-viewport-clip.c \
-	test-window.c test-write-error.c test-xw-render-shm.c
+	test-histogram.c test-image-levels.c test-line-cap.c \
+	test-line-pieces.c test-line-style.c test-long-prefix.c \
+	test-mirrored-window.c test-no-window-device.c \
+	test-openclose.c test-output-files.c test-page-pgplot.c \
+	test-page-semantics.c test-pdf.c test-pggray.c \
+	test-pgplot-defaults.c test-png.c test-png-pgplot.c \
+	test-points.c test-print-colours.c test-print-render.c \
+	test-ps-font.c test-qtext.c test-qtext-extent.c \
+	test-query-user.c test-rectangle.c test-render.c \
+	test-save-devices.c test-save-full.c test-select-device.c \
+	test-set-line-width.c test-sizes-pgplot.c test-streamplot.c \
+	test-svg.c test-text-pgplot.c test-trim.c test-unicode.c \
+	test-vector.c test-viewport-clip.c test-window.c \
+	test-write-error.c test-xw-render-shm.c
 DIST_SOURCES = test-XOpenDisplay.c test-arrow.c test-axis-ends.c \
 	test-band.c test-box.c test-box-axes.c test-cairo-device.c \
 	test-cairo-xw.c test-change-page.c test-circle.c \
@@ -566,19 +572,20 @@ DIST_SOURCES = test-XOpenDisplay.c test-arrow.c test-axis-ends.c \
 	test-drawing-steps.c test-environment.c test-equal-levels.c \
 	test-error-bars.c test-first-text.c test-format-number.c \
 	test-giza-round.c test-giza-xw.c test-glyph-fallback.c \
-	test-histogram.c test-line-cap.c test-line-pieces.c \
-	test-line-style.c test-long-prefix.c test-mirrored-window.c \
-	test-no-window-device.c test-openclose.c test-output-files.c \
-	test-page-pgplot.c test-page-semantics.c test-pdf.c \
-	test-pggray.c test-pgplot-defaults.c test-png.c \
-	test-png-pgplot.c test-points.c test-print-colours.c \
-	test-print-render.c test-ps-font.c test-qtext.c \
-	test-qtext-extent.c test-query-user.c test-rectangle.c \
-	test-render.c test-save-devices.c test-save-full.c \
-	test-select-device.c test-set-line-width.c test-sizes-pgplot.c \
-	test-streamplot.c test-svg.c test-text-pgplot.c test-trim.c \
-	test-unicode.c test-vector.c test-viewport-clip.c \
-	test-window.c test-write-error.c test-xw-render-shm.c
+	test-histogram.c test-image-levels.c test-line-cap.c \
+	test-line-pieces.c test-line-style.c test-long-prefix.c \
+	test-mirrored-window.c test-no-window-device.c \
+	test-openclose.c test-output-files.c test-page-pgplot.c \
+	test-page-semantics.c test-pdf.c test-pggray.c \
+	test-pgplot-defaults.c test-png.c test-png-pgplot.c \
+	test-points.c test-print-colours.c test-print-render.c \
+	test-ps-font.c test-qtext.c test-qtext-extent.c \
+	test-query-user.c test-rectangle.c test-render.c \
+	test-save-devices.c test-save-full.c test-select-device.c \
+	test-set-line-width.c test-sizes-pgplot.c test-streamplot.c \
+	test-svg.c test-text-pgplot.c test-trim.c test-unicode.c \
+	test-vector.c test-viewport-clip.c test-window.c \
+	test-write-error.c test-xw-render-shm.c
 am__can_run_installinfo = \
   case $$AM_UPDATE_INFO_DIR in \
     n|no|NO) false;; \
@@ -994,7 +1001,8 @@ auto_ctests = test-format-number test-giza-round test-glyph-fallback \
 	test-query-user test-trim test-cpgshls test-long-prefix \
 	test-pgplot-defaults test-write-error test-equal-levels \
 	test-drawing-steps test-line-pieces test-drawing-holes \
-	test-drawing-file test-cpgwedg $(am__append_4)
+	test-drawing-file test-cpgwedg test-image-levels \
+	$(am__append_4)
 noinst_HEADERS = check.h
 
 # Tests that need an X display (use /xw or "?" which defaults to /xw)
@@ -1022,6 +1030,7 @@ test_drawing_file_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_drawing_holes_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_drawing_steps_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_equal_levels_LDADD = $(CPGPLOT_LDADD)
+test_image_levels_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_line_pieces_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_cpgvsiz_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_first_text_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
@@ -1243,6 +1252,10 @@ test-histogram$(EXEEXT): $(test_histogram_OBJECTS) $(test_histogram_DEPENDENCIES
 	$(AM_JOBSERVER)@rm -f test-histogram$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_histogram_OBJECTS) $(test_histogram_LDADD) $(LIBS)
 
+test-image-levels$(EXEEXT): $(test_image_levels_OBJECTS) $(test_image_levels_DEPENDENCIES) $(EXTRA_test_image_levels_DEPENDENCIES) 
+	$(AM_JOBSERVER)@rm -f test-image-levels$(EXEEXT)
+	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_image_levels_OBJECTS) $(test_image_levels_LDADD) $(LIBS)
+
 test-line-cap$(EXEEXT): $(test_line_cap_OBJECTS) $(test_line_cap_DEPENDENCIES) $(EXTRA_test_line_cap_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-line-cap$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_line_cap_OBJECTS) $(test_line_cap_LDADD) $(LIBS)
@@ -1445,6 +1458,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-giza-xw.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-glyph-fallback.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-histogram.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-image-levels.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-line-cap.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-line-pieces.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-line-style.Po@am__quote@ # am--include-marker
@@ -2128,6 +2142,13 @@ test-cpgwedg.log: test-cpgwedg$(EXEEXT)
 	--log-file $$b.log --trs-file $$b.trs \
 	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
 	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test-image-levels.log: test-image-levels$(EXEEXT)
+	@p='test-image-levels$(EXEEXT)'; \
+	b='test-image-levels'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
 test-xw-render-shm.log: test-xw-render-shm$(EXEEXT)
 	@p='test-xw-render-shm$(EXEEXT)'; \
 	b='test-xw-render-shm'; \
@@ -2308,6 +2329,7 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/test-giza-xw.Po
 	-rm -f ./$(DEPDIR)/test-glyph-fallback.Po
 	-rm -f ./$(DEPDIR)/test-histogram.Po
+	-rm -f ./$(DEPDIR)/test-image-levels.Po
 	-rm -f ./$(DEPDIR)/test-line-cap.Po
 	-rm -f ./$(DEPDIR)/test-line-pieces.Po
 	-rm -f ./$(DEPDIR)/test-line-style.Po
@@ -2432,6 +2454,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/test-giza-xw.Po
 	-rm -f ./$(DEPDIR)/test-glyph-fallback.Po
 	-rm -f ./$(DEPDIR)/test-histogram.Po
+	-rm -f ./$(DEPDIR)/test-image-levels.Po
 	-rm -f ./$(DEPDIR)/test-line-cap.Po
 	-rm -f ./$(DEPDIR)/test-line-pieces.Po
 	-rm -f ./$(DEPDIR)/test-line-style.Po
@@ -2516,7 +2539,7 @@ clean-local:
 		test-cpgvsiz.dir test-output-files.dir test-write-error.dir \
 		test-equal-levels.dir test-drawing-steps.dir \
 		test-line-pieces.dir test-drawing-holes.dir test-drawing-file.dir \
-		test-cpgwedg.dir
+		test-cpgwedg.dir test-image-levels.dir
 
 # Tell versions [3.59,3.63) of GNU make to not export all variables.
 # Otherwise a system limit (for SysV at least) may be exceeded.
