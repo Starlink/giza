@@ -21,9 +21,9 @@
 typedef struct
 {
   const char *next; /* what has not been read */
-  char text[8];     /* the last token as giza-scanner.l gives it: a character in
+  char text[12];    /* the last token as giza-scanner.l gives it: a character in
                      * UTF-8, the letter of a font or of a Greek letter, or the
-                     * number of a symbol */
+                     * number of a symbol, with room for any int */
 } giza_pgplot_reader_t;
 
 /* Whether text is read by these rules: on the current device, or if that is not
