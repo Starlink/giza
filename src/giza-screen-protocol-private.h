@@ -18,6 +18,7 @@
 #ifndef GIZA_SCREEN_PROTOCOL_PRIVATE_H
 #define GIZA_SCREEN_PROTOCOL_PRIVATE_H
 
+#include "giza-band-private.h"
 #include "giza-drawing-file-private.h"
 #include <stddef.h>
 #include <stdint.h>
@@ -34,7 +35,7 @@
 
 /* A message is its type, the number of bytes of its contents, both 32 bits with the lowest
  * byte first, and its contents. A program sends HELLO first and waits for an answer to each
- * message but STEPS. One connection is one open device.
+ * message but STEPS and CANCEL. One connection is one open device.
  *
  * HELLO, WELCOME, STOP, DONE and FAILED are the same in every version, so that a program of
  * another version can be stopped. */
@@ -43,7 +44,7 @@ typedef enum {
   GIZA_MESSAGE_OPEN,         /* giza_screen_request_t: opens or finds a window */
   GIZA_MESSAGE_STEPS,        /* a list of one page, which is added */
   GIZA_MESSAGE_PAGE,         /* width, height: clears the window, and gives it that page */
-  GIZA_MESSAGE_CURSOR,       /* refused, as a window has no cursor */
+  GIZA_MESSAGE_CURSOR,       /* giza_cursor_request_t: KEY comes when the user has done something */
   GIZA_MESSAGE_CLOSE,        /* answered when all steps are painted */
   GIZA_MESSAGE_MAKE,         /* giza_screen_make_t: an error if there is such a window */
   GIZA_MESSAGE_DESTROY,      /* name */
@@ -51,10 +52,11 @@ typedef enum {
   GIZA_MESSAGE_STOP,         /* answered when another window program can start */
   GIZA_MESSAGE_PICTURE,      /* for tests: name, or "" for that of the connection */
   GIZA_MESSAGE_EVENT,        /* for tests: giza_screen_event_t */
+  GIZA_MESSAGE_CANCEL,       /* KEY comes at once, if it has not come yet */
   GIZA_MESSAGE_WELCOME = 101,   /* version */
   GIZA_MESSAGE_OPENED,       /* giza_screen_page_t */
   GIZA_MESSAGE_DONE,
-  GIZA_MESSAGE_KEY,
+  GIZA_MESSAGE_KEY,          /* giza_screen_key_t */
   GIZA_MESSAGE_NAMES,        /* giza_screen_name_t for each window */
   GIZA_MESSAGE_PNG,          /* the painted picture as a file */
   GIZA_MESSAGE_FAILED        /* a sentence for the user, and a byte that is 1 if the connection
@@ -96,7 +98,21 @@ typedef struct {
   char name[GIZA_MAX_DEVSTRING];
   int is_private;
   int is_hidden;                      /* the user has closed it, and it has its drawing */
+  int nwaiting;                       /* the programs that wait for its cursor */
 } giza_screen_name_t;
+
+/* What a program waits for. All places are in units of the page. */
+typedef struct {
+  giza_band_shape_t shape;            /* without its size, which is that of the page */
+  int has_position;                   /* the cursor starts at (x, y), and not where it is */
+  double x, y;
+  int only_clicks;                    /* there is no band, and a key is not an answer */
+} giza_cursor_request_t;
+
+typedef struct {
+  double x, y;                        /* where the cursor is */
+  int key;                            /* a character, or 0 if there is no cursor any more */
+} giza_screen_key_t;
 
 typedef enum {
   GIZA_EVENT_KEY = 1,
@@ -109,7 +125,9 @@ typedef enum {
 typedef struct {
   char name[GIZA_MAX_DEVSTRING];      /* of the window, or "" for that of the connection */
   giza_screen_event_kind_t kind;
-  int code;                           /* of the key, or the number of the button */
+  int code;                           /* SDL's of the key, or the number of the button */
+  int modifiers;                      /* SDL's of the keys that are held */
+  char text[8];                       /* what the key writes, or "" */
   double x, y;                        /* where the pointer is in the window */
   int width, height;                  /* the new size of the window */
   int is_queued;                      /* it waits for the user's turn, and is answered before */
@@ -127,6 +145,11 @@ void _giza_put_screen_make (giza_bytes_t *bytes, const giza_screen_make_t *make)
 void _giza_read_screen_make (giza_reader_t *reader, giza_screen_make_t *make);
 void _giza_put_screen_name (giza_bytes_t *bytes, const giza_screen_name_t *name);
 void _giza_read_screen_name (giza_reader_t *reader, giza_screen_name_t *name);
+void _giza_put_cursor_request (giza_bytes_t *bytes, const giza_cursor_request_t *request);
+void _giza_read_cursor_request (giza_reader_t *reader, giza_cursor_request_t *request);
+void _giza_free_cursor_request (giza_cursor_request_t *request);    /* after it was read */
+void _giza_put_screen_key (giza_bytes_t *bytes, const giza_screen_key_t *key);
+void _giza_read_screen_key (giza_reader_t *reader, giza_screen_key_t *key);
 void _giza_put_screen_event (giza_bytes_t *bytes, const giza_screen_event_t *event);
 void _giza_read_screen_event (giza_reader_t *reader, giza_screen_event_t *event);
 

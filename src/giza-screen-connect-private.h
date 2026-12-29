@@ -31,6 +31,11 @@ int  _giza_screen_send (giza_screen_t *screen, const giza_drawing_t *steps,
                         double width, double height);             /* inches */
 #define GIZA_SCREEN_TOO_MUCH 2      /* not sent, as it could take too much to draw them */
 int  _giza_screen_change_page (giza_screen_t *screen, int width, int height);
+/* These wait for the user. They return GIZA_SCREEN_CLOSED if the user has closed the window. */
+int  _giza_screen_cursor (giza_screen_t *screen, const giza_cursor_request_t *request,
+                          double *x, double *y, char *ch);
+int  _giza_screen_click (giza_screen_t *screen, int fd, char *ch);    /* or for fd: 0 in ch */
+#define GIZA_SCREEN_CLOSED 3        /* there is no reason to be reported */
 int  _giza_screen_close (giza_screen_t *screen);      /* waits until all is painted */
 const char *_giza_screen_error (void);
 int  _giza_screen_directory (char *path, size_t size);   /* creates it, for its user only */
@@ -40,6 +45,10 @@ int  _giza_screen_directory (char *path, size_t size);   /* creates it, for its 
 /* The socket for a window that has a program of its own, or with NULL that of the window
  * program for this display. Other files of the window program have its name and one of these. */
 int  _giza_screen_socket (const char *window, char *path, size_t size);
+
+/* The bytes of the name of an X display that tell it from others: "host:0.0" is "host:0" */
+size_t _giza_display_length (const char *display);
+
 #define GIZA_SCREEN_START ".start"    /* locked by a program that starts the window program */
 #define GIZA_SCREEN_RUN ".run"        /* locked by the window program until it ends */
 

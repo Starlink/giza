@@ -25,6 +25,7 @@
 #include "giza-private.h"
 #include "giza-drivers-private.h"
 #include "giza-io-private.h"
+#include "giza-driver-screen-private.h"
 #include "giza-driver-xw-private.h"
 #include <string.h>
 #include <giza.h>
@@ -41,7 +42,7 @@
  *
  * Return value:
  *  -0 :- If the call was successful
- *  -1 :- If the device has no cursor
+ *  -1 :- If the device has no cursor, or the user has closed the window
  */
 int
 giza_get_key_press (double *x, double *y, char *ch)
@@ -82,21 +83,25 @@ giza_get_key_press_float (float *x, float *y,char *ch)
 }
 
 /**
- * What PGCURS returns: 1, or 0 and a character of 0 if the device has no cursor, and then the
- * position stays
+ * What PGCURS does. It returns 1, or 0 and a character of 0 if there is no cursor, and then the
+ * position stays. In a window of the window program the cursor starts at the position.
  */
 int
 _giza_read_pgplot_cursor (float *x, float *y, char *ch)
 {
-  const int failed = giza_get_key_press_float (x, y, ch);
+  int failed;
 
+  if (Dev[id].deviceOpen && Dev[id].screen)
+    return _giza_read_pgplot_band (GIZA_BAND_NONE, 1, 0.f, 0.f, x, y, ch);
+
+  failed = giza_get_key_press_float (x, y, ch);
   if (failed)
     *ch = '\0';
   return !failed;
 }
 
 /**
- * The same for PGBAND
+ * What PGBAND does, with the same results
  */
 int
 _giza_read_pgplot_band (int mode, int posn, float xref, float yref, float *x, float *y, char *ch)
@@ -134,6 +139,10 @@ giza_wait_fd_or_click (int fd)
 #ifdef _GIZA_HAS_XW
   if (Dev[id].type == GIZA_DEVICE_XW)
     return _giza_wait_fd_or_click_xw (fd);
+#endif
+#ifdef _GIZA_HAS_SCREEN
+  if (Dev[id].type == GIZA_DEVICE_SCREEN)
+    return _giza_wait_fd_or_click_screen (fd);
 #endif
   return 0;
 }

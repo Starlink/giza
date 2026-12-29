@@ -11,7 +11,6 @@
 #include "every-step.h"
 #include "giza-drivers-private.h"
 #include "giza-driver-xw-private.h"
-#include <limits.h>
 
 /* A plot in a file and in a window can differ in this part of the pixels */
 #define MAX_DIFFERENT 0.01
@@ -216,16 +215,6 @@ show_rules (void)
           x[2], y[0], y[2], width, height, line_width, red, green, blue);
 }
 
-/* Waits for the check that has started this program. It gives up after some time. */
-static void
-wait_for_file (const char *name)
-{
-  const double until = _giza_seconds () + 20.;
-
-  while (access (name, F_OK) != 0 && _giza_seconds () < until)
-    pause_for (0.005);
-}
-
 static void
 open_device (const char *name)
 {
@@ -381,15 +370,6 @@ lines_across (const char *text)
     line_across (first + i);
 }
 
-static void
-call_cursor (void)
-{
-  float x = 0.f, y = 0.f;
-  char key = ' ';
-
-  printf ("cursor [%d]\n", cpgcurs (&x, &y, &key));
-}
-
 static const action_t actions[] = {
   { "above", NULL, write_above, NULL },
   { "area", draw_area, NULL, NULL },
@@ -398,7 +378,6 @@ static const action_t actions[] = {
   { "begin", cpgbbuf, NULL, NULL },
   { "close", cpgclos, NULL, NULL },
   { "color", NULL, cpgsci, NULL },
-  { "curs", call_cursor, NULL, NULL },
   { "end", cpgebuf, NULL, NULL },
   { "erase", cpgeras, NULL, NULL },
   { "exit", leave_now, NULL, NULL },
@@ -475,8 +454,6 @@ do_actions (char **arguments, int n)
 #define PGPLOT_PAGES "1"
 #define GIZA_PAGES "0"
 
-static char *said;                   /* what the last program has written */
-
 /* Whether a program ends well, which leaves what it says in said */
 static int
 runs (const char *const *arguments)
@@ -498,15 +475,6 @@ runs (const char *const *arguments)
 /* The same with PGPLOT's pages in files, and a device to be opened */
 #define DRAWS(device, ...) RUNS (PGPLOT_PAGES, "open=" device, __VA_ARGS__)
 
-static int
-says (const char *text)
-{
-  if (said && strstr (said, text))
-    return 1;
-  fprintf (stderr, "\"%s\" is not in: %.1000s\n", text, said ? said : "");
-  return 0;
-}
-
 /* Whether the names of all windows with one are these, in this order and each with a newline */
 static int
 windows_are (const char *names)
@@ -527,23 +495,6 @@ has_no_window (void)
 
   count_windows (&private_ones, &named, &hidden);
   return private_ones == 0 && named == 0;
-}
-
-/* The number of pixels that are not equal in two pictures, or all if they have two sizes */
-static int
-count_different (cairo_surface_t *a, cairo_surface_t *b)
-{
-  const int width = a ? cairo_image_surface_get_width (a) : 0;
-  const int height = a ? cairo_image_surface_get_height (a) : 0;
-  int x, y, n = 0;
-
-  if (!a || !b || width != cairo_image_surface_get_width (b)
-      || height != cairo_image_surface_get_height (b))
-    return INT_MAX;
-  for (y = 0; y < height; y++)
-    for (x = 0; x < width; x++)
-      n += pixel (a, x, y) != pixel (b, x, y);
-  return n;
 }
 
 /* The number of pixels in a window that do not have a color */
@@ -571,42 +522,6 @@ is_size (const char *name, int width, int height)
 
   cairo_surface_destroy (picture);
   return good;
-}
-
-/* Waits until a program that is running has written a line, which can only be there once */
-static void
-wait_until_said (const char *output, const char *line)
-{
-  const double until = _giza_seconds () + 20.;
-
-  do
-    {
-      pause_for (0.005);
-      free (said);
-      said = slurp (output);
-    }
-  while (count (said, line) == 0 && _giza_seconds () < until);
-  CHECK (count (said, line) == 1);
-}
-
-/* Starts a program that says when it is ready, and waits for that */
-static pid_t
-start_and_wait (const char *const *arguments, char *output, size_t size)
-{
-  pid_t process;
-
-  snprintf (output, size, "%s/program-output", directory);
-  unlink (output);
-  process = start (self, arguments, output);
-  wait_until_said (output, "ready\n");
-  return process;
-}
-
-/* Lets a program go on that waits for a file */
-static void
-let_go (const char *name)
-{
-  close (open (name, O_WRONLY | O_CREAT, 0600));
 }
 
 /* Waits for the end of a program, and then has what it has written in said */
@@ -699,14 +614,21 @@ check_private (void)
     unlink ("go");
   }
 
-  /* a display is part of the name, and there is only that of the program */
+  /* a display is part of the name, and there is only that of the program. Each can have a window
+   * program of its own, so the one that runs is stopped before DISPLAY changes. */
+  stop_program ();
   setenv ("DISPLAY", "here:0", 1);
   CHECK (DRAWS ("here:0/XWINDOW", "finish") && says ("opened [1]\n"));
   CHECK (DRAWS ("2@here:0/XWINDOW", "finish") && says ("opened [1]\n"));
+  CHECK (DRAWS ("here:0.0/XWINDOW", "finish") && says ("opened [1]\n"));
+  CHECK (DRAWS ("here:0.1/XWINDOW", "query=STATE") && says ("opened [-1]"));
   CHECK (DRAWS ("there:0/XWINDOW", "query=STATE"));
   CHECK (says ("opened [-1]") && says ("there:0") && says ("STATE [CLOSED]"));
-  setenv ("DISPLAY", ":91", 1);
   stop_program ();
+  setenv ("DISPLAY", "here:0.0", 1);
+  CHECK (DRAWS ("here:0/XWINDOW", "finish") && says ("opened [1]\n"));
+  stop_program ();
+  setenv ("DISPLAY", ":91", 1);
 #endif
 }
 
@@ -935,12 +857,12 @@ check_waiting (void)
   const char *const arguments[] = {
     PGPLOT_PAGES, "open=wait/GWM", "page", "pixels", "lines=0", "lines=1", "say=ready",
     "wait=1", "begin", "lines=2", "lines=3", "say=buffering", "wait=2", "end", "say=ended",
-    "wait=3", "begin", "lines=4", "update", "lines=5", "say=updated", "wait=4", "curs",
-    "say=asked", "wait=5", "end", "erase", "say=erased", "wait=6", "exit", NULL
+    "wait=3", "begin", "lines=4", "update", "lines=5", "say=updated", "wait=4", "end",
+    "erase", "say=erased", "wait=5", "exit", NULL
   };
   static const struct { const char *go, *line; int nlines; } parts[] = {
-    { "1", "buffering\n", 2 }, { "2", "ended\n", 4 }, { "3", "updated\n", 5 }, { "4", "asked\n", 6 },
-    { "5", "erased\n", 0 }
+    { "1", "buffering\n", 2 }, { "2", "ended\n", 4 }, { "3", "updated\n", 5 },
+    { "4", "erased\n", 0 }
   };
   const int nparts = sizeof (parts) / sizeof (parts[0]);
   char output[100];
@@ -949,7 +871,7 @@ check_waiting (void)
 
   for (i = 0; i < nparts; i++)
     unlink (parts[i].go);
-  unlink ("6");
+  unlink ("5");
   process = start_and_wait (arguments, output, sizeof (output));
   CHECK (count_lines ("wait") == 2);
   for (i = 0; i < nparts; i++)
@@ -959,10 +881,9 @@ check_waiting (void)
       CHECK (count_lines ("wait") == parts[i].nlines);
       unlink (parts[i].go);
     }
-  CHECK (says ("no cursor"));
-  let_go ("6");
+  let_go ("5");
   CHECK (wait_for (process) == 0);
-  unlink ("6");
+  unlink ("5");
 }
 
 /* Two windows, and two devices at the same time */

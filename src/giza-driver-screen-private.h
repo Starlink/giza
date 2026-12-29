@@ -44,6 +44,9 @@ void _giza_flush_device_screen (void);    /* sends what is new, also while it is
 void _giza_end_page_screen (void);        /* the next one has the device's size */
 void _giza_change_page_screen (void);
 void _giza_close_device_screen (void);
+int  _giza_get_key_press_screen (int mode, int moveCurs, int nanc, const double *xanc,
+                                 const double *yanc, double *x, double *y, char *ch);
+int  _giza_wait_fd_or_click_screen (int fd);
 #endif
 
 #endif

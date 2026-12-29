@@ -236,6 +236,7 @@ _giza_put_screen_name (giza_bytes_t *bytes, const giza_screen_name_t *name)
   _giza_put_text (bytes, name->name);
   _giza_put_byte (bytes, name->is_private != 0);
   _giza_put_byte (bytes, name->is_hidden != 0);
+  _giza_put_32 (bytes, (uint32_t) name->nwaiting);
 }
 
 void
@@ -244,6 +245,119 @@ _giza_read_screen_name (giza_reader_t *reader, giza_screen_name_t *name)
   _giza_read_text (reader, name->name, sizeof (name->name));
   name->is_private = _giza_read_byte (reader, 1);
   name->is_hidden = _giza_read_byte (reader, 1);
+  name->nwaiting = _giza_read_int (reader);
+}
+
+void
+_giza_put_cursor_request (giza_bytes_t *bytes, const giza_cursor_request_t *request)
+{
+  const giza_band_shape_t *shape = &request->shape;
+  int i;
+
+  _giza_put_byte (bytes, shape->mode);
+  _giza_put_rgb (bytes, shape->colour);
+  _giza_put_real (bytes, shape->line_width);
+  _giza_put_byte (bytes, shape->ndashes);
+  for (i = 0; i < shape->ndashes; i++)
+    _giza_put_real (bytes, shape->dashes[i]);
+  _giza_put_real (bytes, shape->dash_offset);
+  _giza_put_byte (bytes, request->has_position != 0);
+  _giza_put_real (bytes, request->x);
+  _giza_put_real (bytes, request->y);
+  _giza_put_byte (bytes, request->only_clicks != 0);
+  _giza_put_32 (bytes, (uint32_t) shape->nanchors);
+  for (i = 0; i < shape->nanchors; i++)
+    {
+      _giza_put_real (bytes, shape->x[i]);
+      _giza_put_real (bytes, shape->y[i]);
+    }
+}
+
+/* Reads a place that a band can have */
+static double
+_giza_read_place (giza_reader_t *reader)
+{
+  const double place = _giza_read_real (reader);
+
+  if (!_giza_is_sound_place (place))
+    _giza_reject (reader, GIZA_SAVED_DAMAGED);
+  return place;
+}
+
+/**
+ * Reads what a program waits for. The anchor points are in memory of their own, which there can
+ * be also after an error.
+ */
+void
+_giza_read_cursor_request (giza_reader_t *reader, giza_cursor_request_t *request)
+{
+  giza_band_shape_t *shape = &request->shape;
+  double *x, *y, length = 0.;
+  size_t n, i;
+
+  memset (request, 0, sizeof (*request));
+  shape->mode = _giza_read_byte (reader, GIZA_MAX_BAND_MODES);
+  _giza_read_rgb (reader, shape->colour);
+  shape->line_width = _giza_read_place (reader);
+  shape->ndashes = _giza_read_byte (reader, GIZA_MAX_DASHES);
+  for (i = 0; i < (size_t) shape->ndashes; i++)
+    {
+      shape->dashes[i] = _giza_read_place (reader);
+      length += shape->dashes[i];
+      if (shape->dashes[i] < 0.)
+        _giza_reject (reader, GIZA_SAVED_DAMAGED);
+    }
+  shape->dash_offset = _giza_read_place (reader);
+  if (shape->line_width < 0. || (shape->ndashes > 0 && !(length > 0.)))
+    _giza_reject (reader, GIZA_SAVED_DAMAGED);
+  request->has_position = _giza_read_byte (reader, 1);
+  request->x = _giza_read_place (reader);
+  request->y = _giza_read_place (reader);
+  request->only_clicks = _giza_read_byte (reader, 1);
+
+  n = _giza_read_32 (reader);
+  if (n > reader->left / 16)
+    _giza_reject (reader, GIZA_SAVED_DAMAGED);
+  if (n == 0 || reader->error)
+    return;
+  x = malloc (2 * n * sizeof (*x));
+  if (!x)
+    {
+      _giza_reject (reader, GIZA_SAVED_NO_MEMORY);
+      return;
+    }
+  y = x + n;
+  for (i = 0; i < n; i++)
+    {
+      x[i] = _giza_read_place (reader);
+      y[i] = _giza_read_place (reader);
+    }
+  shape->nanchors = (int) n;
+  shape->x = x;
+  shape->y = y;
+}
+
+void
+_giza_free_cursor_request (giza_cursor_request_t *request)
+{
+  free ((double *) request->shape.x);
+  request->shape.x = request->shape.y = NULL;
+}
+
+void
+_giza_put_screen_key (giza_bytes_t *bytes, const giza_screen_key_t *key)
+{
+  _giza_put_real (bytes, key->x);
+  _giza_put_real (bytes, key->y);
+  _giza_put_byte (bytes, key->key);
+}
+
+void
+_giza_read_screen_key (giza_reader_t *reader, giza_screen_key_t *key)
+{
+  key->x = _giza_read_real (reader);
+  key->y = _giza_read_real (reader);
+  key->key = _giza_read_byte (reader, 255);
 }
 
 void
@@ -252,6 +366,8 @@ _giza_put_screen_event (giza_bytes_t *bytes, const giza_screen_event_t *event)
   _giza_put_text (bytes, event->name);
   _giza_put_byte (bytes, (int) event->kind);
   _giza_put_32 (bytes, (uint32_t) event->code);
+  _giza_put_32 (bytes, (uint32_t) event->modifiers);
+  _giza_put_text (bytes, event->text);
   _giza_put_real (bytes, event->x);
   _giza_put_real (bytes, event->y);
   _giza_put_32 (bytes, (uint32_t) event->width);
@@ -265,6 +381,8 @@ _giza_read_screen_event (giza_reader_t *reader, giza_screen_event_t *event)
   _giza_read_text (reader, event->name, sizeof (event->name));
   event->kind = (giza_screen_event_kind_t) _giza_read_byte (reader, GIZA_EVENT_CLOSE);
   event->code = _giza_read_int (reader);
+  event->modifiers = _giza_read_int (reader);
+  _giza_read_text (reader, event->text, sizeof (event->text));
   event->x = _giza_read_real (reader);
   event->y = _giza_read_real (reader);
   event->width = _giza_read_int (reader);
@@ -356,7 +474,7 @@ _giza_is_sound_message (uint32_t type, size_t length)
       return length <= MAX_PNG;
     default:
       return length <= MAX_SHORT
-        && ((type >= GIZA_MESSAGE_HELLO && type <= GIZA_MESSAGE_EVENT)
+        && ((type >= GIZA_MESSAGE_HELLO && type <= GIZA_MESSAGE_CANCEL)
             || (type >= GIZA_MESSAGE_WELCOME && type <= GIZA_MESSAGE_FAILED));
     }
 }

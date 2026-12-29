@@ -26,10 +26,9 @@
 #include "giza-io-private.h"
 #include "giza-drivers-private.h"
 #include "giza-band-private.h"
+#include "giza-line-style-private.h"
 #include <giza.h>
 #include <math.h>
-
-#define GIZA_MAX_BAND_MODES 8
 
 /* storage of band settings, this is declared extern in the header file */
 giza_band_t Band;
@@ -51,7 +50,7 @@ giza_band_t Band;
  *  -ch       :- Gets set to the character pressed by the user.
  *
  * Return:
- *  -1 :- The device has no cursor
+ *  -1 :- The device has no cursor, or the user has closed the window
  *  -0 :- The call was successful
  *
  * Modes:
@@ -113,6 +112,43 @@ _giza_get_band_pen (cairo_t *context, giza_band_shape_t *shape)
   shape->line_width = cairo_get_line_width (context);
   shape->ndashes = cairo_get_dash_count (context);
   cairo_get_dash (context, shape->dashes, &shape->dash_offset);
+}
+
+/**
+ * Gives a context the line style and the line width of bands
+ */
+void
+_giza_set_band_pen (cairo_t *context)
+{
+  _giza_set_line_style (Band.ls, context);
+  cairo_set_line_width (context, Band.lw * Dev[id].deviceUnitsPermm * 0.25);
+}
+
+/* The current foreground colour, as in PGPLOT */
+static void
+_giza_get_band_colour (giza_band_shape_t *shape)
+{
+  int colour;
+
+  giza_get_colour_index (&colour);
+  giza_get_colour_representation (colour, &shape->colour[0], &shape->colour[1],
+                                  &shape->colour[2]);
+}
+
+/**
+ * Describes a band that another program draws, but for its anchor points and the size of the
+ * area
+ */
+void
+_giza_describe_band (int mode, giza_band_shape_t *shape)
+{
+  cairo_t *context = cairo_create (Dev[id].surface);
+
+  shape->mode = mode;
+  _giza_get_band_colour (shape);
+  _giza_set_band_pen (context);
+  _giza_get_band_pen (context, shape);
+  cairo_destroy (context);
 }
 
 /* Adds a horizontal line across the area of a band to the path */
@@ -216,7 +252,7 @@ _giza_refresh_band (int mode, int nanc, const int *xanc, const int *yanc, int x2
 
   giza_band_shape_t shape;
   double xanchor[nanc], yanchor[nanc];
-  int colour, i;
+  int i;
 
   for (i = 0; i < nanc; i++)
     {
@@ -227,9 +263,7 @@ _giza_refresh_band (int mode, int nanc, const int *xanc, const int *yanc, int x2
   shape.nanchors = nanc;
   shape.x = xanchor;
   shape.y = yanchor;
-  /* the current foreground colour, as in PGPLOT */
-  giza_get_colour_index (&colour);
-  giza_get_colour_representation (colour, &shape.colour[0], &shape.colour[1], &shape.colour[2]);
+  _giza_get_band_colour (&shape);
   _giza_get_band_pen (Band.box, &shape);
   shape.width = Band.maxWidth;
   shape.height = Band.maxHeight;

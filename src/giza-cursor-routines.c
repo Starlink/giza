@@ -58,6 +58,9 @@ _giza_mark_with_cursor (int maxpts, int *npts, double* xpts, double* ypts,
   int oldCI;
   giza_get_colour_index(&oldCI);
 
+  /* In a window of the window program it is as in PGLCUR and PGOLIN: everything has the current
+   * colour, the cursor starts at the last point, and what is deleted is erased */
+  const int is_window = Dev[id].screen != NULL;
   double x, y, xanc[1], yanc[1];
   double xmin,xmax,ymin,ymax;
   giza_get_window(&xmin,&xmax,&ymin,&ymax);
@@ -71,6 +74,12 @@ _giza_mark_with_cursor (int maxpts, int *npts, double* xpts, double* ypts,
         {
           giza_points(*npts,xpts,ypts,symbol);
         }
+      else if (is_window)
+        {
+          if (*npts == 1)
+            giza_single_point(xpts[0],ypts[0],symbol);
+          giza_line(*npts,xpts,ypts);
+        }
     } else {
       /* default is to put the cursor
          at the centre of the current viewport */
@@ -78,22 +87,31 @@ _giza_mark_with_cursor (int maxpts, int *npts, double* xpts, double* ypts,
       yanc[0] = 0.5*(ymin + ymax);
     }
 
-  int err = 0;
-  int moveCurs = 0;
+  int moveCurs = is_window;
   int modein;
   if (*npts > 0) {
      modein = mode;
   } else {
      modein = 0;
   }
-  cairo_set_source_rgba(Dev[id].context,0.6,0.6,0.6,1.0);
+  if (!is_window)
+    cairo_set_source_rgba(Dev[id].context,0.6,0.6,0.6,1.0);
 
-  while(err == 0) {
+  /* PGNCUR does not start at a point */
+  x = ordered == GIZA_MARK_ORDERED ? 0.5*(xmin + xmax) : xanc[0];
+  y = ordered == GIZA_MARK_ORDERED ? 0.5*(ymin + ymax) : yanc[0];
+
+  while(1) {
+     int err;
+
      if (*npts > 0) {
         err = _giza_get_key_press (modein, moveCurs, *npts, xpts, ypts, &x, &y, ch);
      } else {
         err = _giza_get_key_press (modein, moveCurs, 1, xanc, yanc, &x, &y, ch);     
      }
+     /* the points that there are stay if there is no cursor any more */
+     if (err)
+       break;
      modein = mode;
 
      if (ch[0]==GIZA_LEFT_CLICK || ch[0]=='A' || ch[0]=='a')
@@ -147,7 +165,15 @@ _giza_mark_with_cursor (int maxpts, int *npts, double* xpts, double* ypts,
              giza_set_colour_index(GIZA_BACKGROUND_COLOUR);
              giza_get_line_width(&lw);
              giza_set_line_width(2.*lw);
-             if (mode != GIZA_BAND_LINE && *npts > 1)
+             if (is_window && mode == GIZA_BAND_LINE && *npts > 1)
+               {
+                 giza_line(2,&xpts[*npts-2],&ypts[*npts-2]);
+               }
+             else if (is_window)
+               {
+                 giza_single_point(xpts[*npts-1],ypts[*npts-1],symbol);
+               }
+             else if (mode != GIZA_BAND_LINE && *npts > 1)
                {
                  giza_single_point(xpts[*npts-1],ypts[*npts-1],17);
                }

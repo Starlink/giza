@@ -26,12 +26,14 @@
 
 #ifdef _GIZA_HAS_SCREEN
 
+#include "giza-band-private.h"
 #include "giza-colour-private.h"
 #include "giza-drawing-private.h"
 #include "giza-drivers-private.h"
 #include "giza-io-private.h"
 #include "giza-output-file-private.h"
 #include "giza-screen-connect-private.h"
+#include "giza-transforms-private.h"
 #include <giza.h>
 #include <math.h>
 #include <stdio.h>
@@ -43,6 +45,10 @@
 #define GWM_HEIGHT 512
 #define X_WIDTH 867
 #define X_HEIGHT 669
+
+/* The most anchor points of a band, which are the last ones. A message has no room for many
+ * more. */
+#define MAX_ANCHORS 4000
 
 /* The pixels of an image that count as one more mark in a part of the steps */
 #define PIXELS_PER_MARK 4096
@@ -87,12 +93,20 @@ _giza_weigh_step (const giza_step_t *step)
   return n;
 }
 
+/* The place that a message can have which is nearest to one on the page or outside of it */
+static double
+_giza_limit_place (double place)
+{
+  const double most = floor (8388608. / GIZA_RECORDED_PER_UNIT);
+
+  return isnan (place) ? 0. : _giza_set_in_range (place, -most, most);
+}
+
 /* Moves the points of a path that are too far away for a message to the furthest place that it
  * can have. They have been moved before: cairo has none beyond 2^23 units. */
 static void
 _giza_limit_path (giza_step_path_t *path)
 {
-  const double most = floor (8388608. / GIZA_RECORDED_PER_UNIT);
   int i, j;
 
   for (i = 0; path && i < path->cairo.num_data; i += path->cairo.data[i].header.length)
@@ -100,8 +114,8 @@ _giza_limit_path (giza_step_path_t *path)
       {
         cairo_path_data_t *data = &path->cairo.data[i + j];
 
-        data->point.x = _giza_set_in_range (data->point.x, -most, most);
-        data->point.y = _giza_set_in_range (data->point.y, -most, most);
+        data->point.x = _giza_limit_place (data->point.x);
+        data->point.y = _giza_limit_place (data->point.y);
       }
 }
 
@@ -253,6 +267,100 @@ _giza_flush_device_screen (void)
 
 /*************************************************************
  *
+ *  The cursor
+ *
+ *************************************************************/
+
+/* Sends what is drawn, so that the user sees it. As in GRCURS a page on which nothing is drawn
+ * begins now. */
+static void
+_giza_show_page (void)
+{
+  _giza_flush_device_screen ();
+  if (Dev[id].screen->is_new_page)
+    _giza_begin_page ();
+}
+
+/* Changes world coordinates to those of the page */
+static void
+_giza_find_on_page (double *x, double *y)
+{
+  cairo_user_to_device (Dev[id].context, x, y);
+  *x = _giza_limit_place (*x);
+  *y = _giza_limit_place (*y);
+}
+
+/**
+ * Waits until the user has pressed a key or a button, and returns the character and the place in
+ * world coordinates. If moveCurs is 1 the cursor starts at (x, y), and otherwise where it is.
+ *
+ * Returns 0, or 1 if the user has closed the window or there is none any more. Then the character
+ * is 0.
+ */
+int
+_giza_get_key_press_screen (int mode, int moveCurs, int nanc, const double *xanc,
+                            const double *yanc, double *x, double *y, char *ch)
+{
+  const int old_trans = _giza_get_trans ();
+  const int n = MIN (nanc, MAX_ANCHORS);
+  double xanchor[MAX_ANCHORS], yanchor[MAX_ANCHORS];
+  giza_cursor_request_t request;
+  int i, failed;
+
+  _giza_show_page ();
+
+  memset (&request, 0, sizeof (request));
+  _giza_describe_band (mode, &request.shape);
+  _giza_set_trans (GIZA_TRANS_WORLD);
+  for (i = 0; i < n; i++)
+    {
+      xanchor[i] = xanc[nanc - n + i];
+      yanchor[i] = yanc[nanc - n + i];
+      _giza_find_on_page (&xanchor[i], &yanchor[i]);
+    }
+  request.shape.nanchors = n;
+  request.shape.x = xanchor;
+  request.shape.y = yanchor;
+  request.has_position = moveCurs != 0;
+  if (request.has_position)
+    {
+      request.x = *x;
+      request.y = *y;
+      _giza_find_on_page (&request.x, &request.y);
+    }
+
+  failed = _giza_screen_cursor (Dev[id].screen->connection, &request, x, y, ch);
+  if (!failed)
+    cairo_device_to_user (Dev[id].context, x, y);
+  else
+    *ch = '\0';
+  _giza_set_trans (old_trans);
+  if (failed && failed != GIZA_SCREEN_CLOSED)
+    _giza_report_failure (_giza_screen_error ());
+  return failed != 0;
+}
+
+/**
+ * Waits until fd can be read, or the user has pressed a button in the window or has closed it.
+ * Returns what giza_wait_fd_or_click does.
+ */
+int
+_giza_wait_fd_or_click_screen (int fd)
+{
+  char ch = '\0';
+  int failed;
+
+  _giza_flush_device_screen ();
+  failed = _giza_screen_click (Dev[id].screen->connection, fd, &ch);
+  if (failed == GIZA_SCREEN_CLOSED)
+    return -1;
+  if (failed)
+    _giza_report_failure (_giza_screen_error ());
+  return ch != '\0';
+}
+
+/*************************************************************
+ *
  *  Windows
  *
  *************************************************************/
@@ -328,6 +436,7 @@ static int
 _giza_is_on_display (const char *name)
 {
   const char *display = name, *own = _giza_environment ("DISPLAY");
+  size_t length;
   char *end;
 
   (void) strtol (name, &end, 10);
@@ -335,7 +444,9 @@ _giza_is_on_display (const char *name)
     display = end + 1;
   else if (*end == '\0')
     display = end;
-  return _giza_is_blank (display) || (own && strcmp (display, own) == 0);
+  length = _giza_display_length (display);
+  return _giza_is_blank (display)
+    || (own && _giza_display_length (own) == length && strncmp (display, own, length) == 0);
 }
 
 /* The color that a variable of the environment names, or a gray */

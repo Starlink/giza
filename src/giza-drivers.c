@@ -1063,6 +1063,9 @@ giza_query_device (const char *querytype, char *returnval, int* rlen)
  *           Function should be of the form
  *           void func(double *x, double *y)
  *
+ *           It is not called for a window that stays open (/XSERVE and /GWM), or for /XWINDOW
+ *           if that belongs to giza-window, as the cursor moves in another program then.
+ *
  * Input:
  *  -func  :- The subroutine to be called
  *
@@ -1112,7 +1115,7 @@ giza_end_motion_callback (void)
  *
  * Input:
  *  -mode :- Sets the type of band to be used.
- *  -moveCurs :- if 1 the cursor is moved to (x, y).
+ *  -moveCurs :- if 1 the cursor is moved to (x, y), or by the X11 device to the anchor point.
  *               if 0 the cursor is not moved.
  *  -xanc :- the x-coord of the anchor point (world coord).
  *  -yanc :- the y-coord of the anchor point (world coord).
@@ -1121,7 +1124,7 @@ giza_end_motion_callback (void)
  *  -ch :- Gets set to the character pressed.
  *
  * Return value:
- *  -1 :- If the device has no cursor
+ *  -1 :- If the device has no cursor, or the user has closed the window
  *  -0 :- If the call was successful
  *
  * Modes:
@@ -1147,10 +1150,7 @@ _giza_get_key_press (int mode, int moveCurs, int nanc, const double *xanch, cons
       return 1;
 #ifdef _GIZA_HAS_SCREEN
     case GIZA_DEVICE_SCREEN:
-      /* the user sees all that has been drawn */
-      _giza_flush_device_screen ();
-      _giza_warning ("giza_get_key_press", "Windows of giza-window have no cursor yet, returning x = 0, y = 0, ch = a");
-      return 1;
+      return _giza_get_key_press_screen (mode, moveCurs, nanc, xanch, yanch, x, y, ch);
 #endif
 #ifdef _GIZA_HAS_XW
     case GIZA_DEVICE_XW:
@@ -1377,9 +1377,7 @@ _giza_init_band (int mode)
         _giza_error ("_giza_init_band", "band not implemented for this device");
         break;
     }
-  _giza_set_line_style (Band.ls, Band.box);
-  double lwDevice = Band.lw * Dev[id].deviceUnitsPermm * 0.25;
-  cairo_set_line_width (Band.box, lwDevice);
+  _giza_set_band_pen (Band.box);
 
   return success;
 }

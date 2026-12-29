@@ -21,6 +21,7 @@
 
 #include "giza-private.h"
 #include "giza-window-connections.h"
+#include "giza-window-cursor.h"
 #include "giza-pgplot-text-private.h"
 #include <errno.h>
 #include <math.h>
@@ -117,8 +118,33 @@ _giza_set_title (char *title, const char *text)
 static void
 _giza_free_window (giza_shown_t *window)
 {
+  _giza_cursor_free (window);
   _giza_sheet_destroy (window->sheet);
   free (window);
+}
+
+/* Shows a window again that the user has closed */
+static void
+_giza_show_window (giza_server_t *server, giza_shown_t *window)
+{
+  if (!server->display->is_hidden (window))
+    return;
+  window->is_changed = 1;
+  server->display->show (window);
+  _giza_count_shown (server);
+}
+
+/* A program does not need the cursor of a window any more, which can be NULL if there is none
+ * that the user sees. The keyboard goes back, unless another program waits. */
+static void
+_giza_leave_cursor (const giza_server_t *server, giza_shown_t *window)
+{
+  const giza_shown_t *other = server->windows;
+
+  while (other && !_giza_cursor_is_wanted (other))
+    other = other->next;
+  if (!other)
+    server->display->leave (window);
 }
 
 /* Creates a window, or returns NULL and the reason */
@@ -148,6 +174,7 @@ _giza_create_window (giza_server_t *server, const giza_screen_make_t *make, cons
   memcpy (window->page.background, request->background, sizeof (window->page.background));
   memcpy (window->page.foreground, request->foreground, sizeof (window->page.foreground));
   window->is_changed = 1;
+  _giza_cursor_start (window);
 
   *reason = server->display->create (window, make);
   if (*reason)
@@ -168,6 +195,7 @@ static void
 _giza_destroy_window (giza_server_t *server, giza_shown_t *window)
 {
   giza_shown_t **place = &server->windows;
+  const int had_cursor = _giza_cursor_destroy (server, window);
 
   while (*place != window)
     place = &(*place)->next;
@@ -177,25 +205,23 @@ _giza_destroy_window (giza_server_t *server, giza_shown_t *window)
   if (window->nconnections == 0)
     _giza_free_window (window);
   _giza_count_shown (server);
+  if (had_cursor)
+    _giza_leave_cursor (server, NULL);
 }
 
-/* Paints a window if it is changed. It can have got another size, for which there may be too
- * little memory. Then its picture keeps the old one, which the display scales. */
-static void
+/* Paints a window if it is changed, and returns what it shows */
+static cairo_surface_t *
 _giza_paint_window (giza_server_t *server, giza_shown_t *window)
 {
   cairo_surface_t *picture;
-  int width, height;
 
   if (!window->is_changed)
-    return;
+    return window->cursor.picture ? window->cursor.picture : _giza_sheet_picture (window->sheet);
   window->is_changed = 0;
-  server->display->measure (window, &width, &height);
-  picture = _giza_sheet_picture (window->sheet);
-  if (cairo_image_surface_get_width (picture) != width
-      || cairo_image_surface_get_height (picture) != height)
-    _giza_sheet_resize (window->sheet, width, height);
-  server->display->paint (window);
+  _giza_fit_picture (server, window);
+  picture = _giza_cursor_picture (server, window);
+  server->display->paint (window, picture);
+  return picture;
 }
 
 /*************************************************************
@@ -270,12 +296,8 @@ _giza_do_open (giza_server_t *server, giza_connection_t *connection, giza_reader
       _giza_sheet_clear (window->sheet, window->page.width, window->page.height);
       window->is_changed = 1;
     }
-  if (window && server->display->is_hidden (window))
-    {
-      window->is_changed = 1;
-      server->display->show (window);
-      _giza_count_shown (server);
-    }
+  if (window)
+    _giza_show_window (server, window);
   if (!window && !(window = _giza_create_window (server, &make, &reason)))
     {
       _giza_refuse (server, connection, 0, "The window cannot be opened: %s", reason);
@@ -348,6 +370,26 @@ _giza_do_page (giza_server_t *server, giza_connection_t *connection, giza_reader
 }
 
 static void
+_giza_do_cursor (giza_server_t *server, giza_connection_t *connection, giza_reader_t *reader)
+{
+  giza_shown_t *window = _giza_window_of (server, connection);
+  giza_cursor_request_t request;
+
+  if (!window)
+    return;
+  _giza_read_cursor_request (reader, &request);
+  if (!_giza_is_read (reader))
+    {
+      END_WITH (server, connection, "The window program cannot read what the cursor is to be");
+      _giza_free_cursor_request (&request);
+      return;
+    }
+  if (!request.only_clicks)
+    _giza_show_window (server, window);
+  _giza_cursor_ask (server, connection, window, &request);
+}
+
+static void
 _giza_do_make (giza_server_t *server, giza_connection_t *connection, giza_reader_t *reader)
 {
   giza_screen_make_t make;
@@ -397,6 +439,7 @@ _giza_do_list (giza_server_t *server, giza_connection_t *connection)
       strcpy (name.name, window->name);
       name.is_private = window->is_private;
       name.is_hidden = server->display->is_hidden (window);
+      name.nwaiting = _giza_cursor_count (window);
       _giza_put_screen_name (&contents, &name);
     }
   _giza_answer (server, connection, GIZA_MESSAGE_NAMES, &contents, 0);
@@ -423,8 +466,7 @@ _giza_do_picture (giza_server_t *server, giza_connection_t *connection, giza_rea
   window = _giza_named_window (server, connection, name);
   if (!window)
     return;
-  _giza_paint_window (server, window);
-  if (cairo_surface_write_to_png_stream (_giza_sheet_picture (window->sheet),
+  if (cairo_surface_write_to_png_stream (_giza_paint_window (server, window),
                                          _giza_write_picture, &contents)
       != CAIRO_STATUS_SUCCESS)
     _giza_refuse (server, connection, 0, "The window program has not enough memory");
@@ -461,11 +503,17 @@ _giza_do_end (giza_server_t *server, giza_connection_t *connection)
 
   if (window)
     {
+      const int is_seen = !window->is_private && !window->is_gone
+        && !server->display->is_hidden (window);
+
+      _giza_cursor_forget (server, connection);
       window->nconnections--;
       if (window->is_private && !window->is_gone)
         _giza_destroy_window (server, window);
       else if (window->is_gone && window->nconnections == 0)
         _giza_free_window (window);
+      if (connection->had_cursor)
+        _giza_leave_cursor (server, is_seen ? window : NULL);
       connection->window = NULL;
     }
   pthread_mutex_lock (&server->mutex);
@@ -505,7 +553,10 @@ _giza_do_message (giza_server_t *server, giza_connection_t *connection,
       _giza_do_page (server, connection, &reader);
       break;
     case GIZA_MESSAGE_CURSOR:
-      _giza_refuse (server, connection, 0, "The windows of this window program have no cursor");
+      _giza_do_cursor (server, connection, &reader);
+      break;
+    case GIZA_MESSAGE_CANCEL:
+      _giza_cursor_cancel (server, connection);
       break;
     case GIZA_MESSAGE_CLOSE:
       window = _giza_window_of (server, connection);
@@ -667,11 +718,14 @@ _giza_server_wait (giza_server_t *server, double seconds)
 }
 
 /**
- * The user has closed a window, which can be the last one that kept this program from ending
+ * The user has closed a window, which can be the last one that kept this program from ending.
+ * The programs that wait for its cursor go on without it.
  */
 void
-_giza_server_window_closed (giza_server_t *server)
+_giza_server_window_closed (giza_server_t *server, giza_shown_t *window)
 {
+  if (_giza_cursor_close (server, window))
+    _giza_leave_cursor (server, NULL);
   _giza_count_shown (server);
 }
 
@@ -776,6 +830,10 @@ _giza_server_destroy (giza_server_t *server)
     return;
   _giza_server_stop (server);
   pthread_join (server->thread, NULL);
+
+  /* these have the connections that are freed next */
+  for (window = server->windows; window; window = window->next)
+    _giza_cursor_free (window);
 
   while ((task = server->first))
     {

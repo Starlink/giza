@@ -46,6 +46,7 @@ typedef struct giza_connection {
   /* for the main thread */
   giza_shown_t *window;               /* the one that it has opened */
   int is_refused;                      /* its other messages do not count any more */
+  int had_cursor;
 
   /* for the thread that has the mutex */
   giza_bytes_t answers;

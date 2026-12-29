@@ -26,6 +26,19 @@
 #include "giza-screen-protocol-private.h"
 #include "giza-window-sheet.h"
 
+typedef struct giza_wait giza_wait_t;
+
+/* The cursor of a window */
+typedef struct {
+  giza_wait_t *first;                  /* the programs that wait: those for the cursor, which the
+                                          first one has, and then those for a click */
+  int is_placed;                       /* it is at (x, y), and not where the pointer is */
+  double x, y;                         /* units of the page */
+  double pointer_x, pointer_y;         /* where the pointer is or was put, in pixels */
+  int is_pointer_due;                  /* it is put there when the window is back on the screen */
+  cairo_surface_t *picture;            /* that of the page with a band, or NULL */
+} giza_cursor_t;
+
 typedef struct giza_shown {
   char name[GIZA_MAX_DEVSTRING];       /* "" for a private one */
   char title[GIZA_MAX_DEVSTRING];      /* always sound UTF-8 */
@@ -36,6 +49,7 @@ typedef struct giza_shown {
   int is_changed;                      /* it has to be painted */
   int is_gone;                         /* it is only there for its connections */
   int nconnections;
+  giza_cursor_t cursor;
   struct giza_shown *next;            /* in the order of their names */
 } giza_shown_t;
 
@@ -48,7 +62,17 @@ typedef struct {
   void (*show) (giza_shown_t *window);         /* again */
   void (*fit) (giza_shown_t *window);         /* it gets the size of its page */
   void (*measure) (const giza_shown_t *window, int *width, int *height);    /* pixels */
-  void (*paint) (giza_shown_t *window);       /* the picture of its sheet, if it can be seen */
+  void (*paint) (giza_shown_t *window, cairo_surface_t *picture);    /* if it can be seen */
+  /* The keys and buttons that are pressed from now on are for a program. Those from before are
+   * dropped, but the cursor follows the pointer to where it is. A window that waits only for a
+   * click stays as it is. Another one comes to the front and gets the keyboard, until the end. */
+  void (*begin_input) (giza_shown_t *window, int only_clicks);
+  void (*end_input) (giza_shown_t *window);
+  /* Moves the pointer, if it can. What the user did with it before does not count any more. This
+   * returns nonzero if the window is still minimized, and _giza_cursor_returned is called later. */
+  int  (*place) (giza_shown_t *window, double x, double y);
+  /* Nobody needs the keyboard any more. The window, which can be NULL, stays in front. */
+  void (*leave) (giza_shown_t *window);
   /* Does something as if the user had, and all that follows from it */
   void (*act) (giza_shown_t *window, const giza_screen_event_t *event);
   /* Ends the wait for the user in the main thread. Returns nonzero if it cannot. */
@@ -75,7 +99,7 @@ int  _giza_server_has_windows (const giza_server_t *server);
 void _giza_server_wait (giza_server_t *server, double seconds);
 
 /* The user has closed a window. Its drawing stays until the program ends. */
-void _giza_server_window_closed (giza_server_t *server);
+void _giza_server_window_closed (giza_server_t *server, giza_shown_t *window);
 void _giza_server_stop (giza_server_t *server);
 
 #endif

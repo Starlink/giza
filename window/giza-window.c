@@ -23,7 +23,8 @@
 #endif
 
 #include "giza-private.h"
-#include "giza-window-server.h"
+#include "giza-window-cursor.h"
+#include "giza-window-macos.h"
 #include "giza-colour-private.h"
 #include "giza-screen-connect-private.h"
 #include "giza-version.h"
@@ -39,9 +40,6 @@
 #include <sys/types.h>
 #include <unistd.h>
 
-/* giza-window-macos.c */
-void _giza_set_activation_policy (void);
-
 #define PROGRAM "giza-window"
 
 /* The page of a new window: that of /GWM */
@@ -52,16 +50,244 @@ void _giza_set_activation_policy (void);
 /* A property of a window of SDL: the window that it belongs to */
 #define WINDOW_PROPERTY "giza.window"
 
-/* Seconds between two looks at the events of SDL while there is no window */
+/* Seconds between two looks at the events of SDL while there is no window. On macOS a window that
+ * is destroyed goes from the screen at the first look after that. So there are more looks for some
+ * milliseconds. */
 #define PAUSE 1.
+#define SHORT_PAUSE 0.02
+#define SHORT_PAUSES_TIME 250
+
+/* Milliseconds after the keyboard went back at which a window is put in front again */
+static const Uint64 lift_times[] = { 100, 250, 500 };
 
 static giza_server_t *server;
+
+/* Until when there are short pauses, on the clock of SDL */
+static Uint64 short_pauses_end;
+
+/* The window that is to stay in front after the keyboard went back, or 0 if there is none yet, when
+ * that was, and how many of the lifts are over */
+static SDL_WindowID left_window;
+static Uint64 left_time;
+static size_t nlifts = SDL_arraysize (lift_times);
 
 /*************************************************************
  *
  *  Windows on the screen
  *
  *************************************************************/
+
+/* The window that SDL shows, or NULL if there is none any more */
+static giza_shown_t *
+window_of (SDL_Window *shown)
+{
+  return shown ? SDL_GetPointerProperty (SDL_GetWindowProperties (shown), WINDOW_PROPERTY, NULL)
+    : NULL;
+}
+
+/* Whether the user sees a window, which can be NULL, if no other one is before it */
+static int
+is_on_screen (SDL_Window *shown)
+{
+  return shown && !(SDL_GetWindowFlags (shown) & (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED));
+}
+
+/* What macOS has for a window, or NULL */
+static void *
+macos_window_of (SDL_Window *shown)
+{
+  return SDL_GetPointerProperty (SDL_GetWindowProperties (shown),
+                                 SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, NULL);
+}
+
+/* Puts a window before those of other programs, on macOS, where a window does not come there
+ * without the keyboard */
+static void
+put_in_front (SDL_Window *shown)
+{
+  if (is_on_screen (shown))
+    _giza_macos_put_in_front (macos_window_of (shown));
+}
+
+/* Passes over the lifts whose time has come. Returns nonzero if there are any. */
+static int
+is_lift_due (void)
+{
+  const Uint64 elapsed = (SDL_GetTicksNS () - left_time) / 1000000;
+  const size_t n = nlifts;
+
+  while (nlifts < SDL_arraysize (lift_times) && elapsed >= lift_times[nlifts])
+    nlifts++;
+  return nlifts > n;
+}
+
+/* The keyboard goes back. A window, which can be NULL, stays in front, or one that is shown soon
+ * after. */
+static void
+start_lifts (SDL_Window *shown)
+{
+  left_window = shown ? SDL_GetWindowID (shown) : 0;
+  left_time = SDL_GetTicksNS ();
+  nlifts = 0;
+  put_in_front (shown);
+}
+
+/* The windows of the program that gets the keyboard back come to the front some time later, and
+ * nothing says when. This puts the window that is to stay there before them again, a few times,
+ * unless the user goes elsewhere. It looks where the keyboard is also without such a window.
+ * Returns the milliseconds until it has to be called, or -1. */
+static Sint32
+lift_left_window (void)
+{
+  SDL_Window *shown;
+  Sint64 elapsed;
+
+  if (is_lift_due ())
+    {
+      shown = SDL_GetWindowFromID (left_window);
+      if (!_giza_macos_is_given_back ())
+        nlifts = SDL_arraysize (lift_times);
+      else if (is_on_screen (shown))
+        {
+          /* a program that hides may only be hidden after the window was shown */
+          _giza_macos_unhide ();
+          put_in_front (shown);
+        }
+    }
+  if (nlifts == SDL_arraysize (lift_times))
+    {
+      _giza_macos_end_giving_back ();
+      return -1;
+    }
+  elapsed = (Sint64) (SDL_GetTicksNS () - left_time) / 1000000;
+  return (Sint32) MAX ((Sint64) lift_times[nlifts] - elapsed, 0);
+}
+
+/* If no window is left that the user sees, the keyboard goes back on macOS, where a program
+ * keeps it without a window. That is to the program that had it, or if nobody knows which one that
+ * was, to the one that macOS chooses. */
+static void
+check_windows (void)
+{
+  int n = 0, nseen = 0, i;
+  SDL_Window **windows = SDL_GetWindows (&n);
+
+  for (i = 0; i < n; i++)
+    nseen += !(SDL_GetWindowFlags (windows[i]) & SDL_WINDOW_HIDDEN);
+  SDL_free (windows);
+  if (nseen == 0 && (_giza_macos_give_back () || _giza_macos_hide ()))
+    start_lifts (NULL);
+}
+
+/* The pointer is a cross in a window whose cursor a program waits for */
+static void
+choose_pointer (void)
+{
+  static SDL_Cursor *cross;
+  const giza_shown_t *window = window_of (SDL_GetMouseFocus ());
+
+  if (!cross)
+    cross = SDL_CreateSystemCursor (SDL_SYSTEM_CURSOR_CROSSHAIR);
+  SDL_SetCursor (cross && window && _giza_cursor_is_wanted (window) ? cross
+                 : SDL_GetDefaultCursor ());
+}
+
+/* What XLookupString of X11 makes of a key that is pressed with Control */
+static char
+control_character (SDL_Keycode key)
+{
+  if ((key >= '@' && key < 0x7f) || key == ' ')
+    return (char) (key & 0x1f);
+  if (key >= '3' && key <= '7')
+    return (char) (key - '3' + 27);
+  if (key == '8')
+    return 0x7f;
+  return key == '/' ? 0x1f : '\0';
+}
+
+/* The character of a key that writes nothing, or 0 */
+static char
+key_character (const SDL_KeyboardEvent *key)
+{
+  switch (key->key)
+    {
+    case SDLK_RETURN:
+    case SDLK_KP_ENTER:
+      return '\r';
+    case SDLK_BACKSPACE:
+    case SDLK_TAB:
+    case SDLK_ESCAPE:
+    case SDLK_DELETE:
+      return (char) key->key;
+    default:
+      return key->mod & SDL_KMOD_CTRL ? control_character (key->key) : '\0';
+    }
+}
+
+/* A key is pressed. As in gwmdriv.c the arrow keys, which are also on the keypad, move the
+ * cursor by a pixel of the page, or by ten with Shift. */
+static void
+handle_key (giza_shown_t *window, const SDL_KeyboardEvent *key)
+{
+  const int step = key->mod & SDL_KMOD_SHIFT ? 10 : 1;
+  SDL_Event next;
+
+  /* what a key writes follows it at once, and counts instead of it */
+  if (SDL_PeepEvents (&next, 1, SDL_PEEKEVENT, SDL_EVENT_FIRST, SDL_EVENT_USER - 1) == 1
+      && next.type == SDL_EVENT_TEXT_INPUT)
+    return;
+
+  switch (key->key)
+    {
+    case SDLK_LEFT:
+    case SDLK_KP_4:
+      _giza_cursor_stepped (server, window, -step, 0);
+      break;
+    case SDLK_RIGHT:
+    case SDLK_KP_6:
+      _giza_cursor_stepped (server, window, step, 0);
+      break;
+    case SDLK_UP:
+    case SDLK_KP_8:
+      _giza_cursor_stepped (server, window, 0, -step);
+      break;
+    case SDLK_DOWN:
+    case SDLK_KP_2:
+      _giza_cursor_stepped (server, window, 0, step);
+      break;
+    default:
+      _giza_cursor_typed (server, window, key_character (key));
+    }
+}
+
+/* The keyboard or the mouse is used in a window */
+static void
+handle_input (giza_shown_t *window, const SDL_Event *event)
+{
+  const double density = SDL_GetWindowPixelDensity (window->display);
+
+  switch (event->type)
+    {
+    case SDL_EVENT_KEY_DOWN:
+      handle_key (window, &event->key);
+      break;
+    case SDL_EVENT_TEXT_INPUT:
+      /* only what is a single byte */
+      if (event->text.text[0] && !event->text.text[1])
+        _giza_cursor_typed (server, window, event->text.text[0]);
+      break;
+    case SDL_EVENT_MOUSE_MOTION:
+      _giza_cursor_moved (window, density * event->motion.x, density * event->motion.y,
+                          density);
+      break;
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+      _giza_cursor_clicked (server, window, event->button.button, density * event->button.x,
+                            density * event->button.y, density);
+      break;
+    default:
+      break;
+    }
+}
 
 /* Does what an event of SDL says */
 static void
@@ -75,31 +301,53 @@ handle_event (const SDL_Event *event)
       _giza_server_stop (server);
       return;
     }
-  if (event->type < SDL_EVENT_WINDOW_FIRST || event->type > SDL_EVENT_WINDOW_LAST)
-    return;
-  /* the window can be destroyed since */
-  shown = SDL_GetWindowFromID (event->window.windowID);
-  window = shown ? SDL_GetPointerProperty (SDL_GetWindowProperties (shown), WINDOW_PROPERTY,
-                                           NULL) : NULL;
+  shown = SDL_GetWindowFromEvent (event);
+  window = window_of (shown);
   if (!window)
     return;
 
   switch (event->type)
     {
+    case SDL_EVENT_WINDOW_RESTORED:
+      if (_giza_cursor_is_wanted (window))
+        SDL_RaiseWindow (shown);
+      _giza_cursor_returned (server, window);
+      window->is_changed = 1;
+      break;
     case SDL_EVENT_WINDOW_SHOWN:
     case SDL_EVENT_WINDOW_EXPOSED:
-    case SDL_EVENT_WINDOW_RESTORED:
     case SDL_EVENT_WINDOW_RESIZED:
     case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
       window->is_changed = 1;
       break;
     case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+      _giza_macos_do_not_fade (macos_window_of (shown));
       SDL_HideWindow (shown);
-      _giza_server_window_closed (server);
+      check_windows ();
+      _giza_server_window_closed (server, window);
+      break;
+    case SDL_EVENT_WINDOW_MOUSE_ENTER:
+      choose_pointer ();
       break;
     default:
+      handle_input (window, event);
       break;
     }
+}
+
+/* A window comes to the front when it is shown, but does not get the keyboard. While the keyboard
+ * goes back it is the one that stays there, and not the window that was left before. */
+static void
+show_window (giza_shown_t *window)
+{
+  _giza_macos_unhide ();
+  /* one that was minimized when the user closed it would be that again */
+  if (SDL_GetWindowFlags (window->display) & SDL_WINDOW_MINIMIZED)
+    SDL_RestoreWindow (window->display);
+  SDL_ShowWindow (window->display);
+  put_in_front (window->display);
+  is_lift_due ();
+  left_window = SDL_GetWindowID (window->display);
 }
 
 static const char *
@@ -120,28 +368,29 @@ create_window (giza_shown_t *window, const giza_screen_make_t *make)
   if (make->has_position)
     SDL_SetWindowPosition (shown, make->x, make->y);
   if (make->is_iconic)
-    SDL_MinimizeWindow (shown);
-  SDL_ShowWindow (shown);
+    {
+      SDL_MinimizeWindow (shown);
+      SDL_ShowWindow (shown);
+    }
+  else
+    show_window (window);
   return NULL;
 }
 
 static void
 destroy_window (giza_shown_t *window)
 {
+  _giza_macos_do_not_fade (macos_window_of (window->display));
   SDL_DestroyWindow (window->display);
   window->display = NULL;
+  short_pauses_end = SDL_GetTicks () + SHORT_PAUSES_TIME;
+  check_windows ();
 }
 
 static int
 is_window_hidden (const giza_shown_t *window)
 {
   return (SDL_GetWindowFlags (window->display) & SDL_WINDOW_HIDDEN) != 0;
-}
-
-static void
-show_window (giza_shown_t *window)
-{
-  SDL_ShowWindow (window->display);
 }
 
 static void
@@ -160,11 +409,10 @@ measure_window (const giza_shown_t *window, int *width, int *height)
     }
 }
 
-/* Shows the picture of a window. One that cannot be seen gets an event when that changes. */
+/* Shows a picture in a window. One that cannot be seen gets an event when that changes. */
 static void
-paint_window (giza_shown_t *window)
+paint_window (giza_shown_t *window, cairo_surface_t *picture)
 {
-  cairo_surface_t *picture = _giza_sheet_picture (window->sheet);
   const int width = cairo_image_surface_get_width (picture);
   const int height = cairo_image_surface_get_height (picture);
   SDL_Surface *source, *target;
@@ -190,11 +438,119 @@ paint_window (giza_shown_t *window)
   SDL_DestroySurface (source);
 }
 
+/* What the user did in a window that SDL has not been asked for yet, and which is dropped */
+typedef struct {
+  giza_shown_t *window;
+  SDL_WindowID shown;
+  double density;
+  int only_movements;
+} old_input_t;
+
+/* For SDL_FilterEvents: false for an event that is dropped. The cursor still follows the pointer
+ * to where it is, unless that is about to be put elsewhere. */
+static bool SDLCALL
+is_no_old_input (void *argument, SDL_Event *event)
+{
+  const old_input_t *old = argument;
+
+  switch (event->type)
+    {
+    case SDL_EVENT_KEY_DOWN:
+      return old->only_movements || event->key.windowID != old->shown;
+    case SDL_EVENT_TEXT_INPUT:
+      return old->only_movements || event->text.windowID != old->shown;
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+      return old->only_movements || event->button.windowID != old->shown;
+    case SDL_EVENT_MOUSE_MOTION:
+      if (event->motion.windowID != old->shown)
+        return true;
+      if (!old->only_movements)
+        _giza_cursor_moved (old->window, old->density * event->motion.x,
+                            old->density * event->motion.y, old->density);
+      return false;
+    default:
+      return true;
+    }
+}
+
+/* Drops the keys, buttons and movements of a window that are still in the queue, as xwdriv.c does
+ * when a program asks for the cursor. All other events stay there in their order. The times of
+ * events do not say what was before, as each window system has its own clock for them. */
+static void
+drop_old_input (giza_shown_t *window, int only_movements)
+{
+  old_input_t old;
+
+  old.window = window;
+  old.shown = SDL_GetWindowID (window->display);
+  old.density = SDL_GetWindowPixelDensity (window->display);
+  old.only_movements = only_movements;
+  SDL_PumpEvents ();
+  SDL_FilterEvents (is_no_old_input, &old);
+}
+
+/* A window that a program waits for comes to the front with the keyboard, also if the user has
+ * minimized it. That it is restored can take some time. */
+static void
+begin_input (giza_shown_t *window, int only_clicks)
+{
+  SDL_Window *shown = window->display;
+
+  if (only_clicks)
+    {
+      drop_old_input (window, 0);
+      return;
+    }
+  nlifts = SDL_arraysize (lift_times);
+  _giza_macos_remember_front ();
+  _giza_macos_unhide ();
+  if (SDL_GetWindowFlags (shown) & SDL_WINDOW_MINIMIZED)
+    SDL_RestoreWindow (shown);
+  SDL_RaiseWindow (shown);
+  SDL_StartTextInput (shown);
+  choose_pointer ();
+  drop_old_input (window, 0);
+}
+
+static void
+end_input (giza_shown_t *window)
+{
+  SDL_StopTextInput (window->display);
+  choose_pointer ();
+}
+
+/* Moves the pointer to a place in a window, in pixels, where the window system allows that. SDL
+ * does nothing if the window is minimized, which one that is restored still is until SDL says
+ * that it is not. */
+static int
+place_pointer (giza_shown_t *window, double x, double y)
+{
+  const double density = SDL_GetWindowPixelDensity (window->display);
+
+  drop_old_input (window, 1);
+  if (SDL_GetWindowFlags (window->display) & SDL_WINDOW_MINIMIZED)
+    return 1;
+  SDL_WarpMouseInWindow (window->display, (float) (x / density), (float) (y / density));
+  return 0;
+}
+
+/* Gives the keyboard back to the program that had it before the first one asked for a cursor.
+ * Only macOS needs that, where a window that is in front without the keyboard has to be put
+ * there. */
+static void
+leave_window (giza_shown_t *window)
+{
+  if (_giza_macos_give_back ())
+    start_lifts (window ? window->display : NULL);
+}
+
 /* Gives SDL the events that a user would have caused, and does what follows from them unless
  * they are to wait like those of a user */
 static void
 act_in_window (giza_shown_t *window, const giza_screen_event_t *what)
 {
+  static char text[sizeof (what->text)];        /* until SDL is done with the event */
+  const Uint64 long_ago = 1;                    /* window systems can have another clock */
   const SDL_WindowID shown = SDL_GetWindowID (window->display);
   SDL_Event event;
 
@@ -205,7 +561,17 @@ act_in_window (giza_shown_t *window, const giza_screen_event_t *what)
       event.type = SDL_EVENT_KEY_DOWN;
       event.key.windowID = shown;
       event.key.key = (SDL_Keycode) what->code;
+      event.key.mod = (SDL_Keymod) what->modifiers;
       event.key.down = true;
+      if (!what->text[0])
+        break;
+      event.common.timestamp = long_ago;
+      SDL_PushEvent (&event);
+      SDL_zero (event);
+      memcpy (text, what->text, sizeof (text));
+      event.type = SDL_EVENT_TEXT_INPUT;
+      event.text.windowID = shown;
+      event.text.text = text;
       break;
     case GIZA_EVENT_BUTTON:
       event.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
@@ -230,6 +596,7 @@ act_in_window (giza_shown_t *window, const giza_screen_event_t *what)
       event.window.windowID = shown;
       break;
     }
+  event.common.timestamp = long_ago;
   if (event.type != 0)
     SDL_PushEvent (&event);
   if (what->is_queued)
@@ -253,7 +620,7 @@ wake_up (void)
 
 static const giza_display_t display = {
   create_window, destroy_window, is_window_hidden, show_window, fit_window, measure_window,
-  paint_window, act_in_window, wake_up
+  paint_window, begin_input, end_input, place_pointer, leave_window, act_in_window, wake_up
 };
 
 /* Does what the user wants, if there is anything */
@@ -266,18 +633,18 @@ handle_events (void)
     handle_event (&event);
 }
 
-/* Waits until the user or another program wants something. SDL can only wait if it has a
- * window. */
+/* Waits until the user or another program wants something, but not longer than some
+ * milliseconds, if these are not negative. SDL can only wait if it has a window. */
 static void
-wait_for_something (void)
+wait_for_something (Sint32 milliseconds)
 {
   SDL_Event event;
 
   if (!_giza_server_has_windows (server))
-    _giza_server_wait (server, PAUSE);
-  else if (SDL_WaitEvent (&event))
+    _giza_server_wait (server, SDL_GetTicks () < short_pauses_end ? SHORT_PAUSE : PAUSE);
+  else if (SDL_WaitEventTimeout (&event, milliseconds))
     handle_event (&event);
-  else
+  else if (milliseconds < 0)
     SDL_Delay (10);
 }
 
@@ -307,11 +674,14 @@ report (char what, const char *format, ...)
 }
 
 /* What the user sees of a program that is not one: no place among those that are running, and
- * no focus for its windows unless the user gives it */
+ * no focus for its windows unless the user gives it or a program waits for the cursor */
 static void
 set_hints (void)
 {
   SDL_SetHint (SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN, "0");
+  SDL_SetHint (SDL_HINT_WINDOW_ACTIVATE_WHEN_RAISED, "1");
+  /* a click in a window without the focus counts too, as with X11 */
+  SDL_SetHint (SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");
   SDL_SetHint (SDL_HINT_MAC_BACKGROUND_APP, "1");
   /* windows that are closed can be opened again */
   SDL_SetHint (SDL_HINT_QUIT_ON_LAST_WINDOW_CLOSE, "0");
@@ -326,9 +696,12 @@ set_hints (void)
 static int
 start_display (void)
 {
-  const char *driver;
+  const char *driver = SDL_GetHint (SDL_HINT_VIDEO_DRIVER);
 
   set_hints ();
+  /* a window comes to the front without the keyboard only if macOS knows this before SDL */
+  if (!driver || strcmp (driver, "cocoa") == 0)
+    _giza_macos_set_policy ();
   if (!SDL_Init (SDL_INIT_VIDEO))
     return report (GIZA_SCREEN_IS_REFUSED, "The window program cannot use the display: %s",
                    SDL_GetError ()), 1;
@@ -349,10 +722,8 @@ start_display (void)
       return report (GIZA_SCREEN_IS_REFUSED, "The window program cannot use the display: "
                      "there is no screen"), 1;
     }
-#ifdef __APPLE__
   if (strcmp (driver, "cocoa") == 0)
-    _giza_set_activation_policy ();
-#endif
+    _giza_macos_start ();
   return 0;
 }
 
@@ -376,8 +747,11 @@ serve (void)
       _giza_server_open (server);
       while (_giza_server_is_running (server))
         {
-          if (_giza_server_work (server) == 0)
-            wait_for_something ();
+          const int is_busy = _giza_server_work (server);
+          const Sint32 milliseconds = lift_left_window ();
+
+          if (!is_busy)
+            wait_for_something (milliseconds);
           handle_events ();
         }
     }

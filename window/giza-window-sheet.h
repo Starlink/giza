@@ -41,6 +41,10 @@ int  _giza_sheet_has_plot (const giza_sheet_t *sheet);
 /* CAIRO_FORMAT_ARGB32, and opaque. It is that of the sheet, until this is resized. */
 cairo_surface_t *_giza_sheet_picture (const giza_sheet_t *sheet);
 
+/* A context for a picture of that size, in the units of the page, which are all that it draws
+ * on */
+cairo_t *_giza_sheet_context (const giza_sheet_t *sheet, cairo_surface_t *picture);
+
 /* From a place on the picture, in pixels, to one on the page in its units, and back */
 void _giza_sheet_to_page (const giza_sheet_t *sheet, double *x, double *y);
 void _giza_sheet_to_picture (const giza_sheet_t *sheet, double *x, double *y);

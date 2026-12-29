@@ -72,20 +72,31 @@ _giza_paint_background (const giza_sheet_t *sheet)
   cairo_destroy (context);
 }
 
-/* Paints steps over what is there, on the pixels that the page is on. Returns nonzero if any
- * is missing, for lack of memory. */
-static int
-_giza_paint_steps (const giza_sheet_t *sheet, const giza_drawing_t *steps)
+/**
+ * Creates a context that draws in the units of the page on a picture with the size of the sheet's
+ */
+cairo_t *
+_giza_sheet_context (const giza_sheet_t *sheet, cairo_surface_t *picture)
 {
-  cairo_t *context = cairo_create (sheet->picture);
-  cairo_font_options_t *options = cairo_font_options_create ();
-  cairo_status_t status;
+  cairo_t *context = cairo_create (picture);
 
   cairo_translate (context, sheet->left, sheet->top);
   cairo_rectangle (context, 0., 0., ceil (sheet->scale * sheet->width - ROUNDING),
                    ceil (sheet->scale * sheet->height - ROUNDING));
   cairo_clip (context);
   cairo_scale (context, sheet->scale, sheet->scale);
+  return context;
+}
+
+/* Paints steps over what is there, on the pixels that the page is on. Returns nonzero if any
+ * is missing, for lack of memory. */
+static int
+_giza_paint_steps (const giza_sheet_t *sheet, const giza_drawing_t *steps)
+{
+  cairo_t *context = _giza_sheet_context (sheet, sheet->picture);
+  cairo_font_options_t *options = cairo_font_options_create ();
+  cairo_status_t status;
+
   /* A program measures each font without hinting before it draws with it, and cairo keeps that for
    * the font. Here it is set, so that text has the pixels that it has in a PNG file. */
   cairo_font_options_set_hint_style (options, CAIRO_HINT_STYLE_NONE);

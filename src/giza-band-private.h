@@ -27,6 +27,8 @@
 
 #include "giza-drawing-private.h"
 
+#define GIZA_MAX_BAND_MODES 8
+
 typedef struct
 {
   cairo_surface_t *onscreen;
@@ -55,6 +57,8 @@ typedef struct
 } giza_band_shape_t;
 
 int _giza_init_band (int mode);
+void _giza_set_band_pen (cairo_t *context);
+void _giza_describe_band (int mode, giza_band_shape_t *shape);   /* its color and its pen */
 void _giza_draw_band (cairo_t *context, const giza_band_shape_t *shape, double x, double y);
 void _giza_refresh_band (int mode, int nanc, const int *xanc, const int *yanc, int x2, int y2);
 void _giza_destroy_band (int mode);

@@ -15,6 +15,7 @@
 #include "giza-screen-connect-private.h"
 
 #include <errno.h>
+#include <limits.h>
 #include <math.h>
 #include <poll.h>
 #include <signal.h>
@@ -60,6 +61,7 @@ static pid_t started[MAX_STARTS];    /* the window programs so far, or 0 for one
 static volatile sig_atomic_t nstarted;
 static pid_t others[20];             /* this program with arguments, until it is waited for */
 static double start_time;
+static char *said;                   /* what the last program has written */
 static double most_megabytes = MAX_MEGABYTES;
 
 /*************************************************************
@@ -162,6 +164,25 @@ stop_all (void)
     send_signal (others[i], SIGKILL);
 }
 
+#ifndef __APPLE__
+/* Reads what /proc has in a file about a process, which is nothing if that has ended. The system
+ * says that these files are empty. This can be called for a signal. */
+static inline void
+read_about (pid_t process, const char *what, char *text, size_t size)
+{
+  char name[60];
+  ssize_t n;
+  int fd;
+
+  snprintf (name, sizeof (name), "/proc/%d/%s", (int) process, what);
+  fd = open (name, O_RDONLY);
+  n = fd >= 0 ? read (fd, text, size - 1) : 0;
+  if (fd >= 0)
+    close (fd);
+  text[n > 0 ? n : 0] = '\0';
+}
+#endif
+
 /* The memory of a process in megabytes, or 0 if it is not known. This can be called for a
  * signal. */
 static inline double
@@ -174,18 +195,13 @@ footprint (pid_t process)
     return (double) info.ri_phys_footprint / 1048576.;
   return 0.;
 #else
-  char name[40], text[200];
-  int fd, fields = 0, i;
+  char text[200];
+  int fields = 0, i;
   long pages = 0;
-  ssize_t n;
 
-  snprintf (name, sizeof (name), "/proc/%d/statm", (int) process);
-  fd = open (name, O_RDONLY);
-  n = fd >= 0 ? read (fd, text, sizeof (text)) : 0;
-  if (fd >= 0)
-    close (fd);
+  read_about (process, "statm", text, sizeof (text));
   /* the second number is that of its pages in memory */
-  for (i = 0; i < n && fields < 2; i++)
+  for (i = 0; text[i] && fields < 2; i++)
     if (text[i] == ' ')
       fields++;
     else if (fields == 1)
@@ -208,16 +224,14 @@ work_seconds (pid_t process)
   return 1.e-9 * (double) (info.ri_user_time + info.ri_system_time) * unit.numer / unit.denom;
 #else
   unsigned long in_program = 0, in_system = 0;
-  char name[40], *text, *end;
+  char text[1000], *end;
 
-  snprintf (name, sizeof (name), "/proc/%d/stat", (int) process);
-  text = slurp (name);
+  read_about (process, "stat", text, sizeof (text));
   /* they are 12 fields after the name of the program, which is in parentheses */
-  end = text ? strrchr (text, ')') : NULL;
+  end = strrchr (text, ')');
   if (end)
     sscanf (end + 1, " %*c %*d %*d %*d %*d %*d %*u %*u %*u %*u %*u %lu %lu", &in_program,
             &in_system);
-  free (text);
   return (double) (in_program + in_system) / (double) sysconf (_SC_CLK_TCK);
 #endif
 }
@@ -312,6 +326,61 @@ wait_for (pid_t process)
     if (others[i] == process)
       others[i] = 0;
   return WIFEXITED (status) ? WEXITSTATUS (status) : -WTERMSIG (status);
+}
+
+static inline int
+says (const char *text)
+{
+  if (said && strstr (said, text))
+    return 1;
+  fprintf (stderr, "\"%s\" is not in: %.1000s\n", text, said ? said : "");
+  return 0;
+}
+
+/* Waits until a program that is running has written a line, which can only be there once */
+static inline void
+wait_until_said (const char *output, const char *line)
+{
+  const double until = _giza_seconds () + 20.;
+
+  do
+    {
+      pause_for (0.005);
+      free (said);
+      said = slurp (output);
+    }
+  while (count (said, line) == 0 && _giza_seconds () < until);
+  CHECK (count (said, line) == 1);
+}
+
+/* Starts a program that says when it is ready, and waits for that */
+static inline pid_t
+start_and_wait (const char *const *arguments, char *output, size_t size)
+{
+  pid_t process;
+
+  snprintf (output, size, "%s/program-output", directory);
+  unlink (output);
+  process = start (self, arguments, output);
+  wait_until_said (output, "ready\n");
+  return process;
+}
+
+/* Lets a program go on that waits for a file */
+static inline void
+let_go (const char *name)
+{
+  close (open (name, O_WRONLY | O_CREAT, 0600));
+}
+
+/* Waits for the check that has started this program. It gives up after some time. */
+static inline void
+wait_for_file (const char *name)
+{
+  const double until = _giza_seconds () + 20.;
+
+  while (access (name, F_OK) != 0 && _giza_seconds () < until)
+    pause_for (0.005);
 }
 
 /* A command of the window program: its status, and what it writes, which the caller frees */
@@ -417,6 +486,23 @@ pixel (cairo_surface_t *picture, int x, int y)
   return value & 0xffffff;
 }
 
+/* The number of pixels that are not equal in two pictures, or all if they have two sizes */
+static inline int
+count_different (cairo_surface_t *a, cairo_surface_t *b)
+{
+  const int width = a ? cairo_image_surface_get_width (a) : 0;
+  const int height = a ? cairo_image_surface_get_height (a) : 0;
+  int x, y, n = 0;
+
+  if (!a || !b || width != cairo_image_surface_get_width (b)
+      || height != cairo_image_surface_get_height (b))
+    return INT_MAX;
+  for (y = 0; y < height; y++)
+    for (x = 0; x < width; x++)
+      n += pixel (a, x, y) != pixel (b, x, y);
+  return n;
+}
+
 /* The number of lines in a window, or -1 if there is no such window or anything else in it */
 static inline int
 count_lines (const char *name)
@@ -438,6 +524,24 @@ count_lines (const char *name)
     }
   cairo_surface_destroy (picture);
   return n;
+}
+
+/* Does something in a window as if the user had */
+static inline int
+act (giza_screen_event_t event)
+{
+  giza_bytes_t contents = { NULL, 0, 0, 0 };
+  const int fd = _giza_screen_connect (NULL, 0);
+  int failed = 1;
+
+  _giza_put_screen_event (&contents, &event);
+  if (fd >= 0)
+    {
+      failed = _giza_screen_ask (fd, GIZA_MESSAGE_EVENT, &contents, GIZA_MESSAGE_DONE, NULL);
+      close (fd);
+    }
+  free (contents.data);
+  return failed;
 }
 
 /* The number of windows that are private or not, and of those that the user has closed */

@@ -182,24 +182,6 @@ private_window_goes (void)
   return 0;
 }
 
-/* Does something in a window as if the user had */
-static int
-act (giza_screen_event_t event)
-{
-  giza_bytes_t contents = { NULL, 0, 0, 0 };
-  const int fd = _giza_screen_connect (NULL, 0);
-  int failed = 1;
-
-  _giza_put_screen_event (&contents, &event);
-  if (fd >= 0)
-    {
-      failed = _giza_screen_ask (fd, GIZA_MESSAGE_EVENT, &contents, GIZA_MESSAGE_DONE, NULL);
-      close (fd);
-    }
-  free (contents.data);
-  return failed;
-}
-
 /*************************************************************
  *
  *  The other programs
@@ -467,16 +449,76 @@ check_events (void)
   CHECK (act (event) != 0 && strcmp (_giza_screen_error (), "There is no window no such") == 0);
 }
 
-/* A window has no cursor, and a program that asks for one goes on */
+/* Whether a request for the cursor is refused, which ends the connection */
+static int
+is_cursor_refused (int fd, const giza_bytes_t *contents, const char *reason)
+{
+  const int failed = _giza_screen_ask (fd, GIZA_MESSAGE_CURSOR, contents, GIZA_MESSAGE_KEY, NULL);
+  const int is_refused = failed && strstr (_giza_screen_error (), reason) != NULL;
+
+  if (!is_refused)
+    fprintf (stderr, "%s\n", failed ? _giza_screen_error () : "It has a cursor");
+  close (fd);
+  return is_refused;
+}
+
+/* Requests for the cursor that are wrong, and one in a private window */
 static void
 check_cursor (void)
 {
-  const int fd = _giza_screen_connect (NULL, 0);
+  giza_bytes_t cursor = { NULL, 0, 0, 0 }, window = { NULL, 0, 0, 0 };
+  giza_bytes_t click = { NULL, 0, 0, 0 };
+  giza_cursor_request_t request;
+  giza_screen_request_t open;
+  giza_screen_event_t event;
+  giza_screen_key_t key;
+  giza_message_t answer;
+  giza_reader_t reader;
+  int fds[3], i;
 
-  CHECK (_giza_screen_ask (fd, GIZA_MESSAGE_CURSOR, NULL, GIZA_MESSAGE_KEY, NULL) != 0);
-  CHECK (strstr (_giza_screen_error (), "cursor") != NULL);
-  CHECK (_giza_screen_ask (fd, GIZA_MESSAGE_LIST, NULL, GIZA_MESSAGE_NAMES, NULL) == 0);
-  close (fd);
+  memset (&request, 0, sizeof (request));
+  _giza_put_cursor_request (&cursor, &request);
+  memset (&open, 0, sizeof (open));
+  open.is_private = 1;
+  open.width = WIDTH;
+  open.height = HEIGHT;
+  open.units_per_inch = UNITS_PER_INCH;
+  _giza_put_screen_request (&window, &open);
+
+  CHECK (is_cursor_refused (_giza_screen_connect (NULL, 0), &cursor, "which window"));
+  for (i = 0; i < 3; i++)
+    {
+      fds[i] = _giza_screen_connect (NULL, 0);
+      CHECK (_giza_screen_ask (fds[i], GIZA_MESSAGE_OPEN, &window, GIZA_MESSAGE_OPENED, NULL)
+             == 0);
+    }
+  CHECK (is_cursor_refused (fds[0], NULL, "cannot read what the cursor"));
+
+  /* a program that waits asks again */
+  CHECK (_giza_message_send (fds[1], GIZA_MESSAGE_CURSOR, &cursor) == GIZA_SOCKET_FINE);
+  CHECK (is_cursor_refused (fds[1], &cursor, "waits for the cursor already"));
+
+  /* nothing comes for the end of a wait that there is not */
+  CHECK (_giza_message_send (fds[2], GIZA_MESSAGE_CANCEL, NULL) == GIZA_SOCKET_FINE);
+  CHECK (_giza_screen_ask (fds[2], GIZA_MESSAGE_LIST, NULL, GIZA_MESSAGE_NAMES, NULL) == 0);
+
+  /* a button in a private window */
+  memset (&event, 0, sizeof (event));
+  event.kind = GIZA_EVENT_BUTTON;
+  event.code = 1;
+  event.x = 10.;
+  event.y = 20.;
+  _giza_put_screen_event (&click, &event);
+  CHECK (_giza_message_send (fds[2], GIZA_MESSAGE_CURSOR, &cursor) == GIZA_SOCKET_FINE);
+  CHECK (_giza_screen_ask (fds[2], GIZA_MESSAGE_EVENT, &click, GIZA_MESSAGE_KEY, &answer) == 0);
+  reader = _giza_message_contents (&answer);
+  _giza_read_screen_key (&reader, &key);
+  CHECK (reader.left == 0 && !reader.error && key.key == 'A' && key.x == 10. && key.y == 20.);
+  _giza_message_free (&answer);
+  close (fds[2]);
+  free (click.data);
+  free (cursor.data);
+  free (window.data);
 }
 
 /* Several programs at once start one window program, and no line is lost */
@@ -613,7 +655,7 @@ check_displays (void)
 #else
   const int is_one = 0;
 #endif
-  char paths[3][2][GIZA_MAX_SOCKET_PATH];
+  char paths[3][2][GIZA_MAX_SOCKET_PATH], path[GIZA_MAX_SOCKET_PATH];
   const int before = (stop_program (), count_starts ());
   pid_t first;
   int i;
@@ -630,6 +672,12 @@ check_displays (void)
       CHECK (i == 0 || (strcmp (paths[i][1], paths[i - 1][1]) == 0) == is_one);
     }
   unsetenv ("WAYLAND_DISPLAY");
+  /* the first screen of an X server is that without a number, and a server can have others */
+  setenv ("DISPLAY", ":91.0", 1);
+  CHECK (_giza_screen_socket (NULL, path, sizeof (path)) == 0 && strcmp (path, paths[0][0]) == 0);
+  setenv ("DISPLAY", ":91.1", 1);
+  CHECK (_giza_screen_socket (NULL, path, sizeof (path)) == 0
+         && (strcmp (path, paths[0][0]) == 0) == is_one);
 
   setenv ("DISPLAY", ":91", 1);
   CHECK (draw ("display", 1, 0, 2) == 0);

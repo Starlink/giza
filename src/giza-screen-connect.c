@@ -205,23 +205,40 @@ _giza_screen_directory (char *path, size_t size)
 }
 
 static unsigned long
-_giza_hash (const char *text)
+_giza_hash (const char *text, size_t length)
 {
-  return _giza_checksum (GIZA_CHECKSUM_START, (const unsigned char *) text, strlen (text));
+  return _giza_checksum (GIZA_CHECKSUM_START, (const unsigned char *) text, length);
+}
+
+/**
+ * The length of the name of an X display without the number of its screen, if that is 0, as it is
+ * without a number. Another screen has its own windows.
+ */
+size_t
+_giza_display_length (const char *display)
+{
+  const char *number = strrchr (display, ':');
+  const size_t digits = number ? strspn (number + 1, "0123456789") : 0;
+
+  if (digits > 0 && strcmp (number + 1 + digits, ".0") == 0)
+    return (size_t) (number + 1 + digits - display);
+  return strlen (display);
 }
 
 /* What is different for two displays of this machine. The windows of macOS are all on the one
  * screen of the user, and DISPLAY is that of an X server beside it. */
-static const char *
-_giza_display (void)
+static unsigned long
+_giza_hash_display (void)
 {
 #ifdef __APPLE__
-  return "";
+  return _giza_hash ("", 0);
 #else
   const char *wayland = _giza_environment ("WAYLAND_DISPLAY");
   const char *x11 = _giza_environment ("DISPLAY");
 
-  return wayland ? wayland : x11 ? x11 : "";
+  if (wayland)
+    return _giza_hash (wayland, strlen (wayland));
+  return _giza_hash (x11 ? x11 : "", x11 ? _giza_display_length (x11) : 0);
 #endif
 }
 
@@ -239,9 +256,9 @@ _giza_screen_socket (const char *window, char *path, size_t size)
     return 1;
   if (window)
     length = snprintf (path, size, "%s/giza-%08lx-%08lx", directory,
-                       _giza_hash (_giza_display ()), _giza_hash (window));
+                       _giza_hash_display (), _giza_hash (window, strlen (window)));
   else
-    length = snprintf (path, size, "%s/giza-%08lx", directory, _giza_hash (_giza_display ()));
+    length = snprintf (path, size, "%s/giza-%08lx", directory, _giza_hash_display ());
   if (length < 0 || (size_t) length >= MIN (size, GIZA_MAX_SOCKET_PATH))
     return _giza_fail_with ("The path of the directory %s is too long for a window", directory);
   return 0;
@@ -894,6 +911,87 @@ _giza_screen_change_page (giza_screen_t *screen, int width, int height)
   failed = _giza_screen_ask (screen->fd, GIZA_MESSAGE_PAGE, &contents, GIZA_MESSAGE_DONE, NULL);
   free (contents.data);
   return _giza_keep_reason (screen, failed);
+}
+
+/* Lets the window program wait for the user, and returns what that has done. If something can be
+ * read from fd first, which can be -1, that is over, and the key is 0. */
+static int
+_giza_wait_for_key (giza_screen_t *screen, const giza_cursor_request_t *request, int fd,
+                    giza_screen_key_t *key)
+{
+  struct pollfd polled[2];
+  giza_bytes_t contents = { NULL, 0, 0, 0 };
+  giza_message_t answer;
+  giza_reader_t reader;
+  int is_cancelled = 0, failed;
+
+  if (_giza_is_over (screen))
+    return 1;
+  _giza_put_cursor_request (&contents, request);
+  failed = _giza_send_message (screen->fd, GIZA_MESSAGE_CURSOR, &contents);
+  free (contents.data);
+  if (!failed && fd >= 0)
+    {
+      polled[0].fd = screen->fd;
+      polled[1].fd = fd;
+      polled[0].events = polled[1].events = POLLIN;
+      polled[0].revents = 0;
+      while (poll (polled, 2, -1) < 0 && errno == EINTR)
+        ;
+      is_cancelled = polled[0].revents == 0;
+      if (is_cancelled)
+        failed = _giza_send_message (screen->fd, GIZA_MESSAGE_CANCEL, NULL);
+    }
+  if (!failed)
+    failed = _giza_get_answer (screen->fd, GIZA_MESSAGE_KEY, &answer, 0.);
+  if (failed)
+    return _giza_keep_reason (screen, failed);
+
+  reader = _giza_message_contents (&answer);
+  _giza_read_screen_key (&reader, key);
+  _giza_message_free (&answer);
+  if (reader.error)
+    return _giza_fail_with ("The window program sent something that cannot be read");
+  return key->key == 0 && !is_cancelled ? GIZA_SCREEN_CLOSED : 0;
+}
+
+/**
+ * Waits until the user has pressed a key or a button in a window, which is shown if it is not.
+ * Returns the character and the place of the cursor on the page, but not after a failure, or if
+ * the user has closed the window.
+ */
+int
+_giza_screen_cursor (giza_screen_t *screen, const giza_cursor_request_t *request, double *x,
+                     double *y, char *ch)
+{
+  giza_screen_key_t key;
+  const int failed = _giza_wait_for_key (screen, request, -1, &key);
+
+  if (failed)
+    return failed;
+  *x = key.x;
+  *y = key.y;
+  *ch = (char) key.key;
+  return 0;
+}
+
+/**
+ * Waits until the user has pressed a button in a window, which stays as it is, or until
+ * something can be read from fd. Returns the character of the button, or 0.
+ */
+int
+_giza_screen_click (giza_screen_t *screen, int fd, char *ch)
+{
+  giza_cursor_request_t request;
+  giza_screen_key_t key;
+  int failed;
+
+  memset (&request, 0, sizeof (request));
+  request.only_clicks = 1;
+  failed = _giza_wait_for_key (screen, &request, fd, &key);
+  if (!failed)
+    *ch = (char) key.key;
+  return failed;
 }
 
 /**
