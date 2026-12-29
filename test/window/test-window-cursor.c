@@ -46,8 +46,12 @@
  *
  *************************************************************/
 
+/* The Fortran module has it, but giza.h does not */
+void giza_mark_line_char_float (int maxpts, int *npts, float *xpts, float *ypts, char *ch);
+
 static int alarm_pipe[2];            /* it can be read after SIGUSR1 */
 static int nanswers;
+static int nmore = MAX_POINTS;       /* points that can be marked after those that are there */
 
 /* The coordinates of the world are the pixels of the page, with y downwards */
 static void
@@ -82,6 +86,26 @@ say_movement (double *x, double *y, int *mode)
   fflush (stdout);
 }
 
+/* A line with a routine of Giza that returns at each key that it does not know. This asks again
+ * with the points that there are, until the line is complete. As in Fortran the key is a single
+ * character, and what follows it in memory is something else. */
+static void
+mark_until_done (int most, int *npoints, float *x, float *y)
+{
+  char key[2] = { '\0', '#' };
+
+  do
+    {
+      key[0] = 'x';
+      giza_mark_line_char_float (most, npoints, x, y, key);
+      if (key[0] == '?')
+        printf ("unknown\n");
+      if (key[1] != '#')
+        printf ("more than a key\n");
+    }
+  while (key[0] == '?');
+}
+
 /* PGCURS with a place to start at, or PGBAND with all that it has */
 static void
 ask_for_key (const char *arguments)
@@ -114,9 +138,13 @@ mark (const char *how, int npoints)
       x[i] = 300.5f + 50.f * (float) (i % (2 * MAX_POINTS));
       y[i] = 300.5f;
     }
-  most = npoints + MAX_POINTS;
+  most = npoints + nmore;
   if (strcmp (how, "line") == 0)
     cpglcur (most, &npoints, x, y);
+  else if (strcmp (how, "char") == 0)
+    mark_until_done (most, &npoints, x, y);
+  else if (strcmp (how, "sorted") == 0)
+    giza_mark_line_ordered_float (most, &npoints, x, y);
   else if (strcmp (how, "ordered") == 0)
     cpgncur (most, &npoints, x, y, 2);
   else
@@ -149,7 +177,8 @@ do_action (const char *argument)
     cpgsci (atoi (value));
   else if (IS ("erase"))
     cpgeras ();
-  else if (IS ("line") || IS ("ordered") || IS ("unordered"))
+  else if (IS ("char") || IS ("line") || IS ("ordered") || IS ("sorted")
+           || IS ("unordered"))
     {
       char how[20];
 
@@ -164,6 +193,8 @@ do_action (const char *argument)
         cpgmove (0.f, y);
         cpgdraw (20000.f, y);
       }
+  else if (IS ("more"))
+    nmore = atoi (value);
   else if (IS ("motion"))
     giza_set_motion_callback (say_movement);
   else if (IS ("page"))
@@ -172,6 +203,11 @@ do_action (const char *argument)
     cpgpap (4.f, 0.5f);
   else if (IS ("pixels"))
     use_pixels ();
+  else if (IS ("wide"))
+    {
+      cpgsvp (0.f, 1.f, 0.f, 1.f);
+      cpgswin (0.f, 10.f * WIDTH, HEIGHT, 0.f);
+    }
   else if (IS ("plot"))
     {
       cpgsfs (1);
@@ -179,6 +215,16 @@ do_action (const char *argument)
       cpgsch (4.f);
       cpgtext (50.f, 480.f, "Some text");
     }
+  else if (IS ("point"))
+    {
+      float x, y;
+
+      if (sscanf (value, "%f,%f", &x, &y) != 2)
+        return 2;
+      cpgpt1 (x, y, 2);
+    }
+  else if (IS ("dashes"))
+    cpgsls (2);
   else if (IS ("say"))
     {
       printf ("%s\n", value);
@@ -1237,6 +1283,306 @@ check_work (void)
   CHECK (ends_with (&program, 0));
 }
 
+/* A band with more points than a message has room for */
+static void
+check_many_anchors (void)
+{
+  const program_t program = PROGRAM ("open=anchors/GWM", "page", "pixels", "char=9000");
+
+  CHECK (is_waited_for ("anchors", 1));
+  press_button ("anchors", 1, 100.5, 100.5);
+  CHECK (is_waited_for ("anchors", 1));
+  press_button ("anchors", 3, 200.5, 100.5);
+  CHECK (ends_with (&program, 0));
+  CHECK (strstr (said, " 100.5,100.5\n") != NULL && count (said, "giza") == 0);
+}
+
+/* Presses keys where the cursor is, one for each time that a program asks for it */
+static void
+type_all (const char *window, const char *keys)
+{
+  for (; *keys; keys++)
+    {
+      CHECK (is_waited_for (window, 1));
+      type (window, *keys);
+    }
+}
+
+/* Whether the plot of a window is that of another one */
+static int
+are_same (const char *a, const char *b)
+{
+  cairo_surface_t *first = get_picture (a), *second = get_picture (b);
+  const int n = count_different (first, second);
+
+  cairo_surface_destroy (first);
+  cairo_surface_destroy (second);
+  if (n > 0)
+    fprintf (stderr, "%d pixels of %s and %s differ\n", n, a, b);
+  return n == 0;
+}
+
+/* What follows D in the three routines, and the number of points that they take */
+static void
+check_deletions (void)
+{
+  program_t program = PROGRAM ("open=empty/GWM", "page");
+  cairo_surface_t *first, *second;
+
+  CHECK (ends_with (&program, 0));
+
+  /* PGOLIN goes on at the point that it deletes, also if that was the only one */
+  program = PROGRAM ("open=marks/GWM", "page", "pixels", "unordered=3");
+  type_all ("marks", "dax");
+  CHECK (ends_with (&program, 0));
+  CHECK (says ("points: 300.5,300.5 350.5,300.5 400.5,300.5\n"));
+  program = PROGRAM ("open=marks/GWM", "page", "pixels", "unordered=1");
+  type_all ("marks", "dax");
+  CHECK (ends_with (&program, 0));
+  CHECK (says ("points: 300.5,300.5\n"));
+
+  /* PGNCUR starts in the middle, and not at the last point */
+  program = PROGRAM ("open=marks/GWM", "page", "pixels", "ordered=1");
+  type_all ("marks", "ax");
+  CHECK (ends_with (&program, 0));
+  CHECK (says ("points: 300.5,300.5 390.0,256.0\n"));
+
+  /* after D it stays where it is, and that deletes the nearest point */
+  program = PROGRAM ("open=marks/GWM", "page", "pixels", "ordered=3");
+  CHECK (is_waited_for ("marks", 1));
+  move_to ("marks", 305., 305.);
+  type_all ("marks", "dax");
+  CHECK (ends_with (&program, 0));
+  CHECK (says ("points: 305.0,305.0 350.5,300.5 400.5,300.5\n"));
+  program = PROGRAM ("open=marks/GWM", "page", "pixels", "ordered=3");
+  CHECK (is_waited_for ("marks", 1));
+  move_to ("marks", 360., 305.);
+  type_all ("marks", "dx");
+  CHECK (ends_with (&program, 0));
+  CHECK (says ("points: 300.5,300.5 400.5,300.5\n"));
+  CHECK (wait_for (PROGRAM ("open=marks-1/GWM", "page", "pixels", "point=300.5,300.5",
+                            "point=400.5,300.5").process) == 0);
+  CHECK (are_same ("marks", "marks-1"));
+
+  /* that is the nearest one on the page, and not in the world, which is ten times as wide */
+  program = PROGRAM ("open=marks/GWM", "page", "wide", "ordered=0");
+  CHECK (is_waited_for ("marks", 1));
+  press_button ("marks", 1, 100., 100.);
+  CHECK (is_waited_for ("marks", 1));
+  press_button ("marks", 1, 110., 160.);
+  CHECK (is_waited_for ("marks", 1));
+  press_button ("marks", 2, 108., 128.);
+  type_all ("marks", "x");
+  CHECK (ends_with (&program, 0));
+  CHECK (says ("points: 1100.0,160.0\n"));
+
+  /* a point with the same x as another one comes after it */
+  program = PROGRAM ("open=marks/GWM", "page", "pixels", "ordered=0");
+  CHECK (is_waited_for ("marks", 1));
+  press_button ("marks", 1, 100., 100.);
+  CHECK (is_waited_for ("marks", 1));
+  press_button ("marks", 1, 100., 200.);
+  CHECK (is_waited_for ("marks", 1));
+  press_button ("marks", 1, 50., 300.);
+  type_all ("marks", "x");
+  CHECK (ends_with (&program, 0));
+  CHECK (says ("points: 50.0,300.0 100.0,100.0 100.0,200.0\n"));
+
+  /* PGLCUR goes back to the point before, whose dot is there again if it is the first one */
+  program = PROGRAM ("open=marks/GWM", "page", "pixels", "line=1");
+  CHECK (is_waited_for ("marks", 1));
+  press_button ("marks", 1, 200.5, 100.5);
+  type_all ("marks", "dax");
+  CHECK (ends_with (&program, 0));
+  CHECK (says ("points: 300.5,300.5 300.5,300.5\n"));
+  program = PROGRAM ("open=marks/GWM", "page", "pixels", "line=0");
+  CHECK (is_waited_for ("marks", 1));
+  press_button ("marks", 1, 100.5, 100.5);
+  CHECK (is_waited_for ("marks", 1));
+  press_button ("marks", 1, 200.5, 160.5);
+  type_all ("marks", "dx");
+  CHECK (ends_with (&program, 0));
+  CHECK (says ("points: 100.5,100.5\n"));
+  program = PROGRAM ("open=marks-1/GWM", "page", "pixels", "line=0");
+  CHECK (is_waited_for ("marks-1", 1));
+  press_button ("marks-1", 1, 100.5, 100.5);
+  type_all ("marks-1", "x");
+  CHECK (ends_with (&program, 0));
+  first = get_picture ("marks-1");
+  second = get_picture ("empty");
+  CHECK (first && second && differs_near (first, second, 100, 100, 1));
+  cairo_surface_destroy (first);
+  cairo_surface_destroy (second);
+  CHECK (are_same ("marks", "marks-1"));
+
+  /* also if the line has dashes */
+  program = PROGRAM ("open=marks/GWM", "page", "pixels", "dashes", "line=0");
+  CHECK (is_waited_for ("marks", 1));
+  press_button ("marks", 1, 100.5, 100.5);
+  CHECK (is_waited_for ("marks", 1));
+  press_button ("marks", 1, 200.5, 160.5);
+  type_all ("marks", "dx");
+  CHECK (ends_with (&program, 0));
+  CHECK (are_same ("marks", "marks-1"));
+
+  /* without a point it starts again in the middle, on an empty page */
+  program = PROGRAM ("open=marks/GWM", "page", "pixels", "line=1");
+  type_all ("marks", "dx");
+  CHECK (ends_with (&program, 0));
+  CHECK (says ("points:\n"));
+  CHECK (are_same ("marks", "empty"));
+  program = PROGRAM ("open=marks/GWM", "page", "pixels", "line=1");
+  type_all ("marks", "dax");
+  CHECK (ends_with (&program, 0));
+  CHECK (says ("points: 390.0,256.0\n"));
+}
+
+/* Whether a line goes through a pixel of a window or one beside it, on an empty page */
+static int
+has_line_at (const char *window, int column, int row)
+{
+  cairo_surface_t *picture = get_picture (window);
+  int x, y, n = 0;
+
+  for (y = row - 1; y <= row + 1; y++)
+    for (x = column - 1; x <= column + 1; x++)
+      n += (pixel (picture, x, y) & 0xff) > 0x40;
+  cairo_surface_destroy (picture);
+  return n > 0;
+}
+
+/* The band of PGLCUR starts where the cursor was at the last key, also if that added no point. Its
+ * first request has none. */
+static void
+check_line_band (void)
+{
+  static const char *const more[] = { "more=5", "more=0" };
+  static const char keys[] = { '?', 'a' };
+  int i;
+
+  for (i = 0; i < 2; i++)
+    {
+      const program_t program = PROGRAM ("open=marks/GWM", "page", "pixels", more[i], "line=1");
+
+      CHECK (is_waited_for ("marks", 1));
+      move_to ("marks", 300.5, 100.5);
+      CHECK (!has_line_at ("marks", 300, 200));
+      type ("marks", keys[i]);
+      CHECK (is_waited_for ("marks", 1));
+      move_to ("marks", 500.5, 100.5);
+      CHECK (has_line_at ("marks", 400, 100));
+      CHECK (!has_line_at ("marks", 400, 200));
+      type_all ("marks", "x");
+      CHECK (ends_with (&program, 0));
+      CHECK (says ("points: 300.5,300.5\n"));
+      CHECK (says (i == 0 ? "unknown" : "limits"));
+    }
+}
+
+/* The two routines for lines that PGPLOT does not have. They have a band from the start, through
+ * the points that there are, and draw only lines to new ones. */
+static void
+check_other_lines (void)
+{
+  static const char *const how[] = { "char=2", "sorted=2" };
+  program_t program;
+  int i, j;
+
+  for (i = 0; i < 2; i++)
+    {
+      program = PROGRAM ("open=marks/GWM", "page", "pixels", how[i]);
+      for (j = 0; j < 3; j++)
+        {
+          CHECK (is_waited_for ("marks", 1));
+          move_to ("marks", 350.5, 100.5 + j);
+          CHECK (has_line_at ("marks", 325, 300));
+          CHECK (has_line_at ("marks", 350, 200));
+          type ("marks", j < 2 ? '?' : 'x');
+        }
+      CHECK (ends_with (&program, 0));
+      CHECK (count (said, "unknown") == 2);
+      CHECK (says ("points: 300.5,300.5 350.5,300.5\n"));
+      CHECK (are_same ("marks", "empty"));
+    }
+
+  for (i = 0; i < 2; i++)
+    {
+      const char *const window = i == 0 ? "marks" : "marks-1";
+
+      program = i == 0 ? PROGRAM ("open=marks/GWM", "page", "pixels", "char=0")
+        : PROGRAM ("open=marks-1/GWM", "page", "pixels", "line=0");
+      CHECK (is_waited_for (window, 1));
+      press_button (window, 1, 100.5, 100.5);
+      CHECK (is_waited_for (window, 1));
+      press_button (window, 1, 200.5, 160.5);
+      type_all (window, i == 0 ? "???x" : "x");
+      CHECK (ends_with (&program, 0));
+      CHECK (says ("points: 100.5,100.5 200.5,160.5\n"));
+    }
+  CHECK (are_same ("marks", "marks-1"));
+
+  /* q and Escape return no points */
+  for (i = 0; i < 2; i++)
+    {
+      program = PROGRAM ("open=marks/GWM", "page", "pixels", "char=2");
+      type_all ("marks", i == 0 ? "q" : "\033");
+      CHECK (ends_with (&program, 0));
+      CHECK (says ("points:\n"));
+      CHECK (count (said, "more than a key") == 0);
+    }
+}
+
+/* There can be more points than may be added. PGPLOT refuses others until enough are deleted. */
+static void
+check_too_many (void)
+{
+  static const char *const how[] = { "line=5", "ordered=5", "unordered=5", "char=5" };
+  int i;
+
+  for (i = 0; i < 4; i++)
+    {
+      program_t program = PROGRAM ("open=marks/GWM", "page", "pixels", "more=-4", how[i]);
+
+      type_all ("marks", "ax");
+      CHECK (ends_with (&program, 0));
+      CHECK (says ("limits"));
+      CHECK (says ("points: 300.5,300.5 350.5,300.5 400.5,300.5 450.5,300.5 500.5,300.5\n"));
+
+      program = PROGRAM ("open=marks/GWM", "page", "pixels", "more=-4", how[i]);
+      type_all ("marks", "ddddad");
+      CHECK (is_waited_for ("marks", 1));
+      press_button ("marks", 1, 100.5, 100.5);
+      type_all ("marks", "x");
+      CHECK (ends_with (&program, 0));
+      CHECK (count (said, "limits") == 1);
+      CHECK (says ("points: 100.5,100.5\n"));
+    }
+}
+
+/* All three take as many points as they may */
+static void
+check_most (void)
+{
+  static const char *const how[] = { "line=1", "ordered=1", "unordered=1" };
+  int i;
+
+  for (i = 0; i < 3; i++)
+    {
+      const program_t program = PROGRAM ("open=marks/GWM", "page", "pixels", "more=2", how[i]);
+
+      CHECK (is_waited_for ("marks", 1));
+      press_button ("marks", 1, 400., 100.);
+      CHECK (is_waited_for ("marks", 1));
+      press_button ("marks", 1, 450., 200.);
+      CHECK (is_waited_for ("marks", 1));
+      press_button ("marks", 1, 500., 300.);
+      type_all ("marks", "x");
+      CHECK (ends_with (&program, 0));
+      CHECK (says ("points: 300.5,300.5 400.0,100.0 450.0,200.0\n"));
+      CHECK (says ("limits"));
+    }
+}
+
 /* PGLCUR, PGNCUR and PGOLIN */
 static void
 check_marks (void)
@@ -1293,15 +1639,6 @@ check_marks (void)
   close_window ("marks");
   CHECK (ends_with (&program, 0));
   CHECK (says ("points: 50.0,60.0 390.0,256.0\n"));
-
-  /* a band with more points than it can have */
-  program = PROGRAM ("open=marks/GWM", "page", "pixels", "line=9000");
-  CHECK (is_waited_for ("marks", 1));
-  press_button ("marks", 1, 100.5, 100.5);
-  CHECK (is_waited_for ("marks", 1));
-  press_button ("marks", 3, 200.5, 100.5);
-  CHECK (ends_with (&program, 0));
-  CHECK (strstr (said, " 100.5,100.5\n") != NULL && count (said, "giza") == 0);
 }
 
 /* giza_wait_fd_or_click, which leaves the window as it is */
@@ -1423,7 +1760,13 @@ main (int argc, char *argv[])
   check_callback ();
   check_movements ();
   check_work ();
+  check_many_anchors ();
   check_marks ();
+  check_deletions ();
+  check_line_band ();
+  check_other_lines ();
+  check_most ();
+  check_too_many ();
   check_click ();
   check_click_and_cursor ();
   check_gone ();
