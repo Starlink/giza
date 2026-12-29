@@ -10,11 +10,12 @@
  * sky maps) and checks that tick marks extend toward the plot interior on
  * screen, not away from it.
  *
- * Uses a fixed viewport and fixed tick spacing so probe positions do not
+ * Uses a fixed viewport, tick spacing and tick length so probe positions do not
  * depend on font metrics; ink checks use relative thresholds so thin
  * monospace strokes are not rejected.
  */
 
+#include "giza-private.h"
 #include <giza.h>
 #include <cairo/cairo.h>
 #include <stdio.h>
@@ -33,6 +34,8 @@
 #define VP_RIGHT     0.85
 #define VP_BOTTOM    0.15
 #define VP_TOP       0.85
+/* width of the widest character in pixels, which the length of a tick follows */
+#define CHARACTER_WIDTH 24.
 /* skip frame line when comparing tick direction (pixels beyond frame) */
 #define FRAME_SKIP   2
 
@@ -409,7 +412,11 @@ run_probes (const mirror_case_t *test, cairo_surface_t *surface)
 static void
 draw_case (const mirror_case_t *test)
 {
+  double height;
+
   giza_start_warnings ();
+  giza_get_character_height (&height);
+  giza_set_character_height (height * CHARACTER_WIDTH / _giza_char_width ());
   giza_set_viewport (VP_LEFT, VP_RIGHT, VP_BOTTOM, VP_TOP);
   giza_set_window (test->xmin, test->xmax, test->ymin, test->ymax);
   giza_set_colour_index (1);
