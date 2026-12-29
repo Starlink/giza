@@ -143,7 +143,8 @@ check_string (const char *text, double angle, double just,
   stride = cairo_image_surface_get_stride (surface);
   for (row = 0; row < SIZE; row++)
     for (col = 0; col < SIZE; col++)
-      if (data[row * stride + col] > 127)
+      /* a dot can be smaller than a pixel, and cover parts of some */
+      if (data[row * stride + col] > 63)
         {
           double dx = col + 0.5 - x0, dy = SIZE - row - 0.5 - y0;
           double along = dx * c + dy * s, up = -dx * s + dy * c;
