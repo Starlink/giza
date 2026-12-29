@@ -430,8 +430,9 @@ check_erased (const char *device, const char *name)
       CHECK (text != NULL);
       if (strstr (name, ".svg"))
         {
-          CHECK (count (text, "rgb(100%, 0%, 0%)") == (i == 0));
-          CHECK (count (text, "rgb(0%, 0%, 100%)") == 1);
+          /* there are no blanks in the files of Cairo before 1.17.6 */
+          CHECK (count (text, "rgb(100%, 0%, 0%)") + count (text, "rgb(100%,0%,0%)") == (i == 0));
+          CHECK (count (text, "rgb(0%, 0%, 100%)") + count (text, "rgb(0%,0%,100%)") == 1);
         }
       free (text);
     }

@@ -8,6 +8,7 @@
  */
 #include "check.h"
 
+#include <cairo/cairo.h>
 #include <cpgplot.h>
 #include <giza.h>
 #include <math.h>
@@ -768,7 +769,8 @@ number_after (const char *text, const char *word)
 }
 
 /* An SVG file cannot have an image that is continued beyond its sides. Cairo makes a bitmap
- * of the area, which has 300 pixels to the inch. */
+ * of the area, which has 300 pixels to the inch. Before 1.17.6 it does not, and repeats the
+ * image. */
 static void
 check_continued_image (void)
 {
@@ -785,8 +787,10 @@ check_continued_image (void)
   svg = slurp ("i.svg");
   CHECK (svg != NULL && count (svg, "<image ") == 1);
   CHECK (abs (number_after (svg, " width=\"") - 576) <= 1);
+#if CAIRO_VERSION >= CAIRO_VERSION_ENCODE(1, 17, 6)
   CHECK (abs (number_after (svg ? strstr (svg, "<image ") : NULL, " width=\"") - 2400) <= 2);
   CHECK (abs (number_after (svg ? strstr (svg, "<image ") : NULL, " height=\"") - 300) <= 2);
+#endif
   free (svg);
 }
 

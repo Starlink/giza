@@ -208,8 +208,17 @@ remove_after (bytes_t *file, const char *word, char end)
   file->length = n;
 }
 
-/* Removes the numbers from the names of elements, such as clip-12. Cairo goes on counting them
- * from one file to the next. */
+/* Whether the first n bytes of a file end with a word */
+static int
+ends_with (const bytes_t *file, size_t n, const char *word)
+{
+  const size_t size = strlen (word);
+
+  return n >= size && memcmp (file->data + n - size, word, size) == 0;
+}
+
+/* Removes the numbers from the names of elements, such as clip-12, or surface12 before Cairo
+ * 1.17.6. Cairo goes on counting them from one file to the next. */
 static void
 remove_numbers (bytes_t *file)
 {
@@ -220,7 +229,8 @@ remove_numbers (bytes_t *file)
     {
       removing = isdigit ((unsigned char) file->data[i])
         && (removing || (n > 1 && file->data[n - 1] == '-'
-                         && isalpha ((unsigned char) file->data[n - 2])));
+                         && isalpha ((unsigned char) file->data[n - 2]))
+            || ends_with (file, n, "surface") || ends_with (file, n, "image"));
       if (!removing)
         file->data[n++] = file->data[i];
     }

@@ -367,18 +367,26 @@ same_bytes (const bytes_t *a, const bytes_t *b)
 }
 
 /* Remove the numbers from the names of images in an SVG file, as cairo goes on counting them
- * from one file to the next */
+ * from one file to the next. The last two are those before Cairo 1.17.6. */
 static void
 remove_numbers (bytes_t *file)
 {
-  static const char name[] = "source-";
-  const size_t size = strlen (name);
-  size_t i, n = 0;
+  static const char *const names[] = { "source-", "surface", "image" };
+  size_t i, k, n = 0;
 
   for (i = 0; i < file->length; i++)
-    if (n < size || memcmp (file->data + n - size, name, size) != 0
-        || file->data[i] < '0' || file->data[i] > '9')
-      file->data[n++] = file->data[i];
+    {
+      int is_number = 0;
+
+      for (k = 0; k < 3 && file->data[i] >= '0' && file->data[i] <= '9'; k++)
+        {
+          const size_t size = strlen (names[k]);
+
+          is_number |= n >= size && memcmp (file->data + n - size, names[k], size) == 0;
+        }
+      if (!is_number)
+        file->data[n++] = file->data[i];
+    }
   file->length = n;
 }
 
