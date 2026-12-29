@@ -27,7 +27,8 @@
 #include "giza-drivers-private.h"
 #include "giza-band-private.h"
 #include <giza.h>
-#include "math.h"
+#include <math.h>
+
 #define GIZA_MAX_BAND_MODES 8
 
 /* storage of band settings, this is declared extern in the header file */
@@ -103,6 +104,105 @@ giza_band_float (int mode, int moveCurs, float xanc, float yanc, float *x, float
   return success;
 }
 
+/* Gets the line width of a context, and the dashes that _giza_set_line_style gave it */
+static void
+_giza_get_band_pen (cairo_t *context, giza_band_shape_t *shape)
+{
+  shape->line_width = cairo_get_line_width (context);
+  shape->ndashes = cairo_get_dash_count (context);
+  cairo_get_dash (context, shape->dashes, &shape->dash_offset);
+}
+
+/* Adds a horizontal line across the area of a band to the path */
+static void
+_giza_add_horizontal (cairo_t *context, const giza_band_shape_t *shape, double y)
+{
+  cairo_move_to (context, 0., y);
+  cairo_line_to (context, shape->width, y);
+}
+
+/* Adds a vertical line across the area of a band to the path */
+static void
+_giza_add_vertical (cairo_t *context, const giza_band_shape_t *shape, double x)
+{
+  cairo_move_to (context, x, 0.);
+  cairo_line_to (context, x, shape->height);
+}
+
+/* Fills the current path, so that what is under it can be seen, and draws its outline. The
+ * outline of a line through points has no last side. */
+static void
+_giza_draw_area (cairo_t *context, const giza_band_shape_t *shape, const double fill[3])
+{
+  cairo_set_source_rgba (context, fill[0], fill[1], fill[2], 0.2);
+  cairo_fill_preserve (context);
+  cairo_set_source_rgba (context, shape->colour[0], shape->colour[1], shape->colour[2], 1.);
+  cairo_stroke (context);
+}
+
+/**
+ * Draws a band for a position of the cursor. The context keeps the pen of the band.
+ */
+void
+_giza_draw_band (cairo_t *context, const giza_band_shape_t *shape, double x, double y)
+{
+  static const double white[3] = { 1., 1., 1. };
+  double xanc, yanc;
+  int i;
+
+  if (shape->mode <= 0 || shape->mode > GIZA_MAX_BAND_MODES || shape->nanchors <= 0)
+    return;
+  xanc = shape->x[shape->nanchors - 1];
+  yanc = shape->y[shape->nanchors - 1];
+
+  cairo_set_line_width (context, shape->line_width);
+  cairo_set_dash (context, shape->dashes, shape->ndashes, shape->dash_offset);
+  cairo_set_source_rgba (context, shape->colour[0], shape->colour[1], shape->colour[2], 1.);
+  cairo_new_path (context);
+
+  switch (shape->mode)
+    {
+    case GIZA_BAND_LINE:
+      for (i = 0; i < shape->nanchors; i++)
+        cairo_line_to (context, shape->x[i], shape->y[i]);
+      cairo_line_to (context, x, y);
+      _giza_draw_area (context, shape, shape->colour);
+      break;
+    case GIZA_BAND_RECTANGLE:
+      cairo_rectangle (context, xanc, yanc, x - xanc, y - yanc);
+      _giza_draw_area (context, shape, white);
+      break;
+    case GIZA_BAND_HORZLINES:
+      _giza_add_horizontal (context, shape, yanc);
+      _giza_add_horizontal (context, shape, y);
+      cairo_stroke (context);
+      break;
+    case GIZA_BAND_VERTLINES:
+      _giza_add_vertical (context, shape, xanc);
+      _giza_add_vertical (context, shape, x);
+      cairo_stroke (context);
+      break;
+    case GIZA_BAND_HORZLINE:
+      _giza_add_horizontal (context, shape, y);
+      cairo_stroke (context);
+      break;
+    case GIZA_BAND_VERTLINE:
+      _giza_add_vertical (context, shape, x);
+      cairo_stroke (context);
+      break;
+    case GIZA_BAND_CROSSHAIR:
+      _giza_add_horizontal (context, shape, y);
+      _giza_add_vertical (context, shape, x);
+      cairo_stroke (context);
+      break;
+    case GIZA_BAND_CIRCLE:
+      cairo_arc (context, xanc, yanc, sqrt ((x - xanc) * (x - xanc) + (y - yanc) * (y - yanc)),
+                 0., 2 * M_PI);
+      _giza_draw_area (context, shape, white);
+      break;
+    }
+}
+
 /*
  * Draws over the old band and draws the new one.
  */
@@ -112,119 +212,31 @@ _giza_refresh_band (int mode, int nanc, const int *xanc, const int *yanc, int x2
   if (mode <= 0 || mode > GIZA_MAX_BAND_MODES) return;
   if (nanc <= 0) return;
 
-  /* draw the band in the current foreground colour, as PGPLOT does */
-  int bandci;
-  double bandr, bandg, bandb;
-  giza_get_colour_index (&bandci);
-  giza_get_colour_representation (bandci, &bandr, &bandg, &bandb);
-  cairo_set_source_rgba (Band.box, bandr, bandg, bandb, 1.);
+  giza_band_shape_t shape;
+  double xanchor[nanc], yanchor[nanc];
+  int colour, i;
+
+  for (i = 0; i < nanc; i++)
+    {
+      xanchor[i] = xanc[i];
+      yanchor[i] = yanc[i];
+    }
+  shape.mode = mode;
+  shape.nanchors = nanc;
+  shape.x = xanchor;
+  shape.y = yanchor;
+  /* the current foreground colour, as in PGPLOT */
+  giza_get_colour_index (&colour);
+  giza_get_colour_representation (colour, &shape.colour[0], &shape.colour[1], &shape.colour[2]);
+  _giza_get_band_pen (Band.box, &shape);
+  shape.width = Band.maxWidth;
+  shape.height = Band.maxHeight;
 
   /* Draw over the old band */
   cairo_paint (Band.restore);
   giza_flush_device();
 
-/*
-  int topleftx = x1 - 10;
-  int toplefty = y1 - 10;
-  int bottomrightx = x2 + 10;
-  int bottomrighty = y2 + 10;
-  if (x2 - x1 <= 0)
-    {
-      topleftx = x2 - 10;
-      bottomrightx = x1 + 10;
-    }
-  if (y2 - y1 <= 0)
-    {
-      toplefty = y2 - 5;
-      bottomrighty = y1 + 5;
-    }
-  cairo_rectangle (Band.box, x1, y1, x2 - x1, y2 - y1);
-  cairo_rectangle (Band.restore, x1, y1, x2 - x1, y2 - y1);
-  cairo_reset_clip (Band.box);
-  cairo_reset_clip (Band.restore);
-  cairo_clip (Band.box);
-  cairo_clip (Band.restore);
- */
-  int x1 = xanc[nanc-1];
-  int y1 = yanc[nanc-1];
-  int i,j;
-
-  switch (mode)
-    {
-      case 1: /* Straight line */
-       /* Draw the band */
-        for (j=0;j<=1;j++) {
-           if (j==0) {
-              cairo_set_source_rgba (Band.box, bandr, bandg, bandb, 0.2);
-           } else {
-              cairo_set_source_rgba (Band.box, bandr, bandg, bandb, 1.0);
-           }
-          cairo_move_to (Band.box, xanc[0], yanc[0]);
-           for (i=1;i<=nanc-1;i++) {
-             cairo_line_to (Band.box, xanc[i], yanc[i]);
-           }
-          /*cairo_move_to (Band.box, x1, y1);*/
-          cairo_line_to (Band.box, x2, y2);
-           if (j==0) {
-              cairo_close_path (Band.box);
-              cairo_fill (Band.box);
-           } else {
-              cairo_stroke (Band.box);
-           }
-        }
-       break;
-      case 2: /* empty rectangle */
-        /* Draw the band */
-        cairo_set_source_rgba(Band.box,1.,1.,1.,0.2);
-        cairo_rectangle (Band.box, x1, y1, x2 - x1, y2 - y1);
-        cairo_fill(Band.box);
-        cairo_set_source_rgba (Band.box, bandr, bandg, bandb, 1.0);
-        cairo_rectangle (Band.box, x1, y1, x2 - x1, y2 - y1);
-        cairo_stroke(Band.box);
-       break;
-      case 3: /* Two horizontal lines */
-        cairo_move_to (Band.box, 0., y1);
-        cairo_line_to (Band.box, Band.maxWidth, y1);
-        cairo_move_to (Band.box, 0., y2);
-        cairo_line_to (Band.box, Band.maxWidth, y2);
-        cairo_stroke (Band.box);
-       break;
-      case 4: /* Two vertical lines */
-        cairo_move_to (Band.box, x1, 0.);
-        cairo_line_to (Band.box, x1, Band.maxHeight);
-        cairo_move_to (Band.box, x2, 0.);
-        cairo_line_to (Band.box, x2, Band.maxHeight);
-        cairo_stroke (Band.box);
-       break;
-      case 5: /* Single, horizontal line */
-        cairo_move_to (Band.box, 0., y2);
-        cairo_line_to (Band.box, Band.maxWidth, y2);
-        cairo_stroke (Band.box);
-       break;
-      case 6: /* Single, vertical line */
-        cairo_move_to (Band.box, x2, 0.);
-        cairo_line_to (Band.box, x2, Band.maxHeight);
-        cairo_stroke (Band.box);
-       break;
-      case 7: /* Crosshair */
-        cairo_move_to (Band.box, 0., y2);
-        cairo_line_to (Band.box, Band.maxWidth, y2);
-        cairo_move_to (Band.box, x2, 0.);
-        cairo_line_to (Band.box, x2, Band.maxHeight);
-        cairo_stroke (Band.box);
-       break;
-      case 8: /* Circle */
-        cairo_set_source_rgba(Band.box,1.,1.,1.,0.2);
-        cairo_arc (Band.box, x1, y1, sqrt((x2-x1)*(x2-x1) + (y2-y1)*(y2-y1)), 0., 2 * M_PI);
-        cairo_fill(Band.box);
-        cairo_set_source_rgba (Band.box, bandr, bandg, bandb, 1.0);
-        cairo_arc (Band.box, x1, y1, sqrt((x2-x1)*(x2-x1) + (y2-y1)*(y2-y1)), 0., 2 * M_PI);
-        cairo_stroke (Band.box);
-       break;
-      default:
-        /* do not warn here (too verbose), instead warn in giza_band */
-       break;
-    }
+  _giza_draw_band (Band.box, &shape, x2, y2);
 }
 
 /*
