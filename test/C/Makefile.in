@@ -137,7 +137,8 @@ am__EXEEXT_2 = test-format-number$(EXEEXT) test-giza-round$(EXEEXT) \
 	test-save-devices$(EXEEXT) test-query-user$(EXEEXT) \
 	test-trim$(EXEEXT) test-cpgshls$(EXEEXT) \
 	test-long-prefix$(EXEEXT) test-pgplot-defaults$(EXEEXT) \
-	test-write-error$(EXEEXT) $(am__EXEEXT_1)
+	test-write-error$(EXEEXT) test-equal-levels$(EXEEXT) \
+	$(am__EXEEXT_1)
 @HAVE_CAIRO_XLIB_TRUE@am__EXEEXT_3 = test-cairo-xw$(EXEEXT)
 @HAVE_X11_TRUE@am__EXEEXT_4 = test-XOpenDisplay$(EXEEXT)
 am__EXEEXT_5 = test-arrow$(EXEEXT) test-box$(EXEEXT) \
@@ -221,6 +222,8 @@ test_device_names_OBJECTS = test-device-names.$(OBJEXT)
 test_environment_SOURCES = test-environment.c
 test_environment_OBJECTS = test-environment.$(OBJEXT)
 test_environment_LDADD = $(LDADD)
+test_equal_levels_SOURCES = test-equal-levels.c
+test_equal_levels_OBJECTS = test-equal-levels.$(OBJEXT)
 test_error_bars_SOURCES = test-error-bars.c
 test_error_bars_OBJECTS = test-error-bars.$(OBJEXT)
 test_error_bars_LDADD = $(LDADD)
@@ -369,6 +372,7 @@ test_cpgshls_DEPENDENCIES = $(CPGPLOT_LDADD)
 test_cpgvsiz_DEPENDENCIES = $(CPGPLOT_LDADD) $(am__DEPENDENCIES_1)
 test_device_names_DEPENDENCIES = $(CPGPLOT_LDADD)
 test_environment_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
+test_equal_levels_DEPENDENCIES = $(CPGPLOT_LDADD)
 test_error_bars_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_first_text_DEPENDENCIES = $(CPGPLOT_LDADD) $(am__DEPENDENCIES_1)
 test_format_number_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
@@ -451,8 +455,9 @@ am__depfiles_remade = ./$(DEPDIR)/test-XOpenDisplay.Po \
 	./$(DEPDIR)/test-cpgpnts.Po ./$(DEPDIR)/test-cpgscrl.Po \
 	./$(DEPDIR)/test-cpgshls.Po ./$(DEPDIR)/test-cpgvsiz.Po \
 	./$(DEPDIR)/test-device-names.Po \
-	./$(DEPDIR)/test-environment.Po ./$(DEPDIR)/test-error-bars.Po \
-	./$(DEPDIR)/test-first-text.Po \
+	./$(DEPDIR)/test-environment.Po \
+	./$(DEPDIR)/test-equal-levels.Po \
+	./$(DEPDIR)/test-error-bars.Po ./$(DEPDIR)/test-first-text.Po \
 	./$(DEPDIR)/test-format-number.Po \
 	./$(DEPDIR)/test-giza-round.Po ./$(DEPDIR)/test-giza-xw.Po \
 	./$(DEPDIR)/test-glyph-fallback.Po \
@@ -508,21 +513,22 @@ SOURCES = test-XOpenDisplay.c test-arrow.c test-axis-ends.c \
 	test-cpgconf.c test-cpgconl.c test-cpgcons.c test-cpgconx.c \
 	test-cpghi2d.c test-cpglen.c test-cpgpnts.c test-cpgscrl.c \
 	test-cpgshls.c test-cpgvsiz.c test-device-names.c \
-	test-environment.c test-error-bars.c test-first-text.c \
-	test-format-number.c test-giza-round.c test-giza-xw.c \
-	test-glyph-fallback.c test-histogram.c test-line-cap.c \
-	test-line-style.c test-long-prefix.c test-mirrored-window.c \
-	test-no-window-device.c test-openclose.c test-output-files.c \
-	test-page-pgplot.c test-page-semantics.c test-pdf.c \
-	test-pggray.c test-pgplot-defaults.c test-png.c \
-	test-png-pgplot.c test-points.c test-print-colours.c \
-	test-print-render.c test-ps-font.c test-qtext.c \
-	test-qtext-extent.c test-query-user.c test-rectangle.c \
-	test-render.c test-save-devices.c test-save-full.c \
-	test-select-device.c test-set-line-width.c test-sizes-pgplot.c \
-	test-streamplot.c test-svg.c test-text-pgplot.c test-trim.c \
-	test-unicode.c test-vector.c test-viewport-clip.c \
-	test-window.c test-write-error.c test-xw-render-shm.c
+	test-environment.c test-equal-levels.c test-error-bars.c \
+	test-first-text.c test-format-number.c test-giza-round.c \
+	test-giza-xw.c test-glyph-fallback.c test-histogram.c \
+	test-line-cap.c test-line-style.c test-long-prefix.c \
+	test-mirrored-window.c test-no-window-device.c \
+	test-openclose.c test-output-files.c test-page-pgplot.c \
+	test-page-semantics.c test-pdf.c test-pggray.c \
+	test-pgplot-defaults.c test-png.c test-png-pgplot.c \
+	test-points.c test-print-colours.c test-print-render.c \
+	test-ps-font.c test-qtext.c test-qtext-extent.c \
+	test-query-user.c test-rectangle.c test-render.c \
+	test-save-devices.c test-save-full.c test-select-device.c \
+	test-set-line-width.c test-sizes-pgplot.c test-streamplot.c \
+	test-svg.c test-text-pgplot.c test-trim.c test-unicode.c \
+	test-vector.c test-viewport-clip.c test-window.c \
+	test-write-error.c test-xw-render-shm.c
 DIST_SOURCES = test-XOpenDisplay.c test-arrow.c test-axis-ends.c \
 	test-band.c test-box.c test-box-axes.c test-cairo-device.c \
 	test-cairo-xw.c test-change-page.c test-circle.c \
@@ -531,21 +537,22 @@ DIST_SOURCES = test-XOpenDisplay.c test-arrow.c test-axis-ends.c \
 	test-cpgconf.c test-cpgconl.c test-cpgcons.c test-cpgconx.c \
 	test-cpghi2d.c test-cpglen.c test-cpgpnts.c test-cpgscrl.c \
 	test-cpgshls.c test-cpgvsiz.c test-device-names.c \
-	test-environment.c test-error-bars.c test-first-text.c \
-	test-format-number.c test-giza-round.c test-giza-xw.c \
-	test-glyph-fallback.c test-histogram.c test-line-cap.c \
-	test-line-style.c test-long-prefix.c test-mirrored-window.c \
-	test-no-window-device.c test-openclose.c test-output-files.c \
-	test-page-pgplot.c test-page-semantics.c test-pdf.c \
-	test-pggray.c test-pgplot-defaults.c test-png.c \
-	test-png-pgplot.c test-points.c test-print-colours.c \
-	test-print-render.c test-ps-font.c test-qtext.c \
-	test-qtext-extent.c test-query-user.c test-rectangle.c \
-	test-render.c test-save-devices.c test-save-full.c \
-	test-select-device.c test-set-line-width.c test-sizes-pgplot.c \
-	test-streamplot.c test-svg.c test-text-pgplot.c test-trim.c \
-	test-unicode.c test-vector.c test-viewport-clip.c \
-	test-window.c test-write-error.c test-xw-render-shm.c
+	test-environment.c test-equal-levels.c test-error-bars.c \
+	test-first-text.c test-format-number.c test-giza-round.c \
+	test-giza-xw.c test-glyph-fallback.c test-histogram.c \
+	test-line-cap.c test-line-style.c test-long-prefix.c \
+	test-mirrored-window.c test-no-window-device.c \
+	test-openclose.c test-output-files.c test-page-pgplot.c \
+	test-page-semantics.c test-pdf.c test-pggray.c \
+	test-pgplot-defaults.c test-png.c test-png-pgplot.c \
+	test-points.c test-print-colours.c test-print-render.c \
+	test-ps-font.c test-qtext.c test-qtext-extent.c \
+	test-query-user.c test-rectangle.c test-render.c \
+	test-save-devices.c test-save-full.c test-select-device.c \
+	test-set-line-width.c test-sizes-pgplot.c test-streamplot.c \
+	test-svg.c test-text-pgplot.c test-trim.c test-unicode.c \
+	test-vector.c test-viewport-clip.c test-window.c \
+	test-write-error.c test-xw-render-shm.c
 am__can_run_installinfo = \
   case $$AM_UPDATE_INFO_DIR in \
     n|no|NO) false;; \
@@ -959,7 +966,8 @@ auto_ctests = test-format-number test-giza-round test-glyph-fallback \
 	test-output-files test-colour-limits test-histogram \
 	test-axis-ends test-save-full test-save-devices \
 	test-query-user test-trim test-cpgshls test-long-prefix \
-	test-pgplot-defaults test-write-error $(am__append_4)
+	test-pgplot-defaults test-write-error test-equal-levels \
+	$(am__append_4)
 noinst_HEADERS = check.h
 
 # Tests that need an X display (use /xw or "?" which defaults to /xw)
@@ -982,6 +990,7 @@ test_cpghi2d_LDADD = $(CPGPLOT_LDADD)
 test_cpgscrl_LDADD = $(CPGPLOT_LDADD)
 test_cpgshls_LDADD = $(CPGPLOT_LDADD)
 test_device_names_LDADD = $(CPGPLOT_LDADD)
+test_equal_levels_LDADD = $(CPGPLOT_LDADD)
 test_cpgvsiz_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_first_text_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_output_files_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
@@ -1153,6 +1162,10 @@ test-device-names$(EXEEXT): $(test_device_names_OBJECTS) $(test_device_names_DEP
 test-environment$(EXEEXT): $(test_environment_OBJECTS) $(test_environment_DEPENDENCIES) $(EXTRA_test_environment_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-environment$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_environment_OBJECTS) $(test_environment_LDADD) $(LIBS)
+
+test-equal-levels$(EXEEXT): $(test_equal_levels_OBJECTS) $(test_equal_levels_DEPENDENCIES) $(EXTRA_test_equal_levels_DEPENDENCIES) 
+	$(AM_JOBSERVER)@rm -f test-equal-levels$(EXEEXT)
+	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_equal_levels_OBJECTS) $(test_equal_levels_LDADD) $(LIBS)
 
 test-error-bars$(EXEEXT): $(test_error_bars_OBJECTS) $(test_error_bars_DEPENDENCIES) $(EXTRA_test_error_bars_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-error-bars$(EXEEXT)
@@ -1368,6 +1381,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-cpgvsiz.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-device-names.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-environment.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-equal-levels.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-error-bars.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-first-text.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-format-number.Po@am__quote@ # am--include-marker
@@ -2015,6 +2029,13 @@ test-write-error.log: test-write-error$(EXEEXT)
 	--log-file $$b.log --trs-file $$b.trs \
 	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
 	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test-equal-levels.log: test-equal-levels$(EXEEXT)
+	@p='test-equal-levels$(EXEEXT)'; \
+	b='test-equal-levels'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
 test-xw-render-shm.log: test-xw-render-shm$(EXEEXT)
 	@p='test-xw-render-shm$(EXEEXT)'; \
 	b='test-xw-render-shm'; \
@@ -2183,6 +2204,7 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/test-cpgvsiz.Po
 	-rm -f ./$(DEPDIR)/test-device-names.Po
 	-rm -f ./$(DEPDIR)/test-environment.Po
+	-rm -f ./$(DEPDIR)/test-equal-levels.Po
 	-rm -f ./$(DEPDIR)/test-error-bars.Po
 	-rm -f ./$(DEPDIR)/test-first-text.Po
 	-rm -f ./$(DEPDIR)/test-format-number.Po
@@ -2301,6 +2323,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/test-cpgvsiz.Po
 	-rm -f ./$(DEPDIR)/test-device-names.Po
 	-rm -f ./$(DEPDIR)/test-environment.Po
+	-rm -f ./$(DEPDIR)/test-equal-levels.Po
 	-rm -f ./$(DEPDIR)/test-error-bars.Po
 	-rm -f ./$(DEPDIR)/test-first-text.Po
 	-rm -f ./$(DEPDIR)/test-format-number.Po
@@ -2388,7 +2411,8 @@ clean-local:
 	-rm -rf test-page-pgplot.dir test-png-pgplot.dir test-sizes-pgplot.dir \
 		test-text-pgplot.dir test-print-colours.dir test-print-render.dir \
 		test-ps-font.dir test-box-axes.dir test-first-text.dir \
-		test-cpgvsiz.dir test-output-files.dir test-write-error.dir
+		test-cpgvsiz.dir test-output-files.dir test-write-error.dir \
+		test-equal-levels.dir
 
 # Tell versions [3.59,3.63) of GNU make to not export all variables.
 # Otherwise a system limit (for SysV at least) may be exceeded.
