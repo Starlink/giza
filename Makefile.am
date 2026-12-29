@@ -1,5 +1,9 @@
 ACLOCAL_AMFLAGS = -I m4
-SUBDIRS = src test
+SUBDIRS = src
+if HAVE_SCREEN
+SUBDIRS += window
+endif
+SUBDIRS += test
 dist_doc_DATA = AUTHORS ChangeLog NEWS README.md COPYING COPYING.LESSER
 
 README: README.md

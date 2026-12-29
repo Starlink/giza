@@ -57,8 +57,30 @@ These options of ./configure choose what is built:
 - `--without-x` leaves out the X window device, /xw.
 - `--disable-cocoa` leaves out the native window of macOS, /osx.
 - `--enable-pgplot-pages` gives PostScript, PDF, SVG and PNG files the page size, position and file names of PGPLOT unless a program chooses with `giza_set_page_style`.
+- `--with-window-program` builds `giza-window`, which is described below.
+  It needs SDL 3.2 or later, which only this program is linked with.
 
 You can find out more configuration options using ./configure --help
+
+The window program
+------------------
+`giza-window` keeps windows open after the program that draws in them has ended, on X11, Wayland and macOS.
+The first program that needs a window starts it, and there is one for each user and display, or on macOS for each user.
+A window that is closed keeps its drawing, and is shown again when a program opens it.
+`giza-window` ends when no window has been open for an hour, and no program has been connected.
+These commands are for its user:
+```
+giza-window make NAME --size 780x512 --position 100,100 --title TITLE --background white --foreground '#336699' --iconic
+giza-window destroy NAME
+giza-window list
+giza-window stop
+```
+Programs find it through a socket, in a directory that only its user can look into.
+These environment variables change how it is found and when it ends:
+
+- `GIZA_WINDOW_PROGRAM` is the path of `giza-window`, if it is not where giza is installed.
+- `GIZA_WINDOW_DIR` is the directory for the socket, which nobody else may have access to.
+- `GIZA_WINDOW_IDLE` is the number of seconds after which it ends, in place of an hour.
 
 Basic usage (using giza directly, not via pgplot interface)
 -----------

@@ -130,7 +130,7 @@ int _giza_saved_put_pages (int type, unsigned char **file, size_t *length,
                            const giza_saved_pages_t *pages);
 void _giza_saved_free_pages (giza_saved_pages_t *pages);
 
-/* What giza-drawing-container.c shares with giza-drawing-file.c */
+/* What giza-drawing-container.c and giza-screen-protocol.c share with giza-drawing-file.c */
 int  _giza_is_svg (int type);    /* whether a device of this type writes SVG files */
 giza_saved_pages_t _giza_add_pages (const giza_saved_file_t *saved);
 int  _giza_put_list (giza_bytes_t *bytes, const giza_saved_pages_t *pages, int is_svg);
@@ -139,6 +139,10 @@ int  _giza_read_list (const unsigned char *data, size_t length, int is_svg,
 int  _giza_reserve (giza_bytes_t *bytes, size_t length);    /* 0: no memory */
 void _giza_put_bytes (giza_bytes_t *bytes, const void *data, size_t length);
 void _giza_put_byte (giza_bytes_t *bytes, int value);
+void _giza_put_32 (giza_bytes_t *bytes, uint32_t value);     /* the lowest byte first */
+void _giza_put_real (giza_bytes_t *bytes, double value);
+void _giza_set_32 (unsigned char *data, uint32_t value);     /* the same in 4 bytes */
+uint32_t _giza_get_32 (const unsigned char *data);
 
 /* What is left of some bytes. After an error every function returns 0, or NULL, and reads
  * nothing more, so that the error can be looked at later. A number that says how much there
@@ -152,5 +156,8 @@ typedef struct {
 void _giza_reject (giza_reader_t *reader, int error);
 const unsigned char *_giza_take (giza_reader_t *reader, size_t length);
 giza_reader_t _giza_take_part (giza_reader_t *reader, size_t length);
+int  _giza_read_byte (giza_reader_t *reader, int limit);     /* the most that it can be */
+uint32_t _giza_read_32 (giza_reader_t *reader);
+double _giza_read_real (giza_reader_t *reader);              /* always finite */
 
 #endif

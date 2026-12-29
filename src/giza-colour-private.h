@@ -61,6 +61,7 @@ void _giza_init_colour_index (void);
 void _giza_init_spare_colours (void);
 int _giza_next_spare_colour (void);
 void _giza_init_pgplot_colours (void); /* PGOPEN */
+int _giza_find_colour (const char *name, int pgplot, float rgb[3], int *has_names);
 int _giza_set_colour_by_name (int ci, const char *name); /* PGSCRN; 0 if known */
 void _giza_device_rgb (double *red, double *green, double *blue);
 int _giza_background_is_clear (void);

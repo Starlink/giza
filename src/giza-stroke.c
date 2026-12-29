@@ -30,14 +30,17 @@
 #include <giza.h>
 #include <math.h>
 
-/* A line with more pieces than this is drawn square by square, and the length
- * of the side of a square in pixels */
+/* A line with more pieces than this is drawn part by part, in squares or in bands of whole
+ * rows. These are the sides of a square, the height of a band, and a width that no picture
+ * has, all in pixels. */
 #define LONG_LINE 2000
 #define SQUARE_SIZE 64.
+#define BAND_HEIGHT 16.
+#define WHOLE_ROW 65536.
 
 /**
- * Whether the line of the current path, in pixels, can be drawn square by
- * square: it is solid, in one opaque color, and has only straight pieces
+ * Whether the line of a path can be drawn part by part: it is solid, in one opaque
+ * color, and has only straight pieces
  */
 static int
 _giza_can_divide (cairo_t *context, const cairo_path_t *path)
@@ -63,24 +66,38 @@ _giza_can_divide (cairo_t *context, const cairo_path_t *path)
     && alpha == 1.;
 }
 
+/* The most that a line, with its ends and corners, reaches from the points that it joins, in
+ * pixels. The matrix of the context is that of its pen. */
+static double
+_giza_line_reach (cairo_t *context)
+{
+  cairo_matrix_t matrix;
+
+  cairo_get_matrix (context, &matrix);
+  return cairo_get_line_width (context) / 2.
+    * (hypot (matrix.xx, matrix.yx) + hypot (matrix.xy, matrix.yy));
+}
+
 /**
- * Strokes the part of a line that is in the square of pixels at (left, top)
+ * Strokes the part of a line that is in the rectangle of pixels at (left, top). The path
+ * is in pixels, and the matrix of the context is that of the pen.
  */
 static void
-_giza_stroke_square (cairo_t *context, const cairo_path_t *path,
-                     double left, double top)
+_giza_stroke_part (cairo_t *context, const cairo_path_t *path, double left, double top,
+                   double width, double height)
 {
-  /* a line, with its ends and corners, is less than its width from the points
-   * that it joins */
-  const double margin = cairo_get_line_width (context) + 1.;
-  const double x1 = left - margin, x2 = left + SQUARE_SIZE + margin;
-  const double y1 = top - margin, y2 = top + SQUARE_SIZE + margin;
+  const double margin = _giza_line_reach (context) + 1.;
+  const double x1 = left - margin, x2 = left + width + margin;
+  const double y1 = top - margin, y2 = top + height + margin;
   double xlast = 0., ylast = 0.;
+  cairo_matrix_t matrix;
   int i, joined = 0;
 
   cairo_save (context);
+  cairo_get_matrix (context, &matrix);
+  cairo_identity_matrix (context);
   cairo_new_path (context);
-  cairo_rectangle (context, left, top, SQUARE_SIZE, SQUARE_SIZE);
+  cairo_rectangle (context, left, top, width, height);
   cairo_clip (context);
 
   for (i = 0; i < path->num_data; i += path->data[i].header.length)
@@ -104,39 +121,66 @@ _giza_stroke_square (cairo_t *context, const cairo_path_t *path,
       ylast = y;
     }
 
+  cairo_set_matrix (context, &matrix);
   cairo_stroke (context);
   cairo_restore (context);
 }
 
 /**
- * Strokes the current path on pixels, square by square if it is a long line.
+ * Strokes the current path on the pixels of an image, part by part if it is a long line.
  *
  * The time that cairo needs for a line with round corners grows much faster than
- * the number of its pieces that cross a row of pixels. A square is crossed by a
- * few of them. As the squares do not overlap, each pixel is drawn once and has
- * the value that it has if the whole line is stroked, which would not be so if
- * the line were cut into shorter ones.
+ * the number of its pieces that cross a row of pixels. A part is crossed by a
+ * few of them. As the parts do not overlap, each pixel is drawn once, which would not
+ * be so if the line were cut into shorter ones.
  */
 static void
-_giza_stroke_pixels (cairo_t *context)
+_giza_stroke_in_parts (cairo_t *context, double width, double height)
 {
-  cairo_path_t *path = cairo_copy_path (context);
+  cairo_matrix_t matrix;
+  cairo_path_t *path;
+
+  cairo_get_matrix (context, &matrix);
+  cairo_identity_matrix (context);
+  path = cairo_copy_path (context);
 
   if (_giza_can_divide (context, path))
     {
       double x1, y1, x2, y2, left, top;
 
       cairo_clip_extents (context, &x1, &y1, &x2, &y2);
-      for (top = floor (y1 / SQUARE_SIZE) * SQUARE_SIZE; top < y2; top += SQUARE_SIZE)
-        for (left = floor (x1 / SQUARE_SIZE) * SQUARE_SIZE; left < x2; left += SQUARE_SIZE)
-          _giza_stroke_square (context, path, left, top);
+      cairo_set_matrix (context, &matrix);
+      for (top = floor (y1 / height) * height; top < y2; top += height)
+        for (left = floor (x1 / width) * width; left < x2; left += width)
+          _giza_stroke_part (context, path, left, top, width, height);
       cairo_new_path (context);
     }
   else
     {
+      cairo_set_matrix (context, &matrix);
       cairo_stroke (context);
     }
   cairo_path_destroy (path);
+}
+
+/* Strokes the current path on the pixels of an image, square by square if it is a long line */
+static void
+_giza_stroke_pixels (cairo_t *context)
+{
+  _giza_stroke_in_parts (context, SQUARE_SIZE, SQUARE_SIZE);
+}
+
+/**
+ * Strokes the current path on the pixels of an image. The picture is that of cairo_stroke, but
+ * a long line takes much less time.
+ *
+ * It is equal as a band has whole rows of pixels: what crosses a row decides how cairo rounds
+ * the pixels in it. In a square a few of them can differ by 1 or 2 of 255.
+ */
+void
+_giza_stroke_rows (cairo_t *context)
+{
+  _giza_stroke_in_parts (context, WHOLE_ROW, BAND_HEIGHT);
 }
 
 /* Strokes the current path */

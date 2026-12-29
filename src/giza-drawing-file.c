@@ -218,7 +218,7 @@ _giza_put_byte (giza_bytes_t *bytes, int value)
   _giza_put_bytes (bytes, &byte, 1);
 }
 
-static void
+void
 _giza_set_32 (unsigned char *data, uint32_t value)
 {
   int i;
@@ -227,7 +227,7 @@ _giza_set_32 (unsigned char *data, uint32_t value)
     data[i] = (unsigned char) (value >> (8 * i));
 }
 
-static void
+void
 _giza_put_32 (giza_bytes_t *bytes, uint32_t value)
 {
   unsigned char data[4];
@@ -257,7 +257,7 @@ _giza_put_signed (giza_bytes_t *bytes, int32_t value)
   _giza_put_integer (bytes, value < 0 ? ~twice : twice);
 }
 
-static void
+void
 _giza_put_real (giza_bytes_t *bytes, double value)
 {
   uint64_t bits;
@@ -1083,7 +1083,7 @@ _giza_take_part (giza_reader_t *reader, size_t length)
 }
 
 /* A byte that is not more than a limit */
-static int
+int
 _giza_read_byte (giza_reader_t *reader, int limit)
 {
   const unsigned char *data = _giza_take (reader, 1);
@@ -1094,14 +1094,14 @@ _giza_read_byte (giza_reader_t *reader, int limit)
   return 0;
 }
 
-static uint32_t
+uint32_t
 _giza_get_32 (const unsigned char *data)
 {
   return (uint32_t) data[0] | (uint32_t) data[1] << 8 | (uint32_t) data[2] << 16
     | (uint32_t) data[3] << 24;
 }
 
-static uint32_t
+uint32_t
 _giza_read_32 (giza_reader_t *reader)
 {
   const unsigned char *data = _giza_take (reader, 4);
@@ -1134,7 +1134,7 @@ _giza_read_signed (giza_reader_t *reader)
   return (int32_t) (value & 1 ? ~(value >> 1) : value >> 1);
 }
 
-static double
+double
 _giza_read_real (giza_reader_t *reader)
 {
   const unsigned char *data = _giza_take (reader, 8);

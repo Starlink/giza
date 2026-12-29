@@ -205,6 +205,48 @@ AS_IF([test "x$enable_pgplot_pages" != "xno"],
 # without flock two programs that add to a file at the same time can lose what one of them draws
 AC_CHECK_FUNCS([flock])
 
+# --- windows that stay open, which belong to a program of their own ---
+SCREEN_LIBS=""
+WINDOW_LIBS=""
+AC_ARG_WITH([window-program],
+    [AS_HELP_STRING([--with-window-program],
+        [build giza-window, which keeps windows open after the program that draws in them has ended (needs SDL 3.2 or later)])],
+    [], [with_window_program=no])
+AS_IF([test "x$with_window_program" != "xno"], [
+  PKG_CHECK_MODULES([SDL3], [sdl3 >= 3.2.0], [],
+      [AC_MSG_ERROR([--with-window-program needs SDL 3.2 or later, which pkg-config did not find: $SDL3_PKG_ERRORS])])
+
+  # who is at the other end of a socket
+  AC_CHECK_FUNCS([getpeereid])
+  AC_CHECK_DECL([SO_PEERCRED], [have_peercred=yes], [have_peercred=no],
+      [[#define _GNU_SOURCE
+#include <sys/socket.h>]])
+  AS_IF([test "x$ac_cv_func_getpeereid$have_peercred" = "xnono"],
+      [AC_MSG_ERROR([--with-window-program needs getpeereid or SO_PEERCRED, so that nobody else can draw in a window])])
+
+  AC_CHECK_FUNCS([close_range])
+  giza_save_LIBS=$LIBS
+  LIBS=
+  AC_SEARCH_LIBS([dladdr], [dl], [],
+      [AC_MSG_ERROR([--with-window-program needs dladdr])])
+  SCREEN_LIBS=$LIBS
+  LIBS=
+  AC_SEARCH_LIBS([pthread_create], [pthread], [],
+      [AC_MSG_ERROR([--with-window-program needs pthread_create])])
+  WINDOW_LIBS=$LIBS
+  LIBS=$giza_save_LIBS
+  case "$host_os" in
+    darwin*) WINDOW_LIBS="$WINDOW_LIBS -lobjc" ;;
+  esac
+  AC_DEFINE([_GIZA_HAS_SCREEN],[1],[Windows of the program giza-window])
+  HAVE_SCREEN=yes
+], [
+  HAVE_SCREEN=no
+])
+AC_SUBST([SCREEN_LIBS])
+AC_SUBST([WINDOW_LIBS])
+AM_CONDITIONAL([HAVE_SCREEN],[test "x$HAVE_SCREEN" = "xyes"])
+
 AC_CONFIG_FILES([
  Makefile
  src/Makefile
@@ -215,6 +257,8 @@ AC_CONFIG_FILES([
  test/Makefile
  test/C/Makefile
  test/F90/Makefile
+ window/Makefile
+ test/window/Makefile
 ])
 AC_MSG_NOTICE([====== Compilation flags being used ======])
 AC_MSG_NOTICE([CFLAGS = $CFLAGS])
@@ -229,6 +273,8 @@ AC_MSG_NOTICE([FC_CFLAGS = $FC_CFLAGS])
 AC_MSG_NOTICE([FC_LIBS = $FC_LIBS])
 AC_MSG_NOTICE([OSXCOCOA_CFLAGS = $OSXCOCOA_CFLAGS])
 AC_MSG_NOTICE([OSXCOCOA_LIBS = $OSXCOCOA_LIBS])
+AC_MSG_NOTICE([SDL3_CFLAGS = $SDL3_CFLAGS])
+AC_MSG_NOTICE([SDL3_LIBS = $SDL3_LIBS])
 AC_MSG_NOTICE([PKG_CONFIG_PATH = $PKG_CONFIG_PATH])
 AC_MSG_NOTICE([================================])
 AS_IF([test "x$FC" = "x"],

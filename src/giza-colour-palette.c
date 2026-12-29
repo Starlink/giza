@@ -283,10 +283,10 @@ _giza_same_name (const char *a, const char *b, int length)
   return 1;
 }
 
-/* Sets a color to that of a name in a file whose lines are "R G B name", with
+/* Finds the color of a name in a file whose lines are "R G B name", with
  * components from 0 to 255. Returns whether the name was found. */
 static int
-_giza_set_colour_from_file (FILE *fp, int ci, const char *name, int length)
+_giza_find_colour_in_file (FILE *fp, const char *name, int length, float rgb[3])
 {
   char line[256];
 
@@ -300,7 +300,9 @@ _giza_set_colour_from_file (FILE *fp, int ci, const char *name, int length)
       if (sscanf (line, "%d %d %d %127[^\r\n]", &r, &g, &b, entry) == 4
           && _giza_same_name (entry, name, length))
         {
-          giza_set_colour_representation_float (ci, r / 255.0f, g / 255.0f, b / 255.0f);
+          rgb[0] = r / 255.0f;
+          rgb[1] = g / 255.0f;
+          rgb[2] = b / 255.0f;
           return 1;
         }
     }
@@ -353,14 +355,14 @@ _giza_open_pgplot_names (void)
 }
 
 /**
- * Sets a color to that of a name, for PGSCRN. On PGPLOT's pages the name is
- * looked for in PGPLOT's own file first, and one that is not found gives a
- * warning.
+ * Finds the color of a name, which is looked for in PGPLOT's own file first if
+ * pgplot is set. The last argument, which can be NULL, gets set to whether there
+ * is that file.
  *
- * Returns 0, or 1 if the name is not known, and then the color is unchanged.
+ * Returns 0, or 1 if the name is not known.
  */
 int
-_giza_set_colour_by_name (int ci, const char *name)
+_giza_find_colour (const char *name, int pgplot, float rgb[3], int *has_names)
 {
   static const struct { const char *name; float r, g, b; } colours[] = {
     {"black",        0.0f, 0.0f, 0.0f},
@@ -391,22 +393,24 @@ _giza_set_colour_by_name (int ci, const char *name)
     "/etc/X11/rgb.txt",
     "/usr/lib/X11/rgb.txt"
   };
-  const int pgplot = Dev[id].page.units_per_inch > 0.;
   FILE *names = pgplot ? _giza_open_pgplot_names () : NULL;
   int found = 0;
   size_t i;
 
+  if (has_names)
+    *has_names = names != NULL;
   if (names)
     {
-      found = _giza_set_colour_from_file (names, ci, name, PGPLOT_NAME_LENGTH);
+      found = _giza_find_colour_in_file (names, name, PGPLOT_NAME_LENGTH, rgb);
       fclose (names);
     }
 
   for (i = 0; !found && i < sizeof (colours) / sizeof (colours[0]); i++)
     if (_giza_same_name (colours[i].name, name, INT_MAX))
       {
-        giza_set_colour_representation_float (ci, colours[i].r, colours[i].g,
-                                              colours[i].b);
+        rgb[0] = colours[i].r;
+        rgb[1] = colours[i].g;
+        rgb[2] = colours[i].b;
         found = 1;
       }
 
@@ -416,19 +420,41 @@ _giza_set_colour_by_name (int ci, const char *name)
 
       if (!fp)
         continue;
-      found = _giza_set_colour_from_file (fp, ci, name, INT_MAX);
+      found = _giza_find_colour_in_file (fp, name, INT_MAX, rgb);
       fclose (fp);
     }
+  return !found;
+}
 
-  if (!found && pgplot)
+/**
+ * Sets a color to that of a name, for PGSCRN. On PGPLOT's pages the name is
+ * looked for in PGPLOT's own file first, and one that is not found gives a
+ * warning.
+ *
+ * Returns 0, or 1 if the name is not known, and then the color is unchanged.
+ */
+int
+_giza_set_colour_by_name (int ci, const char *name)
+{
+  const int pgplot = Dev[id].page.units_per_inch > 0.;
+  float rgb[3];
+  int has_names;
+
+  if (_giza_find_colour (name, pgplot, rgb, &has_names) == 0)
+    {
+      giza_set_colour_representation_float (ci, rgb[0], rgb[1], rgb[2]);
+      return 0;
+    }
+
+  if (pgplot)
     {
       _giza_warning ("PGSCRN", "No color has the name \"%.*s\"",
                      _giza_unpadded_length (name), name);
-      if (!names)
+      if (!has_names)
         _giza_warning ("PGSCRN", "The table of names, rgb.txt, was not found: "
                        "PGPLOT_RGB can be set to its path");
     }
-  return !found;
+  return 1;
 }
 
 /* Sets a color to that of the name in an environment variable, if it is set */

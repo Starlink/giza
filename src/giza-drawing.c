@@ -30,6 +30,7 @@
 #include "giza-colour-private.h"
 #include "giza-drawing-private.h"
 #include "giza-set-font-private.h"
+#include "giza-stroke-private.h"
 #include <giza.h>
 #include <limits.h>
 #include <stdlib.h>
@@ -1235,7 +1236,7 @@ _giza_replay_text (cairo_t *context, const giza_step_t *step, const cairo_matrix
 /* Draws a step with the pen that is set, from the units of the device, and leaves the
  * path empty and the matrix changed */
 static void
-_giza_replay_step (cairo_t *context, const giza_step_t *step)
+_giza_replay_step (cairo_t *context, const giza_step_t *step, int on_image)
 {
   cairo_matrix_t device, matrix;
 
@@ -1252,7 +1253,10 @@ _giza_replay_step (cairo_t *context, const giza_step_t *step)
         }
       cairo_append_path (context, &step->path->cairo);
       cairo_set_matrix (context, &matrix);
-      cairo_stroke (context);
+      if (on_image)
+        _giza_stroke_rows (context);
+      else
+        cairo_stroke (context);
       break;
     case GIZA_STEP_FILL:
       cairo_append_path (context, &step->path->cairo);
@@ -1282,6 +1286,7 @@ _giza_replay_start (giza_replay_t *replay, const giza_drawing_t *drawing)
   replay->drawing = drawing;
   replay->holes = drawing->holes ? _giza_holes_create (drawing) : NULL;
   replay->next = _giza_find_first_seen (drawing);
+  replay->on_image = 0;
 }
 
 /**
@@ -1310,7 +1315,7 @@ _giza_replay_part (giza_replay_t *replay, cairo_t *context, int most)
       if (holes)
         _giza_holes_clip (holes, i, context);
       _giza_use_pen (context, step->pen);
-      _giza_replay_step (context, step);
+      _giza_replay_step (context, step, replay->on_image);
       cairo_restore (context);
       nmarks += _giza_count_marks (step);
     }
@@ -1338,6 +1343,21 @@ _giza_drawing_replay (const giza_drawing_t *drawing, cairo_t *context)
   giza_replay_t replay;
 
   _giza_replay_start (&replay, drawing);
+  _giza_replay_part (&replay, context, INT_MAX);
+  _giza_replay_end (&replay);
+}
+
+/**
+ * The same if the context is one of an image. The pixels are equal, and long lines take much
+ * less time.
+ */
+void
+_giza_drawing_paint (const giza_drawing_t *drawing, cairo_t *context)
+{
+  giza_replay_t replay;
+
+  _giza_replay_start (&replay, drawing);
+  replay.on_image = 1;
   _giza_replay_part (&replay, context, INT_MAX);
   _giza_replay_end (&replay);
 }

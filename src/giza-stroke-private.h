@@ -23,5 +23,6 @@
  */
 
 void _giza_stroke (void);
+void _giza_stroke_rows (cairo_t *context);   /* cairo_stroke for an image, in less time */
 void _giza_tick_intervals (double xmin, double xmax, double xinterval,
 				               int *i1, int *i2);

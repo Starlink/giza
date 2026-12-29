@@ -62,14 +62,24 @@ libgiza_la_SOURCES += giza-driver-osxcocoa.m giza-driver-osxcocoa-bridge.c \
        giza-driver-osxcocoa-private.h
 endif
 
+if HAVE_SCREEN
+libgiza_la_SOURCES += giza-screen-protocol.c giza-screen-protocol-private.h \
+       giza-screen-connect.c giza-screen-connect-private.h
+endif
+
 libgiza_la_OBJCFLAGS = $(libgiza_la_CPPFLAGS) -fobjc-arc
 AM_LIBTOOLFLAGS = --tag=CC
 libgiza_la_CPPFLAGS = $(X11_CFLAGS) $(CAIRO_CFLAGS) $(FT_CFLAGS) $(FC_CFLAGS) $(OSXCOCOA_CFLAGS)
 
+if HAVE_SCREEN
+libgiza_la_CPPFLAGS += -DGIZA_BINDIR='"$(bindir)"'
+endif
+
 libcpgplot_la_CPPFLAGS = $(libgiza_la_CPPFLAGS)
 
 libgiza_la_LDFLAGS = -version-info $(LT_CURRENT):$(LT_REVISION):$(LT_AGE) \
-       -no-undefined $(X11_LIBS) $(CAIRO_LIBS) $(FT_LIBS) $(FC_LIBS) $(OSXCOCOA_LIBS)
+       -no-undefined $(X11_LIBS) $(CAIRO_LIBS) $(FT_LIBS) $(FC_LIBS) $(OSXCOCOA_LIBS) \
+       $(SCREEN_LIBS)
 
 libcpgplot_la_SOURCES = giza-cpgplot.c
 

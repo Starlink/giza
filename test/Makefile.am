@@ -1,1 +1,4 @@
 SUBDIRS = C F90
+if HAVE_SCREEN
+SUBDIRS += window
+endif

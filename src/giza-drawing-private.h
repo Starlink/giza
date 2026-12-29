@@ -146,6 +146,7 @@ int  _giza_drawing_length (const giza_drawing_t *drawing);   /* number of steps 
 int  _giza_drawing_has_ink (const giza_drawing_t *drawing);  /* anything inside its clip */
 /* draws the steps, whose units are those that the context has when this is called */
 void _giza_drawing_replay (const giza_drawing_t *drawing, cairo_t *context);
+void _giza_drawing_paint (const giza_drawing_t *drawing, cairo_t *context);  /* on an image */
 /* removes the steps that cannot be seen from a list with holes; returns their number */
 int  _giza_drawing_prune (giza_drawing_t *drawing);
 
@@ -179,6 +180,7 @@ typedef struct {
   const giza_drawing_t *drawing;
   giza_holes_t *holes;
   int next;                /* the step that the next part starts with */
+  int on_image;            /* long lines are drawn in the way that is fast on pixels */
 } giza_replay_t;
 void _giza_replay_start (giza_replay_t *replay, const giza_drawing_t *drawing);
 int  _giza_replay_part (giza_replay_t *replay, cairo_t *context, int most);  /* marks in it */

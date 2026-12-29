@@ -37,7 +37,7 @@ auto_ctests = test-format-number test-giza-round test-glyph-fallback test-pdf te
 	test-image-levels test-array-places test-append test-spare-colours \
 	test-gray-text
 
-noinst_HEADERS = check.h
+noinst_HEADERS = check.h every-step.h
 
 # Tests that need an X display (use /xw or "?" which defaults to /xw)
 interactive_ctests = test-arrow test-box test-change-page \

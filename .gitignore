@@ -28,3 +28,11 @@ test/C/test-*
 !test/C/test-*.c
 test/F90/test-*
 !test/F90/test-*.f90
+
+# The window program and its tests
+window/giza-window
+test/window/*.log
+test/window/*.trs
+test/window/*.pdf
+test/window/test-*
+!test/window/test-*.c
