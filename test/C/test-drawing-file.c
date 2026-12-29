@@ -1255,6 +1255,20 @@ spoil_colours (giza_saved_page_t *page)
 {
   add_text (page, "Apple Color Emoji", "\360\237\230\200");
 }
+
+/* Whether the settings of fontconfig let that font be found */
+static int
+has_colours (void)
+{
+  char answer[20] = "";
+  FILE *command = popen ("fc-match -f '%{color}\\n' 'Apple Color Emoji' 2> /dev/null", "r");
+
+  if (command && !fgets (answer, sizeof (answer), command))
+    answer[0] = '\0';
+  if (command)
+    pclose (command);
+  return strncmp (answer, "True", 4) == 0;
+}
 #endif
 
 /* fonts that each have to be looked for */
@@ -1362,6 +1376,13 @@ check_unsound (void)
       bytes_t list, none = { NULL, 0 };
       int written, read;
 
+#ifdef __APPLE__
+      if (tests[i].spoil == spoil_colours && !has_colours ())
+        {
+          fprintf (stderr, "no colored font was found\n");
+          continue;
+        }
+#endif
       open_device ("unsound.pdf/PDF", 7.f);
       draw_unsound ();
       page = this_page ();
