@@ -7,6 +7,7 @@
 #include "giza-drivers-private.h"
 #include "giza-driver-eps-private.h"
 #include "giza-driver-xw-private.h"
+#include "giza-driver-screen-private.h"
 #include "check.h"
 
 #include <cpgplot.h>
@@ -59,7 +60,17 @@ static const parse_case_t cases[] = {
   { "/V",                     "",                  NULL,   0, GIZA_DEVSPEC_AMBIGUOUS },
   { "/post",                  "",                  "PS",   0, 0 },
   { "/cairo",                 "",                  NULL,   0, GIZA_DEVSPEC_UNKNOWN },
-#ifdef _GIZA_HAS_XW
+#ifdef _GIZA_HAS_SCREEN
+  /* one kind of window goes with the program, and two stay */
+  { "/X",                     "",                  NULL,      0, GIZA_DEVSPEC_AMBIGUOUS },
+  { "/xw",                    "",                  "XWINDOW", 0, 0 },
+  { "/xwin",                  "",                  "XWINDOW", 0, 0 },
+  { "/xwindow",               "",                  "XWINDOW", 0, 0 },
+  { "/xs",                    "",                  "XSERVE",  0, 0 },
+  { "2/XSERVE",               "2",                 "XSERVE",  0, 0 },
+  { "/g",                     "",                  "GWM",     0, 0 },
+  { "xwindows/gwm/append",    "xwindows",          "GWM",     1, 0 },
+#elif defined (_GIZA_HAS_XW)
   /* every name of the X window opens the same device */
   { "/X",                     "",                  "XWINDOW", 0, 0 },
   { "/xw",                    "",                  "XWINDOW", 0, 0 },
@@ -68,6 +79,9 @@ static const parse_case_t cases[] = {
 #else
   { "/xw",                    "",                  NULL,   0, GIZA_DEVSPEC_UNKNOWN },
   { "/xserve",                "",                  NULL,   0, GIZA_DEVSPEC_UNKNOWN },
+#endif
+#ifndef _GIZA_HAS_SCREEN
+  { "/GWM",                   "",                  NULL,   0, GIZA_DEVSPEC_UNKNOWN },
 #endif
 };
 
@@ -98,7 +112,7 @@ static void
 check_listing (void)
 {
   int ndev, i, j;
-  int found_vcps = 0, found_xw = 0;
+  int found_vcps = 0, found_xw = 0, found_lasting = 0;
   char seen[64][16];
 
   cpgqndt (&ndev);
@@ -127,14 +141,25 @@ check_listing (void)
         CHECK (strcmp (seen[j], type) != 0);
       found_vcps += strcmp (type, "/VCPS") == 0;
       found_xw += strcmp (type, "/XWINDOW") == 0;
+      if (strcmp (type, "/XSERVE") == 0 || strcmp (type, "/GWM") == 0)
+        {
+          found_lasting++;
+          CHECK (inter == 1);
+        }
       /* aliases are not listed */
-      CHECK (strcmp (type, "/XSERVE") != 0 && strcmp (type, "/POSTSCRIPT") != 0);
+      CHECK (strcmp (type, "/POSTSCRIPT") != 0);
     }
   CHECK (found_vcps == 1);
-#ifdef _GIZA_HAS_XW
+#if defined (_GIZA_HAS_XW) || defined (_GIZA_HAS_SCREEN)
   CHECK (found_xw == 1);
 #else
   CHECK (found_xw == 0);
+#endif
+  /* without the window program /XSERVE is another name for the X window */
+#ifdef _GIZA_HAS_SCREEN
+  CHECK (found_lasting == 2);
+#else
+  CHECK (found_lasting == 0);
 #endif
 
   /* out of range, as pgqdt.f */

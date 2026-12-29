@@ -5,8 +5,10 @@ AM_LDFLAGS = -no-install -lm
 
 CLEANFILES = *.pdf
 
-TESTS = test-window-sheet test-window-server
-check_PROGRAMS = $(TESTS)
+window_tests = test-window-sheet test-window-server test-window-device
+TESTS = $(window_tests) test-wrapper
+check_PROGRAMS = $(window_tests)
+dist_check_SCRIPTS = test-wrapper
 
 test_window_sheet_LDADD = ../../window/libsheet.la ../../src/libcpgplot.la \
 	../../src/libgiza.la $(CAIRO_LIBS)
@@ -14,3 +16,11 @@ test_window_sheet_LDADD = ../../window/libsheet.la ../../src/libcpgplot.la \
 test_window_server_CPPFLAGS = $(AM_CPPFLAGS) \
 	-DWINDOW_PROGRAM='"$(abs_top_builddir)/window/giza-window"'
 test_window_server_LDADD = ../../src/libgiza.la $(CAIRO_LIBS)
+
+test_window_device_CPPFLAGS = $(test_window_server_CPPFLAGS) $(X11_CFLAGS)
+test_window_device_LDADD = ../../src/libcpgplot.la ../../src/libgiza.la $(CAIRO_LIBS)
+
+noinst_HEADERS = window-programs.h
+
+# no test shows a window, or uses the user's window program
+LOG_COMPILER = $(SHELL) $(top_srcdir)/test/run-test.sh $(abs_top_builddir)/window/giza-window

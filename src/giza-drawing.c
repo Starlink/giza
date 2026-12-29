@@ -18,7 +18,8 @@
  * On most devices ink is drawn on the surface of the device by cairo. If the
  * device has a list, which a file with one of PGPLOT's pages has unless it is PNG,
  * nothing is drawn there. Each call adds a step to the list instead, and
- * _giza_drawing_replay draws the steps when the page is complete. The context of
+ * _giza_drawing_replay draws the steps when the page is complete. A window of the
+ * window program has a list too, and that program draws the steps. The context of
  * the device still has the path, the color, the line style, the font and the
  * clip, and text is measured with it.
  *
@@ -820,7 +821,16 @@ _giza_ink_text (const char *text)
   if (!_giza_context_is_good ())
     return;
 
-  _giza_add_text (text);
+  /* the window program cannot have a font that this one has loaded from a file */
+  if (Dev[id].screen && Dev[id].Font && Dev[id].Font->from_file)
+    {
+      cairo_text_path (context, text);
+      _giza_ink_fill (0);
+    }
+  else
+    {
+      _giza_add_text (text);
+    }
   cairo_move_to (context, x + extents.x_advance, y + extents.y_advance);
   _giza_get_device_point (&Dev[id].drawing->text_x, &Dev[id].drawing->text_y);
 }
@@ -1253,7 +1263,7 @@ _giza_replay_step (cairo_t *context, const giza_step_t *step, int on_image)
         }
       cairo_append_path (context, &step->path->cairo);
       cairo_set_matrix (context, &matrix);
-      if (on_image)
+      if (on_image && !step->outline)
         _giza_stroke_rows (context);
       else
         cairo_stroke (context);

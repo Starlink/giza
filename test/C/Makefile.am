@@ -63,6 +63,11 @@ auto_ctests += test-xw-render-shm
 endif
 
 TESTS = $(auto_ctests)
+
+if HAVE_SCREEN
+# no test shows a window, or uses the user's window program
+LOG_COMPILER = $(SHELL) $(top_srcdir)/test/run-test.sh $(abs_top_builddir)/window/giza-window
+endif
 check_PROGRAMS = $(auto_ctests) $(interactive_ctests)
 
 test_append_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)

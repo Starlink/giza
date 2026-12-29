@@ -23,6 +23,7 @@
  */
 
 #include "giza-private.h"
+#include "giza-driver-screen-private.h"
 #include "giza-drivers-private.h"
 #include "giza-io-private.h"
 #include <giza.h>
@@ -85,6 +86,38 @@ void
 giza_flush_buffer (void)
 {
   if(!_giza_check_device_ready ("giza_flush_buffer")) return;
+#ifdef _GIZA_HAS_SCREEN
+  /* as in pgupdt.f, the program buffers or not as before */
+  if (Dev[id].screen)
+    {
+      _giza_flush_device_screen ();
+      return;
+    }
+#endif
   giza_end_buffer();
   giza_begin_buffer();
+}
+
+/**
+ * PGBBUF. In a window of the window program the calls of this and of PGEBUF are pairs, as in
+ * pgbbuf.f, and the last of the second ends the buffering.
+ */
+void
+_giza_begin_batch (void)
+{
+  if (Dev[id].screen)
+    Dev[id].batches++;
+  giza_begin_buffer ();
+}
+
+/**
+ * PGEBUF, as in pgebuf.f
+ */
+void
+_giza_end_batch (void)
+{
+  if (Dev[id].batches > 0)
+    Dev[id].batches--;
+  if (Dev[id].batches == 0)
+    giza_end_buffer ();
 }

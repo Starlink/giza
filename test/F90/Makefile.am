@@ -13,7 +13,16 @@ auto_ftests = test-2D test-fortran test-unicode \
 # Tests that need an X display
 interactive_ftests = test-pgaxis
 
+if HAVE_SCREEN
+auto_ftests += test-pgwindow
+endif
+
 TESTS = $(auto_ftests)
+
+if HAVE_SCREEN
+# no test shows a window, or uses the user's window program
+LOG_COMPILER = $(SHELL) $(top_srcdir)/test/run-test.sh $(abs_top_builddir)/window/giza-window
+endif
 check_PROGRAMS = $(auto_ftests) $(interactive_ftests)
 AM_DEFAULT_SOURCE_EXT = .f90
 

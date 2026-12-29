@@ -1,0 +1,97 @@
+#!/bin/sh
+# Whether run-test.sh returns the status of a test, and leaves no window program behind, also when
+# that hangs. This script is also the test that it runs then.
+#
+# Usage: test-wrapper [open|hang|name STATUS]
+
+# Seconds until a window program that has to end is gone, times 10
+most_tries=50
+
+# as a test: opens a window, and ends
+if test $# -gt 0; then
+  # what starts the window program says which process that is, and then it is that process
+  cat >"$OTHER_DIR/program" <<END
+#!/bin/sh
+echo \$\$ >"$OTHER_DIR/number"
+exec "$GIZA_WINDOW_PROGRAM" "\$@"
+END
+  chmod 700 "$OTHER_DIR/program"
+  GIZA_WINDOW_PROGRAM=$OTHER_DIR/program "$PROGRAM" make window || exit 98
+  case $1 in
+    hang) kill -STOP `cat "$OTHER_DIR/number"` ;;
+    # the number of another process, as if the window program had ended and its number was used
+    name) echo "$OTHER_PROCESS" >>"$GIZA_WINDOW_DIR/numbers.txt" ;;
+  esac
+  exit $2
+fi
+
+wrapper=${srcdir-.}/../run-test.sh
+PROGRAM=`cd ../../window && pwd`/giza-window
+OTHER_DIR=`mktemp -d /tmp/giza-wrapper-XXXXXX` || exit 99
+sleep 300 &
+OTHER_PROCESS=$!
+export PROGRAM OTHER_DIR OTHER_PROCESS
+failures=0
+
+fail ()
+{
+  echo "$1"
+  failures=`expr $failures + 1`
+}
+
+# Whether the last window program is there
+is_there ()
+{
+  kill -0 `cat "$OTHER_DIR/number"` 2>/dev/null
+}
+
+# check WHAT STATUS EXPECTED: runs this script as a test with a status, and looks at that of the
+# wrapper
+check ()
+{
+  rm -f "$OTHER_DIR/number"
+  sh "$wrapper" "$PROGRAM" "$0" $1 $2
+  status=$?
+  test $status -eq $3 || fail "$1 $2: the status is $status, and not $3"
+  if test ! -s "$OTHER_DIR/number"; then
+    fail "$1 $2: there was no window program"
+    return
+  fi
+  tries=0
+  while is_there && test $tries -lt $most_tries; do
+    sleep 0.1
+    tries=`expr $tries + 1`
+  done
+  if is_there; then
+    fail "$1 $2: the window program was left"
+    kill -KILL `cat "$OTHER_DIR/number"`
+  fi
+}
+
+# as where there is no ps, which some systems do not have. A window program that does not stop is
+# not found then, and is left.
+check_without_ps ()
+{
+  rm -f "$OTHER_DIR/number"
+  mkdir "$OTHER_DIR/bin"
+  printf '#!/bin/sh\nexit 127\n' >"$OTHER_DIR/bin/ps"
+  chmod 700 "$OTHER_DIR/bin/ps"
+  PATH=$OTHER_DIR/bin:$PATH sh "$wrapper" "$PROGRAM" "$0" $1 $2
+  status=$?
+  test $status -eq $3 || fail "$1 $2 without ps: the status is $status, and not $3"
+  is_there && kill -KILL `cat "$OTHER_DIR/number"`
+  rm -rf "$OTHER_DIR/bin"
+}
+
+check open 0 0
+check open 77 77
+check open 3 3
+check name 0 0
+kill -0 $OTHER_PROCESS || fail "Another process was ended"
+check hang 77 1
+check_without_ps open 3 3
+check_without_ps hang 77 1
+kill $OTHER_PROCESS
+wait $OTHER_PROCESS 2>/dev/null
+rm -rf "$OTHER_DIR"
+exit $failures

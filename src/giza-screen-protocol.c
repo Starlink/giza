@@ -256,6 +256,7 @@ _giza_put_screen_event (giza_bytes_t *bytes, const giza_screen_event_t *event)
   _giza_put_real (bytes, event->y);
   _giza_put_32 (bytes, (uint32_t) event->width);
   _giza_put_32 (bytes, (uint32_t) event->height);
+  _giza_put_byte (bytes, event->is_queued != 0);
 }
 
 void
@@ -268,6 +269,7 @@ _giza_read_screen_event (giza_reader_t *reader, giza_screen_event_t *event)
   event->y = _giza_read_real (reader);
   event->width = _giza_read_int (reader);
   event->height = _giza_read_int (reader);
+  event->is_queued = _giza_read_byte (reader, 1);
   if (event->kind < GIZA_EVENT_KEY
       || (event->kind == GIZA_EVENT_RESIZE
           && !_giza_is_screen_size (event->width, event->height)))

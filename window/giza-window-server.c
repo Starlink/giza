@@ -41,6 +41,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/resource.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/types.h>
@@ -54,7 +55,13 @@
 /* Seconds that another window program has to end, after it has given up its socket */
 #define LOCK_SECONDS 5.
 
-#define MAX_CONNECTIONS 100
+/* Each device that is open in a program has a connection. Beyond the first number the thread
+ * still reads what a program wants, to refuse it, unless that is to stop. */
+#define MAX_CONNECTIONS (4 * GIZA_MAX_DEVICES)
+#define MAX_SOCKETS (MAX_CONNECTIONS + 8)
+
+/* Descriptors for everything but connections */
+#define OTHER_DESCRIPTORS 50
 
 /* Messages of a connection that wait for the main thread, while no more are read */
 #define MAX_WAITING 2
@@ -85,6 +92,7 @@ typedef struct giza_connection {
   int fd;
   giza_message_t message;              /* what there is of the next one */
   uint32_t version;                    /* 0 before HELLO */
+  int is_too_many;
 
   /* for the main thread */
   giza_shown_t *window;               /* the one that it has opened */
@@ -115,6 +123,7 @@ struct giza_server {
   int listener;
   giza_connection_t *connections;
   int nconnections;
+  int most_connections;                /* less than MAX_CONNECTIONS if the system allows less */
 
   /* for the main thread */
   giza_shown_t *windows;
@@ -260,6 +269,7 @@ _giza_accept (giza_server_t *server, double *accept_after)
       return;
     }
   connection->fd = fd;
+  connection->is_too_many = server->nconnections >= server->most_connections;
   connection->end.connection = connection;
   connection->next = server->connections;
   server->connections = connection;
@@ -305,9 +315,10 @@ _giza_take_message (giza_server_t *server, giza_connection_t *connection)
     _giza_refuse (server, connection, 1,
                   "The first message to the window program has to say its version");
   else if (connection->version != GIZA_SCREEN_PROTOCOL && type != GIZA_MESSAGE_STOP)
-    _giza_refuse (server, connection, 1,
-                  "The window program that is running is from another version of giza. "
-                  "Close its windows or run: giza-window stop");
+    _giza_refuse (server, connection, 1, GIZA_OTHER_VERSION);
+  else if (connection->is_too_many && type != GIZA_MESSAGE_STOP)
+    _giza_refuse (server, connection, 1, "There are too many programs that draw in windows, or "
+                  "devices that they have open: there can be %d", server->most_connections);
   else if (!(task = calloc (1, sizeof (*task))))
     _giza_refuse (server, connection, 1, "The window program has not enough memory");
   else
@@ -401,15 +412,15 @@ _giza_wanted_events (const giza_connection_t *connection)
 static void
 _giza_serve_once (giza_server_t *server, double seconds, double *accept_after)
 {
-  struct pollfd polled[MAX_CONNECTIONS + 2];
-  giza_connection_t *connections[MAX_CONNECTIONS + 2], *connection, *next;
+  struct pollfd polled[MAX_SOCKETS + 2];
+  giza_connection_t *connections[MAX_SOCKETS + 2], *connection, *next;
   char rings[64];
   nfds_t n = 2, i;
 
   polled[0].fd = server->bell[0];
   polled[0].events = polled[1].events = POLLIN;
   pthread_mutex_lock (&server->mutex);
-  polled[1].fd = server->is_open && server->nconnections < MAX_CONNECTIONS
+  polled[1].fd = server->is_open && server->nconnections < MAX_SOCKETS
     && _giza_seconds () >= *accept_after ? server->listener : -1;
   for (connection = server->connections; connection; connection = connection->next)
     if ((polled[n].events = _giza_wanted_events (connection)) != 0)
@@ -805,6 +816,8 @@ _giza_do_steps (giza_server_t *server, giza_connection_t *connection,
   _giza_saved_free (&file);
   if (error == GIZA_SAVED_NO_MEMORY)
     END_WITH (server, connection, "The window program has not enough memory to draw this");
+  else if (error == GIZA_SAVED_NEWER)
+    END_WITH (server, connection, GIZA_OTHER_VERSION);
   else if (error != 0)
     END_WITH (server, connection, "The window program cannot read what is to be drawn");
 }
@@ -1199,6 +1212,22 @@ _giza_listen (giza_server_t *server)
   return listen (server->listener, SOMAXCONN) != 0;
 }
 
+/* The number of connections that there can be. The system may have to be asked for as many
+ * descriptors. */
+static int
+_giza_most_connections (void)
+{
+  const rlim_t wanted = MAX_SOCKETS + OTHER_DESCRIPTORS;
+  struct rlimit limit;
+
+  if (getrlimit (RLIMIT_NOFILE, &limit) != 0 || limit.rlim_cur >= wanted)
+    return MAX_CONNECTIONS;
+  limit.rlim_cur = MIN (wanted, limit.rlim_max);
+  if (setrlimit (RLIMIT_NOFILE, &limit) != 0)
+    getrlimit (RLIMIT_NOFILE, &limit);
+  return MAX (1, MAX_CONNECTIONS - (int) (wanted - MIN (wanted, limit.rlim_cur)));
+}
+
 /* Starts the thread for the sockets, which gets no signals. Returns nonzero with an errno if
  * it fails. */
 static int
@@ -1260,6 +1289,7 @@ _giza_server_create (const giza_display_t *display, char *reason, size_t size)
   server->is_test = test && strcmp (test, "1") == 0;
   server->idle_seconds = idle_seconds > 0. ? idle_seconds : IDLE_SECONDS;
   server->lock = server->listener = server->bell[0] = server->bell[1] = -1;
+  server->most_connections = _giza_most_connections ();
 
   if (_giza_screen_socket (NULL, server->path, sizeof (server->path)) != 0)
     snprintf (reason, size, "%s", _giza_screen_error ());

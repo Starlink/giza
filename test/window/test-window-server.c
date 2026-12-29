@@ -3,273 +3,15 @@
  * The window program: that programs find it or start it, that their windows stay, and that
  * none of them waits for one that is stuck, or for a program that has ended.
  *
- * No window is shown, as SDL has its dummy driver. Some of the programs are this one again,
- * with arguments. The window program is started through a script that writes down its process
- * id, so that this test knows how many there were, and stops those that are left.
+ * Some of the programs are this one again, with arguments.
  */
-#include "check.h"
-#include "giza-private.h"
-#include "giza-screen-connect-private.h"
+#define TEST_NAME "test-window-server"
+#include "window-programs.h"
 
-#include <errno.h>
-#include <math.h>
-#include <poll.h>
-#include <signal.h>
-#include <stdint.h>
-#include <sys/socket.h>
-#include <sys/stat.h>
-#include <sys/time.h>
-#include <sys/un.h>
-#include <sys/wait.h>
-#include <time.h>
-
-#define WIDTH 780
-#define HEIGHT 512
-#define UNITS_PER_INCH 85.
-
-/* Lines go across the page, on every third row of pixels */
-#define FIRST_ROW 2
-#define ROWS_PER_LINE 3
 #define PROCESSES 8
 #define LINES 20
 
-/* Seconds after which the test gives up, and the most that a program has to wait for another
- * one that has ended */
-#define MAX_SECONDS 100
-#define SOON 2.
-
-#define MAX_STARTS 200
-
 static const double black[3] = { 0., 0., 0. }, white[3] = { 1., 1., 1. };
-
-static char *self;                   /* this program */
-static char directory[64];           /* that of the sockets */
-static char starts_file[80];
-static pid_t started[MAX_STARTS];    /* the window programs so far, or 0 for one that ended */
-static volatile sig_atomic_t nstarted;
-static pid_t others[20];             /* this program with arguments, until it is waited for */
-static double start_time;
-
-/*************************************************************
- *
- *  Programs
- *
- *************************************************************/
-
-static void
-pause_for (double seconds)
-{
-  struct timespec time;
-
-  time.tv_sec = (time_t) seconds;
-  time.tv_nsec = (long) (1.e9 * (seconds - (double) time.tv_sec));
-  while (nanosleep (&time, &time) != 0 && errno == EINTR)
-    ;
-}
-
-/* The number of window programs that have been started. This can be called for a signal. */
-static int
-count_starts (void)
-{
-  const int fd = open (starts_file, O_RDONLY);
-  pid_t process = 0;
-  int n = 0;
-  char c;
-
-  while (fd >= 0 && n < MAX_STARTS && read (fd, &c, 1) == 1)
-    if (c != '\n')
-      process = 10 * process + (c - '0');
-    else
-      {
-        if (n == nstarted)
-          {
-            started[n] = process;
-            nstarted = n + 1;
-          }
-        process = 0;
-        n++;
-      }
-  if (fd >= 0)
-    close (fd);
-  return nstarted;
-}
-
-/* The last window program, or 0 if it has ended */
-static pid_t
-last_started (void)
-{
-  return count_starts () > 0 ? started[nstarted - 1] : 0;
-}
-
-/* Sends a signal to a process, or 0 to know whether it is there. Numbers that are not those of
- * a process have a meaning for the system: all processes of the test, or of the user. */
-static int
-send_signal (pid_t process, int signal_number)
-{
-  return process > 0 && kill (process, signal_number) == 0;
-}
-
-/* Whether a window program ends in some seconds. Its number can be that of another process
- * later. */
-static int
-ends_within (pid_t process, double seconds)
-{
-  const double until = _giza_seconds () + seconds;
-  int i;
-
-  if (process == 0)
-    return 1;
-  while (send_signal (process, 0))
-    {
-      if (_giza_seconds () > until)
-        return 0;
-      pause_for (0.01);
-    }
-  for (i = 0; i < nstarted; i++)
-    if (started[i] == process)
-      started[i] = 0;
-  return errno == ESRCH;
-}
-
-static int
-ends_soon (pid_t process)
-{
-  return ends_within (process, SOON);
-}
-
-/* Stops what has not ended, also for a signal */
-static void
-stop_all (void)
-{
-  const int n = count_starts ();
-  size_t i;
-
-  for (i = 0; i < (size_t) n; i++)
-    send_signal (started[i], SIGKILL);
-  for (i = 0; i < sizeof (others) / sizeof (others[0]); i++)
-    send_signal (others[i], SIGKILL);
-}
-
-/* Called now and then. In some of the checks it also interrupts what the library waits for. */
-static void
-watch (int signal_number)
-{
-  static const char late[] = "test-window-server: too much time\n";
-  static const char killed[] = "test-window-server: ended by a signal\n";
-  const char *message = signal_number == SIGALRM ? late : killed;
-
-  if (signal_number == SIGALRM && _giza_seconds () < start_time + MAX_SECONDS)
-    return;
-  stop_all ();
-  if (write (STDERR_FILENO, message, strlen (message)) < 0)
-    _exit (2);
-  _exit (1);
-}
-
-static void
-set_interruptions (int often)
-{
-  const struct itimerval times = {
-    { often ? 0 : 1, often ? 2000 : 0 }, { often ? 0 : 1, often ? 2000 : 0 }
-  };
-  struct sigaction action;
-
-  memset (&action, 0, sizeof (action));
-  action.sa_handler = watch;
-  action.sa_flags = often ? 0 : SA_RESTART;
-  CHECK (sigaction (SIGALRM, &action, NULL) == 0);
-  CHECK (setitimer (ITIMER_REAL, &times, NULL) == 0);
-}
-
-/* Starts a program, with its output in a file if there is a name for that */
-static pid_t
-start (const char *program, const char *const *arguments, const char *output)
-{
-  const char *all[20] = { program };
-  const pid_t process = (fflush (NULL), fork ());
-  int i;
-
-  if (process < 0)
-    {
-      perror ("fork");
-      stop_all ();
-      exit (1);
-    }
-  if (process != 0)
-    {
-      for (i = 0; others[i] > 0; i++)
-        ;
-      others[i] = process;
-      return process;
-    }
-  for (i = 0; i < 18 && arguments[i]; i++)
-    all[i + 1] = arguments[i];
-  if (output)
-    {
-      const int fd = open (output, O_WRONLY | O_CREAT | O_TRUNC, 0600);
-
-      dup2 (fd, STDOUT_FILENO);
-      dup2 (fd, STDERR_FILENO);
-      close (fd);
-    }
-  execv (program, (char *const *) all);
-  _exit (127);
-}
-
-/* The status that a process ends with */
-static int
-wait_for (pid_t process)
-{
-  int status = 0;
-  size_t i;
-
-  while (waitpid (process, &status, 0) < 0)
-    if (errno != EINTR)
-      return -1;
-  for (i = 0; i < sizeof (others) / sizeof (others[0]); i++)
-    if (others[i] == process)
-      others[i] = 0;
-  return WIFEXITED (status) ? WEXITSTATUS (status) : -WTERMSIG (status);
-}
-
-/* A command of the window program: its status, and what it writes, which the caller frees */
-static int
-command (char **output, const char *const *arguments)
-{
-  char name[100];
-  int status;
-
-  snprintf (name, sizeof (name), "%s/output", directory);
-  status = wait_for (start (WINDOW_PROGRAM, arguments, name));
-  *output = slurp (name);
-  return status;
-}
-
-#define COMMAND(output, ...) \
-  command (&output, (const char *const[]) { __VA_ARGS__, NULL })
-
-/* The same if only the status matters, and a text that has to be in what it writes */
-static int
-command_says (int status, const char *text, const char *const *arguments)
-{
-  char *output;
-  int good = command (&output, arguments) == status && output && strstr (output, text);
-
-  if (!good)
-    fprintf (stderr, "giza-window %s says: %s\n", arguments[0], output ? output : "nothing");
-  free (output);
-  return good;
-}
-
-#define SAYS(status, text, ...) \
-  command_says (status, text, (const char *const[]) { __VA_ARGS__, NULL })
-
-static void
-stop_program (void)
-{
-  CHECK (SAYS (0, "", "stop"));
-  CHECK (ends_soon (last_started ()));
-}
 
 /*************************************************************
  *
@@ -295,15 +37,25 @@ request_for (const char *name, int append)
 }
 
 static giza_screen_t *
-open_window (const char *name, int append)
+try_window (const char *name, int append)
 {
   const giza_screen_request_t request = request_for (name, append);
   giza_screen_page_t page;
-  giza_screen_t *screen = _giza_screen_open (&request, &page);
 
-  if (!screen)
-    fprintf (stderr, "%s cannot be opened: %s\n", name, _giza_screen_error ());
-  return screen;
+  return _giza_screen_open (&request, &page);
+}
+
+/* The same if there is no test without the window */
+static giza_screen_t *
+open_window (const char *name, int append)
+{
+  giza_screen_t *screen = try_window (name, append);
+
+  if (screen)
+    return screen;
+  fprintf (stderr, "%s cannot be opened: %s\n", name, _giza_screen_error ());
+  clean_up ();
+  exit (1);
 }
 
 /* A white line across the page */
@@ -346,6 +98,13 @@ make_line (int number)
 /* Lines that have a place on the page */
 #define NLINES 20
 
+/* Programs that draw at the same time, so that there is always something to do */
+#define BUSY_PROGRAMS 3
+#define BUSY_TURNS 10
+
+/* More than a window program can have */
+#define MANY_CONNECTIONS 1000
+
 /* Sends lines one by one, and returns whether all of them were sent */
 static int
 send_lines (giza_screen_t *screen, int first, int n)
@@ -363,6 +122,34 @@ send_lines (giza_screen_t *screen, int first, int n)
   return sent == n;
 }
 
+/* A connection of its own for messages that the library does not send, with a window */
+static int
+connect_with_window (const char *name)
+{
+  const giza_screen_request_t request = request_for (name, 1);
+  giza_bytes_t contents = { NULL, 0, 0, 0 };
+  const int fd = _giza_screen_connect (NULL, GIZA_SCREEN_MAY_START);
+
+  _giza_put_screen_request (&contents, &request);
+  CHECK (_giza_screen_ask (fd, GIZA_MESSAGE_OPEN, &contents, GIZA_MESSAGE_OPENED, NULL) == 0);
+  free (contents.data);
+  return fd;
+}
+
+/* A line as the bytes of a STEPS message */
+static giza_bytes_t
+encode_line (int number)
+{
+  giza_drawing_t *line = make_line (number);
+  giza_saved_page_t page = { WIDTH / UNITS_PER_INCH, HEIGHT / UNITS_PER_INCH, line };
+  const giza_saved_file_t file = { 1, &page };
+  giza_bytes_t contents = { NULL, 0, 0, 0 };
+
+  CHECK (_giza_saved_encode (&file, &contents.data, &contents.length) == 0);
+  _giza_drawing_destroy (line);
+  return contents;
+}
+
 /* Draws lines in a window as a program does. Returns 0 if everything went well. */
 static int
 draw (const char *name, int append, int first, int n)
@@ -375,114 +162,6 @@ draw (const char *name, int append, int first, int n)
     return 0;
   fprintf (stderr, "%s cannot be closed: %s\n", name, _giza_screen_error ());
   return 1;
-}
-
-/* What a message about a window has */
-static giza_bytes_t
-name_contents (const char *name)
-{
-  giza_bytes_t contents = { NULL, 0, 0, 0 };
-
-  _giza_put_text (&contents, name);
-  return contents;
-}
-
-static cairo_status_t
-read_picture (void *closure, unsigned char *data, unsigned int length)
-{
-  giza_reader_t *reader = closure;
-  const unsigned char *part = _giza_take (reader, length);
-
-  if (!part)
-    return CAIRO_STATUS_READ_ERROR;
-  memcpy (data, part, length);
-  return CAIRO_STATUS_SUCCESS;
-}
-
-/* The picture of a window, which the caller destroys, or NULL */
-static cairo_surface_t *
-get_picture (const char *name)
-{
-  giza_bytes_t contents = name_contents (name);
-  cairo_surface_t *picture = NULL;
-  giza_message_t answer;
-  giza_reader_t reader;
-  const int fd = _giza_screen_connect (NULL, 0);
-
-  if (fd >= 0 && _giza_screen_ask (fd, GIZA_MESSAGE_PICTURE, &contents, GIZA_MESSAGE_PNG,
-                                   &answer) == 0)
-    {
-      reader = _giza_message_contents (&answer);
-      picture = cairo_image_surface_create_from_png_stream (read_picture, &reader);
-      CHECK (cairo_surface_status (picture) == CAIRO_STATUS_SUCCESS);
-      _giza_message_free (&answer);
-    }
-  else
-    fprintf (stderr, "There is no picture of %s: %s\n", name, _giza_screen_error ());
-  if (fd >= 0)
-    close (fd);
-  free (contents.data);
-  return picture;
-}
-
-static uint32_t
-pixel (cairo_surface_t *picture, int x, int y)
-{
-  uint32_t value;
-
-  memcpy (&value, cairo_image_surface_get_data (picture)
-          + y * cairo_image_surface_get_stride (picture) + 4 * x, 4);
-  return value & 0xffffff;
-}
-
-/* The number of lines in a window, or -1 if there is no such window or anything else in it */
-static int
-count_lines (const char *name)
-{
-  cairo_surface_t *picture = get_picture (name);
-  int y, n = 0;
-
-  if (!picture)
-    return -1;
-  for (y = 0; y < cairo_image_surface_get_height (picture) && n >= 0; y++)
-    {
-      const uint32_t value = pixel (picture, cairo_image_surface_get_width (picture) / 2, y);
-      const int is_place = y >= FIRST_ROW && (y - FIRST_ROW) % ROWS_PER_LINE == 0;
-
-      if (value == 0xffffff && is_place)
-        n++;
-      else if (value != 0)
-        n = -1;
-    }
-  cairo_surface_destroy (picture);
-  return n;
-}
-
-/* The number of windows that are private or not, and of those that the user has closed */
-static void
-count_windows (int *private_ones, int *named, int *hidden)
-{
-  const int fd = _giza_screen_connect (NULL, 0);
-  giza_message_t answer;
-  giza_reader_t reader;
-  giza_screen_name_t name;
-
-  *private_ones = *named = *hidden = 0;
-  CHECK (fd >= 0);
-  if (fd < 0)
-    return;
-  if (_giza_screen_ask (fd, GIZA_MESSAGE_LIST, NULL, GIZA_MESSAGE_NAMES, &answer) == 0)
-    {
-      for (reader = _giza_message_contents (&answer); reader.left > 0 && !reader.error;)
-        {
-          _giza_read_screen_name (&reader, &name);
-          *(name.is_private ? private_ones : named) += 1;
-          *hidden += name.is_hidden;
-        }
-      CHECK (!reader.error);
-      _giza_message_free (&answer);
-    }
-  close (fd);
 }
 
 /* Whether there are soon no private windows any more */
@@ -527,73 +206,6 @@ act (giza_screen_event_t event)
  *
  *************************************************************/
 
-/* Listens where the window program would, or the program that has one window */
-static int
-listen_for (const char *window)
-{
-  struct sockaddr_un address;
-  const int fd = socket (AF_UNIX, SOCK_STREAM, 0);
-
-  memset (&address, 0, sizeof (address));
-  address.sun_family = AF_UNIX;
-  if (fd < 0 || _giza_screen_socket (window, address.sun_path, sizeof (address.sun_path)) != 0)
-    return -1;
-  unlink (address.sun_path);
-  if (bind (fd, (struct sockaddr *) &address, sizeof (address)) != 0 || listen (fd, 5) != 0)
-    return -1;
-  return fd;
-}
-
-/* Is the program that has a window, or a window program of some version, until a connection
- * has had a message to close the window or to stop. Writes the types of the messages. */
-static int
-own (const char *window, int version)
-{
-  const int listener = listen_for (window);
-  int fd, type = 0;
-
-  if (listener < 0)
-    return 1;
-  printf ("listening\n");
-  fflush (stdout);
-  while (type != GIZA_MESSAGE_CLOSE && type != GIZA_MESSAGE_STOP
-         && (fd = accept (listener, NULL, NULL)) >= 0)
-    {
-      giza_message_t message;
-      giza_bytes_t contents = { NULL, 0, 0, 0 };
-      const giza_screen_page_t page = {
-        300, 200, UNITS_PER_INCH, { 0., 0., 0. }, { 1., 0., 0. }
-      };
-
-      memset (&message, 0, sizeof (message));
-      if (_giza_prepare_socket (fd) != 0 || _giza_is_same_user (fd) != 1)
-        return 1;
-      while (_giza_message_receive (fd, &message, 0.) == GIZA_SOCKET_FINE)
-        {
-          type = (int) message.type;
-          printf ("%d ", type);
-          fflush (stdout);
-          contents.length = 0;
-          if (type == GIZA_MESSAGE_HELLO)
-            {
-              _giza_put_32 (&contents, (uint32_t) version);
-              _giza_message_send (fd, GIZA_MESSAGE_WELCOME, &contents);
-            }
-          else if (type == GIZA_MESSAGE_OPEN)
-            {
-              _giza_put_screen_page (&contents, &page);
-              _giza_message_send (fd, GIZA_MESSAGE_OPENED, &contents);
-            }
-          else if (type != GIZA_MESSAGE_STEPS)
-            _giza_message_send (fd, GIZA_MESSAGE_DONE, NULL);
-        }
-      _giza_message_free (&message);
-      free (contents.data);
-      close (fd);
-    }
-  return 0;
-}
-
 /* Is about to end when a program connects to it */
 static int
 leave (const char *window)
@@ -622,23 +234,23 @@ hold (const char *name)
     pause ();
 }
 
-/* Draws one line after the other until the window program ends, or for too long. Returns 0 if it
- * has ended. */
+/* Draws without a pause until the window program ends, or for too long. All messages are one that
+ * is ready, so that the window program always has some that wait. Returns 0 if it has ended. */
 static int
 draw_on (const char *name)
 {
-  const double until = _giza_seconds () + 2. * SOON;
-  giza_screen_t *screen = open_window (name, 0);
-  int i = 0;
+  const double until = _giza_seconds () + 5. * SOON;
+  const int fd = connect_with_window (name);
+  giza_bytes_t contents = encode_line (0);
+  giza_socket_status_t status = GIZA_SOCKET_FINE;
 
-  if (!screen || !send_lines (screen, 0, 1))
-    return 2;
   printf ("listening\n");
   fflush (stdout);
-  while (send_lines (screen, i++ % NLINES, 1))
-    if (_giza_seconds () > until)
-      return 1;
-  return 0;
+  while (status == GIZA_SOCKET_FINE && _giza_seconds () < until)
+    status = _giza_message_send (fd, GIZA_MESSAGE_STEPS, &contents);
+  close (fd);
+  free (contents.data);
+  return status != GIZA_SOCKET_ENDED;
 }
 
 /* What this program does when a check has started it */
@@ -670,13 +282,14 @@ be_another_program (char **arguments, int n)
 static pid_t
 start_other (const char *what, const char *argument, char *output, size_t size)
 {
+  static int number;
   const char *const arguments[] = { what, argument, NULL };
   const double until = _giza_seconds () + 20.;
   pid_t process;
   char *text;
   int is_there = 0;
 
-  snprintf (output, size, "%s/%s", directory, what);
+  snprintf (output, size, "%s/%s %d", directory, what, ++number);
   unlink (output);
   process = start (self, arguments, output);
   while (!is_there && _giza_seconds () < until)
@@ -1165,7 +778,8 @@ check_version (void)
     CHECK (_giza_screen_open (&request, &page) == NULL);
   }
   CHECK (strcmp (_giza_screen_error (), "The window program that is running is from another "
-                 "version of giza. Close its windows or run: giza-window stop") == 0);
+                 "version of giza. This ends it and closes all windows with their plots: "
+                 "giza-window stop") == 0);
   CHECK (SAYS (1, "another version", "list"));
   CHECK (count_starts () == before);
   stop_program ();
@@ -1216,11 +830,12 @@ check_no_program (void)
   free (program);
 }
 
-/* The seconds from the opening of a window until all of many lines are painted in it */
+/* The seconds that the window program works from the opening of a window until all of many lines
+ * are painted in it */
 static double
 draw_many (const char *name, int size, int n)
 {
-  const double start = _giza_seconds ();
+  const double start = work_seconds (last_started ());
   giza_screen_request_t request = request_for (name, 1);
   giza_screen_page_t page;
   giza_screen_t *screen;
@@ -1232,7 +847,7 @@ draw_many (const char *name, int size, int n)
     sent += send_lines (screen, i % NLINES, 1);
   CHECK (sent == n);
   CHECK (_giza_screen_close (screen) == 0);
-  return _giza_seconds () - start;
+  return work_seconds (last_started ()) - start;
 }
 
 /* Lines that come one by one are drawn before their window is painted, which takes much longer
@@ -1240,26 +855,83 @@ draw_many (const char *name, int size, int n)
 static void
 check_many_messages (void)
 {
-  const double small = draw_many ("small", 300, 10000), large = draw_many ("large", 3000, 10000);
-  const double before = draw_many ("more", 300, 40000), after = draw_many ("more", 300, 40000);
+  double small, large, before, after;
 
-  fprintf (stderr, "10000 messages: %.2f s, and %.2f s in a large window; 40000: %.2f s, and as "
-           "many again: %.2f s\n", small, large, before, after);
+  CHECK (draw ("small", 1, 0, 1) == 0);
+  small = draw_many ("small", 300, 10000);
+  large = draw_many ("large", 3000, 10000);
+  before = draw_many ("more", 300, 40000);
+  after = draw_many ("more", 300, 40000);
+  fprintf (stderr, "10000 messages: %.2f s of work, and %.2f s in a large window; 40000: %.2f s, "
+           "and as many again: %.2f s\n", small, large, before, after);
+  CHECK (small > 0.);
   CHECK (large < 4. * small + 0.5);
   CHECK (after < 1.7 * before);
   stop_program ();
 }
 
-/* The user has a turn while a program draws without a pause */
+/* The user has a turn again and again while programs draw without a pause. A pause that is there
+ * by chance is not enough for all of these. */
 static void
 check_busy (void)
 {
   char name[100];
-  pid_t process = start_other ("draw on", "busy", name, sizeof (name));
+  pid_t processes[BUSY_PROGRAMS];
+  giza_screen_event_t event;
+  double until;
+  int i, private_ones, named, hidden, nturns = 0;
 
-  CHECK (send_signal (last_started (), SIGTERM));
-  CHECK (ends_soon (last_started ()));
-  CHECK (wait_for (process) == 0);
+  for (i = 0; i < BUSY_PROGRAMS; i++)
+    processes[i] = start_other ("draw on", "busy", name, sizeof (name));
+  memset (&event, 0, sizeof (event));
+  strcpy (event.name, "user");
+  event.kind = GIZA_EVENT_CLOSE;
+  event.is_queued = 1;
+  until = _giza_seconds () + SOON;
+  for (i = 0; i < BUSY_TURNS; i++)
+    {
+      hidden = 0;
+      CHECK (draw ("user", 1, i, 1) == 0);
+      CHECK (act (event) == 0);
+      while (hidden == 0 && _giza_seconds () < until)
+        count_windows (&private_ones, &named, &hidden);
+      nturns += hidden;
+    }
+  CHECK (nturns == BUSY_TURNS);
+  /* all of them were drawing until now */
+  for (i = 0; i < BUSY_PROGRAMS; i++)
+    CHECK (waitpid (processes[i], NULL, WNOHANG) == 0);
+  stop_program ();
+  for (i = 0; i < BUSY_PROGRAMS; i++)
+    CHECK (wait_for (processes[i]) == 0);
+}
+
+/* A few programs can have all the devices that there can be in one. What wants to draw beyond
+ * the limit gets the reason, and the window program can still be stopped. */
+static void
+check_connections (void)
+{
+  static int connections[MANY_CONNECTIONS];
+  const giza_screen_request_t request = request_for ("connections", 1);
+  giza_screen_page_t page;
+  struct rlimit limit;
+  int i, n = 0, fd = -1;
+
+  CHECK (getrlimit (RLIMIT_NOFILE, &limit) == 0);
+  limit.rlim_cur = MIN (limit.rlim_max, MANY_CONNECTIONS + 50);
+  CHECK (setrlimit (RLIMIT_NOFILE, &limit) == 0);
+  CHECK (draw ("connections", 1, 0, 1) == 0);
+  while (n < MANY_CONNECTIONS && (fd = _giza_screen_connect (NULL, 0)) >= 0
+         && _giza_screen_ask (fd, GIZA_MESSAGE_LIST, NULL, GIZA_MESSAGE_NAMES, NULL) == 0)
+    connections[n++] = fd;
+  CHECK (n >= 3 * GIZA_MAX_DEVICES);
+  CHECK (fd >= 0 && strstr (_giza_screen_error (), "too many programs") != NULL);
+  close (fd);
+  CHECK (_giza_screen_open (&request, &page) == NULL);
+  CHECK (strstr (_giza_screen_error (), "too many programs") != NULL);
+  stop_program ();
+  for (i = 0; i < n; i++)
+    close (connections[i]);
 }
 
 /* A window can belong to another program, as long as that runs */
@@ -1296,20 +968,6 @@ check_owner (void)
   CHECK (count_lines ("mine") == 7);
 }
 
-/* A connection of its own for messages that the library does not send, with a window */
-static int
-connect_with_window (const char *name)
-{
-  const giza_screen_request_t request = request_for (name, 1);
-  giza_bytes_t contents = { NULL, 0, 0, 0 };
-  const int fd = _giza_screen_connect (NULL, GIZA_SCREEN_MAY_START);
-
-  _giza_put_screen_request (&contents, &request);
-  CHECK (_giza_screen_ask (fd, GIZA_MESSAGE_OPEN, &contents, GIZA_MESSAGE_OPENED, NULL) == 0);
-  free (contents.data);
-  return fd;
-}
-
 /* Whether a connection gets a reason, which has some text, and is closed */
 static int
 is_ended (int fd, const char *why)
@@ -1335,20 +993,6 @@ is_ended (int fd, const char *why)
   return ended;
 }
 
-/* A line as the bytes of a STEPS message */
-static giza_bytes_t
-encode_line (int number)
-{
-  giza_drawing_t *line = make_line (number);
-  giza_saved_page_t page = { WIDTH / UNITS_PER_INCH, HEIGHT / UNITS_PER_INCH, line };
-  const giza_saved_file_t file = { 1, &page };
-  giza_bytes_t contents = { NULL, 0, 0, 0 };
-
-  CHECK (_giza_saved_encode (&file, &contents.data, &contents.length) == 0);
-  _giza_drawing_destroy (line);
-  return contents;
-}
-
 /* Messages that are wrong end their connection, and no other */
 static void
 check_wrong_messages (void)
@@ -1362,6 +1006,13 @@ check_wrong_messages (void)
   contents.data[contents.length - 1] ^= 1;
   CHECK (_giza_message_send (fd, GIZA_MESSAGE_STEPS, &contents) == GIZA_SOCKET_FINE);
   CHECK (is_ended (fd, "cannot read what is to be drawn"));
+
+  /* the number of the version of the list follows its first eight bytes */
+  contents.data[contents.length - 1] ^= 1;
+  contents.data[8] = 99;
+  fd = connect_with_window ("wrong");
+  CHECK (_giza_message_send (fd, GIZA_MESSAGE_STEPS, &contents) == GIZA_SOCKET_FINE);
+  CHECK (is_ended (fd, "is from another version of giza"));
   free (contents.data);
 
   fd = connect_with_window ("wrong");
@@ -1618,57 +1269,9 @@ check_closed (void)
  *
  *************************************************************/
 
-static void
-set_up (void)
-{
-  static const char script[] = "#!/bin/sh\necho $$ >>\"$GIZA_TEST_STARTS\"\n"
-    "exec \"$GIZA_TEST_PROGRAM\" \"$@\"\n";
-  char program[80];
-  FILE *file;
-
-  strcpy (directory, "/tmp/giza-window-XXXXXX");
-  if (!mkdtemp (directory))
-    {
-      perror (directory);
-      exit (1);
-    }
-  snprintf (starts_file, sizeof (starts_file), "%s/starts", directory);
-  snprintf (program, sizeof (program), "%s/program", directory);
-  file = fopen (program, "w");
-  CHECK (file && fputs (script, file) >= 0 && fclose (file) == 0 && chmod (program, 0700) == 0);
-  setenv ("GIZA_TEST_STARTS", starts_file, 1);
-  setenv ("GIZA_TEST_PROGRAM", WINDOW_PROGRAM, 1);
-  setenv ("GIZA_WINDOW_PROGRAM", program, 1);
-  setenv ("GIZA_WINDOW_DIR", directory, 1);
-  setenv ("GIZA_WINDOW_TEST", "1", 1);
-  setenv ("SDL_VIDEO_DRIVER", "dummy", 1);
-  unsetenv ("GIZA_WINDOW_IDLE");
-  setenv ("DISPLAY", ":91", 1);
-  unsetenv ("WAYLAND_DISPLAY");
-  unsetenv ("XDG_RUNTIME_DIR");
-  unsetenv ("PGPLOT_BACKGROUND");
-  unsetenv ("PGPLOT_FOREGROUND");
-}
-
-/* Stops what is left, which is nothing if all went well */
-static void
-clean_up (void)
-{
-  const char *const arguments[] = { "-rf", directory, NULL };
-
-  CHECK (ends_soon (last_started ()));
-  stop_all ();
-  CHECK (wait_for (start ("/bin/rm", arguments, NULL)) == 0);
-}
-
 int
 main (int argc, char *argv[])
 {
-  static const int deadly[] = {
-    SIGSEGV, SIGBUS, SIGABRT, SIGFPE, SIGILL, SIGTRAP, SIGPIPE, SIGINT, SIGQUIT, SIGTERM, SIGHUP
-  };
-  size_t i;
-
   self = realpath (argv[0], NULL);
   if (!self)
     {
@@ -1680,9 +1283,6 @@ main (int argc, char *argv[])
     return be_another_program (argv + 1, argc - 1);
 
   set_up ();
-  set_interruptions (0);
-  for (i = 0; i < sizeof (deadly) / sizeof (deadly[0]); i++)
-    signal (deadly[i], watch);
   check_first ();
   check_nothing ();
   check_clear ();
@@ -1700,6 +1300,7 @@ main (int argc, char *argv[])
   check_stuck ();
   check_many_messages ();
   check_busy ();
+  check_connections ();
   check_owner ();
   check_version ();
   check_no_display ();

@@ -190,7 +190,8 @@ paint_window (giza_shown_t *window)
   SDL_DestroySurface (source);
 }
 
-/* Gives SDL the events that a user would have caused, and does what follows from them */
+/* Gives SDL the events that a user would have caused, and does what follows from them unless
+ * they are to wait like those of a user */
 static void
 act_in_window (giza_shown_t *window, const giza_screen_event_t *what)
 {
@@ -231,6 +232,8 @@ act_in_window (giza_shown_t *window, const giza_screen_event_t *what)
     }
   if (event.type != 0)
     SDL_PushEvent (&event);
+  if (what->is_queued)
+    return;
 
   /* the events of the program itself are not among these */
   SDL_PumpEvents ();

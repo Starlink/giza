@@ -708,8 +708,7 @@ _giza_greet (const char *path, int how)
   else if (status == GIZA_SOCKET_NO_MEMORY)
     _giza_fail_with ("There is not enough memory to draw in a window");
   else
-    _giza_fail_with ("The window program that is running is from another version of giza. "
-                     "Close its windows or run: giza-window stop");
+    _giza_fail_with (GIZA_OTHER_VERSION);
   return -1;
 }
 
@@ -845,7 +844,8 @@ _giza_screen_open (const giza_screen_request_t *request, giza_screen_page_t *pag
 
 /**
  * Sends steps to be added to the page, whose size is in inches. They stay those of the caller.
- * There is no answer, so an error can be one of the steps that were sent before.
+ * There is no answer, so an error can be one of the steps that were sent before. Returns
+ * GIZA_SCREEN_TOO_MUCH if none of them was sent for that reason.
  */
 int
 _giza_screen_send (giza_screen_t *screen, const giza_drawing_t *steps, double width,
@@ -866,7 +866,8 @@ _giza_screen_send (giza_screen_t *screen, const giza_drawing_t *steps, double wi
     case 0:
       break;
     case GIZA_SAVED_TOO_MUCH:
-      return _giza_fail_with ("It could take too much to draw this in a window");
+      _giza_fail_with ("It could take too much to draw this in a window");
+      return GIZA_SCREEN_TOO_MUCH;
     case GIZA_SAVED_FONT_FILE:
       return _giza_fail_with ("A window cannot have text in a font from a file");
     default:

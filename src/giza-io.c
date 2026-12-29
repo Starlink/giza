@@ -26,6 +26,7 @@
 #include "giza-drivers-private.h"
 #include "giza-driver-xw-private.h"
 #include "giza-driver-osxcocoa-private.h"
+#include "giza-driver-screen-private.h"
 #include "giza-io-private.h"
 #include "giza-warnings-private.h"
 #include <stdio.h>
@@ -190,7 +191,8 @@ _giza_newpage_prompt (void)
 
 /**
  * This routine gives the default device: the X window if it is built,
- * otherwise the macOS window, otherwise the null device
+ * otherwise the macOS window, otherwise a window of the window program,
+ * otherwise the null device
  */
 int
 _giza_default_device (void)
@@ -199,6 +201,8 @@ _giza_default_device (void)
   return GIZA_DEVICE_XW;
 #elif defined (_GIZA_HAS_OSXCOCOA)
   return GIZA_DEVICE_OSXCOCOA;
+#elif defined (_GIZA_HAS_SCREEN)
+  return GIZA_DEVICE_SCREEN;
 #else
   return GIZA_DEVICE_NULL;
 #endif

@@ -103,6 +103,19 @@ _giza_working_directory (void)
 }
 
 /**
+ * Keeps an error of the current device, unless there is one already
+ */
+void
+_giza_set_write_error (const char *name, const char *reason)
+{
+  if (write_error[0] != '\0')
+    return;
+
+  snprintf (write_error, sizeof (write_error), "%s: %s", name, reason);
+  write_error_device = id;
+}
+
+/**
  * Reports that a file of the current device could not be written. The first
  * such error is kept, as the calls that write files return nothing. If there is
  * a file that the device adds to, that is not replaced any more.
@@ -111,17 +124,14 @@ void
 _giza_keep_write_error (const char *name, const char *reason)
 {
   giza_target_t *target = Dev[id].target;
-  const char *kept = target && target->is_kept ? "; the file was not changed" : "";
+  char text[sizeof (write_error)];
 
   if (target)
     target->failed = 1;
-  _giza_error ("giza_close_device", "Error writing output file \"%s\": %s%s",
-               name, reason, kept);
-  if (write_error[0] != '\0')
-    return;
-
-  snprintf (write_error, sizeof (write_error), "%s: %s%s", name, reason, kept);
-  write_error_device = id;
+  snprintf (text, sizeof (text), "%s%s", reason,
+            target && target->is_kept ? "; the file was not changed" : "");
+  _giza_error ("giza_close_device", "Error writing output file \"%s\": %s", name, text);
+  _giza_set_write_error (name, text);
 }
 
 /**

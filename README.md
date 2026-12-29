@@ -55,10 +55,12 @@ make install
 These options of ./configure choose what is built:
 
 - `--without-x` leaves out the X window device, /xw.
+  With the window program /xw is then a window of that.
 - `--disable-cocoa` leaves out the native window of macOS, /osx.
 - `--enable-pgplot-pages` gives PostScript, PDF, SVG and PNG files the page size, position and file names of PGPLOT unless a program chooses with `giza_set_page_style`.
 - `--with-window-program` builds `giza-window`, which is described below.
   It needs SDL 3.2 or later, which only this program is linked with.
+  This also adds the devices /xserve and /gwm.
 
 You can find out more configuration options using ./configure --help
 
@@ -66,6 +68,14 @@ The window program
 ------------------
 `giza-window` keeps windows open after the program that draws in them has ended, on X11, Wayland and macOS.
 The first program that needs a window starts it, and there is one for each user and display, or on macOS for each user.
+These devices draw in its windows, whose page is PGPLOT's:
+
+- `NAME/gwm` and `NAME/xserve` are a window that stays open, in which another program can draw later.
+  Without a name it is `xwindows` or `xserve`.
+  It is cleared when a program begins a new page, or draws or reads the cursor without one.
+  If the device is opened with `/append` only the second new page clears it.
+- `/xw` is a window that goes when the device is closed, if giza is built without its own X window.
+
 A window that is closed keeps its drawing, and is shown again when a program opens it.
 `giza-window` ends when no window has been open for an hour, and no program has been connected.
 These commands are for its user:

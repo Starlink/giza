@@ -21,6 +21,7 @@
 #include "giza-driver-xw-private.h"
 #include "giza-driver-eps-private.h"
 #include "giza-driver-osxcocoa-private.h"
+#include "giza-driver-screen-private.h"
 #include "giza-io-private.h"
 #include <giza.h>
 #include <ctype.h>
@@ -36,33 +37,45 @@ typedef struct
   const char *descr;
 } giza_device_entry_t;
 
+/* The kind of a device that does not draw in a window of the window program */
+#define GIZA_KIND(name, type, mono, transparent) {name, type, mono, transparent, NULL, 0}
+
 /* An abbreviation of several names which open the same device gives the
  * first of them, and only that one is listed */
 static const giza_device_entry_t devices[] = {
 #ifdef _GIZA_HAS_XW
-  {{"XWINDOW", GIZA_DEVICE_XW, 0, 0}, {"XW", "XWIN"}, "(X window)"},
-  {{"XSERVE", GIZA_DEVICE_XW, 0, 0}, {"XS"}, "(X window)"},
+  {GIZA_KIND ("XWINDOW", GIZA_DEVICE_XW, 0, 0), {"XW", "XWIN"}, "(X window)"},
+#elif defined (_GIZA_HAS_SCREEN)
+  {{"XWINDOW", GIZA_DEVICE_SCREEN, 0, 0, NULL, 0}, {"XW", "XWIN"},
+   "(Window that goes with the program)"},
+#endif
+#ifdef _GIZA_HAS_SCREEN
+  {{"XSERVE", GIZA_DEVICE_SCREEN, 0, 0, "xserve", 1}, {"XS"}, "(Window that stays open)"},
+  {{"GWM", GIZA_DEVICE_SCREEN, 0, 0, "xwindows", 1}, {0},
+   "(Window that stays open, by its name)"},
+#elif defined (_GIZA_HAS_XW)
+  {GIZA_KIND ("XSERVE", GIZA_DEVICE_XW, 0, 0), {"XS"}, "(X window)"},
 #endif
 #ifdef _GIZA_HAS_OSXCOCOA
-  {{"OSX", GIZA_DEVICE_OSXCOCOA, 0, 0}, {"OSXCOCOA", "COCOA", "MAC", "MACOS"},
+  {GIZA_KIND ("OSX", GIZA_DEVICE_OSXCOCOA, 0, 0), {"OSXCOCOA", "COCOA", "MAC", "MACOS"},
    "(macOS native window)"},
 #endif
-  {{"PNG", GIZA_DEVICE_PNG, 0, 0}, {0}, "(Portable Network Graphics file)"},
-  {{"TPNG", GIZA_DEVICE_PNG, 0, 1}, {0}, "(Transparent PNG file)"},
-  {{"PS", GIZA_DEVICE_PS, 1, 0}, {"POSTSCRIPT"},
+  {GIZA_KIND ("PNG", GIZA_DEVICE_PNG, 0, 0), {0}, "(Portable Network Graphics file)"},
+  {GIZA_KIND ("TPNG", GIZA_DEVICE_PNG, 0, 1), {0}, "(Transparent PNG file)"},
+  {GIZA_KIND ("PS", GIZA_DEVICE_PS, 1, 0), {"POSTSCRIPT"},
    "(PostScript file, landscape)"},
-  {{"VPS", GIZA_DEVICE_VPS, 1, 0}, {0}, "(PostScript file, portrait)"},
-  {{"CPS", GIZA_DEVICE_PS, 0, 0}, {0}, "(Colour PostScript file, landscape)"},
-  {{"VCPS", GIZA_DEVICE_VPS, 0, 0}, {0}, "(Colour PostScript file, portrait)"},
-  {{"PDF", GIZA_DEVICE_PDF, 0, 0}, {0}, "(PDF file, landscape)"},
-  {{"VPDF", GIZA_DEVICE_VPDF, 0, 0}, {0}, "(PDF file, portrait)"},
-  {{"SVG", GIZA_DEVICE_SVG, 0, 0}, {0}, "(SVG file, landscape)"},
-  {{"VSVG", GIZA_DEVICE_VSVG, 0, 0}, {0}, "(SVG file, portrait)"},
+  {GIZA_KIND ("VPS", GIZA_DEVICE_VPS, 1, 0), {0}, "(PostScript file, portrait)"},
+  {GIZA_KIND ("CPS", GIZA_DEVICE_PS, 0, 0), {0}, "(Colour PostScript file, landscape)"},
+  {GIZA_KIND ("VCPS", GIZA_DEVICE_VPS, 0, 0), {0}, "(Colour PostScript file, portrait)"},
+  {GIZA_KIND ("PDF", GIZA_DEVICE_PDF, 0, 0), {0}, "(PDF file, landscape)"},
+  {GIZA_KIND ("VPDF", GIZA_DEVICE_VPDF, 0, 0), {0}, "(PDF file, portrait)"},
+  {GIZA_KIND ("SVG", GIZA_DEVICE_SVG, 0, 0), {0}, "(SVG file, landscape)"},
+  {GIZA_KIND ("VSVG", GIZA_DEVICE_VSVG, 0, 0), {0}, "(SVG file, portrait)"},
 #ifdef _GIZA_HAS_EPS
-  {{"EPS", GIZA_DEVICE_EPS, 0, 0}, {0}, "(Encapsulated PostScript file)"},
+  {GIZA_KIND ("EPS", GIZA_DEVICE_EPS, 0, 0), {0}, "(Encapsulated PostScript file)"},
 #endif
-  {{"MP4", GIZA_DEVICE_MP4, 0, 0}, {0}, "(MPEG-4 movie, needs ffmpeg)"},
-  {{"NULL", GIZA_DEVICE_NULL, 0, 0}, {0}, "(Null device, no output)"},
+  {GIZA_KIND ("MP4", GIZA_DEVICE_MP4, 0, 0), {0}, "(MPEG-4 movie, needs ffmpeg)"},
+  {GIZA_KIND ("NULL", GIZA_DEVICE_NULL, 0, 0), {0}, "(Null device, no output)"},
 };
 
 #define GIZA_NDEVICES ((int) (sizeof (devices) / sizeof (devices[0])))
@@ -89,7 +102,9 @@ static int
 _giza_same_device (const giza_device_kind_t *a, const giza_device_kind_t *b)
 {
   return a->type == b->type && a->mono == b->mono
-    && a->transparent == b->transparent;
+    && a->transparent == b->transparent && a->lasting == b->lasting
+    && (a->window == b->window
+        || (a->window && b->window && strcmp (a->window, b->window) == 0));
 }
 
 /* The device with the given name or unambiguous abbreviation of a name,
@@ -367,7 +382,8 @@ _giza_device_listing (int n, char *type, char *descr, int *inter)
       snprintf (type, GIZA_DEVLIST_TYPE, "/%s", devices[i].kind.name);
       snprintf (descr, GIZA_DEVLIST_DESCR, "%s", devices[i].descr);
       *inter = devices[i].kind.type == GIZA_DEVICE_XW
-        || devices[i].kind.type == GIZA_DEVICE_OSXCOCOA;
+        || devices[i].kind.type == GIZA_DEVICE_OSXCOCOA
+        || devices[i].kind.type == GIZA_DEVICE_SCREEN;
       return 0;
     }
 

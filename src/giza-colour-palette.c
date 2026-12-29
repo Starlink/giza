@@ -24,6 +24,7 @@
 
 #include "giza-colour-private.h"
 #include "giza-private.h"
+#include "giza-driver-screen-private.h"
 #include "giza-drivers-private.h"
 #include "giza-io-private.h"
 #include <giza.h>
@@ -427,24 +428,20 @@ _giza_find_colour (const char *name, int pgplot, float rgb[3], int *has_names)
 }
 
 /**
- * Sets a color to that of a name, for PGSCRN. On PGPLOT's pages the name is
- * looked for in PGPLOT's own file first, and one that is not found gives a
+ * Finds the color of a name for the current device. On PGPLOT's pages the name
+ * is looked for in PGPLOT's own file first, and one that is not found gives a
  * warning.
  *
- * Returns 0, or 1 if the name is not known, and then the color is unchanged.
+ * Returns 0, or 1 if the name is not known.
  */
 int
-_giza_set_colour_by_name (int ci, const char *name)
+_giza_look_up_colour (const char *name, float rgb[3])
 {
   const int pgplot = Dev[id].page.units_per_inch > 0.;
-  float rgb[3];
   int has_names;
 
   if (_giza_find_colour (name, pgplot, rgb, &has_names) == 0)
-    {
-      giza_set_colour_representation_float (ci, rgb[0], rgb[1], rgb[2]);
-      return 0;
-    }
+    return 0;
 
   if (pgplot)
     {
@@ -455,6 +452,38 @@ _giza_set_colour_by_name (int ci, const char *name)
                        "PGPLOT_RGB can be set to its path");
     }
   return 1;
+}
+
+/**
+ * Sets a color to that of a name, for PGSCRN. Returns 0, or 1 if the name is not
+ * known, and then the color is unchanged.
+ */
+int
+_giza_set_colour_by_name (int ci, const char *name)
+{
+  float rgb[3];
+
+  if (_giza_look_up_colour (name, rgb) != 0)
+    return 1;
+  giza_set_colour_representation_float (ci, rgb[0], rgb[1], rgb[2]);
+  return 0;
+}
+
+/**
+ * Gives the current device the colors 0 and 1 of its window, if it is in one of the window
+ * program. A program that adds to a plot has those of the program that made it.
+ */
+void
+_giza_set_screen_colours (void)
+{
+  const giza_screen_device_t *screen = Dev[id].screen;
+
+  if (!screen)
+    return;
+  giza_set_colour_representation (GIZA_BACKGROUND_COLOUR, screen->background[0],
+                                  screen->background[1], screen->background[2]);
+  giza_set_colour_representation (GIZA_FOREGROUND_COLOUR, screen->foreground[0],
+                                  screen->foreground[1], screen->foreground[2]);
 }
 
 /* Sets a color to that of the name in an environment variable, if it is set */
@@ -471,7 +500,8 @@ _giza_set_colour_from_environment (int ci, const char *variable)
  * Sets the colors that a device opened by PGOPEN or cpgopen starts with. They
  * are PGPLOT's, in black on white in a vector file, as on paper, and in white
  * on black on a screen or an image of one. As in pgopen.f, on PGPLOT's pages
- * PGPLOT_BACKGROUND and PGPLOT_FOREGROUND can name other colors for the two.
+ * PGPLOT_BACKGROUND and PGPLOT_FOREGROUND can name other colors for the two. A window
+ * of the window program has colors that it was made with.
  */
 void
 _giza_init_pgplot_colours (void)
@@ -486,7 +516,11 @@ _giza_init_pgplot_colours (void)
                                   background, background, background);
   giza_set_colour_representation (GIZA_FOREGROUND_COLOUR,
                                   foreground, foreground, foreground);
-  if (Dev[id].page.units_per_inch > 0.)
+  if (Dev[id].screen)
+    {
+      _giza_set_screen_colours ();
+    }
+  else if (Dev[id].page.units_per_inch > 0.)
     {
       _giza_set_colour_from_environment (GIZA_BACKGROUND_COLOUR, "PGPLOT_BACKGROUND");
       _giza_set_colour_from_environment (GIZA_FOREGROUND_COLOUR, "PGPLOT_FOREGROUND");

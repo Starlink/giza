@@ -109,7 +109,8 @@ _giza_device_rgb (double *red, double *green, double *blue)
 int
 _giza_background_is_clear (void)
 {
-  return Dev[id].page.raster || (Dev[id].kind && Dev[id].kind->transparent);
+  return (Dev[id].page.raster && !Dev[id].page.listed)
+    || (Dev[id].kind && Dev[id].kind->transparent);
 }
 
 /**
@@ -535,6 +536,7 @@ _giza_init_colour_index (void)
     {
       colours->index[i][3] = 1.;
     }
+  _giza_set_screen_colours ();
   _giza_init_spare_colours ();
 
   giza_set_colour_index (1);

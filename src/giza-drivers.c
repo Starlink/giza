@@ -31,6 +31,7 @@
 #include "giza-driver-pdf-private.h"
 #include "giza-driver-osxcocoa-private.h"
 #include "giza-driver-ps-private.h"
+#include "giza-driver-screen-private.h"
 #include "giza-driver-eps-private.h"
 #include "giza-driver-svg-private.h"
 #include "giza-driver-null-private.h"
@@ -139,7 +140,8 @@ giza_device_t Dev[GIZA_MAX_DEVICES];
  *
  * Available devices:
  *  -?    :- User selects device
- *  -/xw  :- X-window
+ *  -/xw  :- X-window, or without it a window that goes when the device is closed
+ *  -/xserve, /gwm :- Window that stays open and has a name [requires giza-window]
  *  -/eps :- Encapsulated Postscript
  *  -/png :- Portable Network Graphics file
  *  -/mp4 :- Mpeg4 movie [requires ffmpeg support]
@@ -161,7 +163,17 @@ giza_device_t Dev[GIZA_MAX_DEVICES];
  *  created. It is an error if it was not written by giza, or has no list of
  *  what is drawn for another reason. The old file stays as it is until there
  *  is a complete new one, and if nothing is drawn. Several programs can add to
- *  a file at the same time. Other devices ignore "/append".
+ *  a file at the same time. Other devices ignore "/append", but for windows.
+ *
+ *  A window that stays open keeps what is in it, its size, and its colours 0
+ *  and 1 when it is opened again. It is cleared when something is drawn, when
+ *  the cursor is read, or by giza_change_page. With "/append" only the second
+ *  call of that clears it, so that a program can add to the plot of another. A
+ *  new size, which can only be set without "/append" or after that, clears it
+ *  when something is drawn, or the cursor is read. The name before "/gwm" or
+ *  "/xserve" is that of the window. A name or a number before "/xw" can only be
+ *  that of the display that the program has, or of a window, and there is
+ *  always a new one.
  *
  *  For hardcopy devices, the device type can also be recognised
  *  automatically by specifying the filename
@@ -307,6 +319,12 @@ giza_open_device_size (const char *newDeviceName, const char *newPrefix, double 
 #ifdef _GIZA_HAS_OSXCOCOA
     case GIZA_DEVICE_OSXCOCOA:
       success = _giza_open_device_osxcocoa (width, height, units);
+      break;
+#endif
+
+#ifdef _GIZA_HAS_SCREEN
+    case GIZA_DEVICE_SCREEN:
+      success = _giza_open_device_screen (width, height, units);
       break;
 #endif
 
@@ -540,6 +558,11 @@ _giza_flush_surface (void)
         _giza_flush_device_osxcocoa ();
         return;
 #endif
+#ifdef _GIZA_HAS_SCREEN
+       case GIZA_DEVICE_SCREEN:
+         _giza_flush_device_screen ();
+         return;
+#endif
        default:
          if (!Dev[id].surface)
            {
@@ -566,6 +589,7 @@ _giza_flush_surface (void)
 void
 giza_change_page (void)
 {
+  const int is_first = !Dev[id].started;
   giza_kept_t kept;
 
   if (Dev[id].deviceOpen)
@@ -578,7 +602,8 @@ giza_change_page (void)
      if (!newpage) return;
   }
 
-  /* the first page of a device that adds to its file is the last one in that */
+  /* the first page of a device that adds to its file is the last one in that, and in a window
+   * it is what is there */
   if (Dev[id].page.adds && !Dev[id].page.advanced)
     {
       Dev[id].page.advanced = 1;
@@ -586,8 +611,9 @@ giza_change_page (void)
       return;
     }
 
-   /* allow resizing of the device if nothing has been drawn */
-  if (!Dev[id].drawn && !Dev[id].resize && !Dev[id].page.adds
+   /* allow resizing of the device if nothing has been drawn. A window of the window program can
+    * have a page of another program. */
+  if (!Dev[id].drawn && !Dev[id].resize && !Dev[id].page.adds && !Dev[id].screen
       && !(Dev[id].paint_page && _giza_page_is_drawn ())) {
 
     /* if nothing has changed, safe to redraw/reset the background colour */
@@ -606,8 +632,13 @@ giza_change_page (void)
    * to be able to skip asking for the first page. This flag is set
    * in PGOPEN and cleared in PGPAGE
    */
-  if (Dev[id].prompting && Dev[id].isInteractive && !Dev[id].firstPage)
+  if (Dev[id].prompting && Dev[id].isInteractive && !Dev[id].firstPage
+      && !(Dev[id].screen && is_first))
     {
+#ifdef _GIZA_HAS_SCREEN
+      if (Dev[id].screen)
+        _giza_flush_device_screen ();
+#endif
       _giza_newpage_prompt();
     }
   /* OK skipped the first 'ask' */
@@ -627,6 +658,11 @@ giza_change_page (void)
 #ifdef _GIZA_HAS_OSXCOCOA
     case GIZA_DEVICE_OSXCOCOA:
       _giza_change_page_osxcocoa ();
+      break;
+#endif
+#ifdef _GIZA_HAS_SCREEN
+    case GIZA_DEVICE_SCREEN:
+      _giza_change_page_screen ();
       break;
 #endif
     case GIZA_DEVICE_MP4:
@@ -712,7 +748,12 @@ giza_close_device (void)
   if (!_giza_check_device_open ("giza_close_device"))
     return;
 
-  if (Dev[id].prompting && Dev[id].isInteractive)
+#ifdef _GIZA_HAS_SCREEN
+  if (Dev[id].screen)
+    _giza_flush_device_screen ();
+#endif
+  /* as in pgclos.f, there is no question if the window stays */
+  if (Dev[id].prompting && Dev[id].isInteractive && !(Dev[id].kind && Dev[id].kind->lasting))
     {
       cairo_surface_finish (Dev[id].surface);
       _giza_newpage_prompt();
@@ -774,6 +815,11 @@ _giza_close_device_unchecked (void) {
 #ifdef _GIZA_HAS_OSXCOCOA
     case GIZA_DEVICE_OSXCOCOA:
       _giza_close_device_osxcocoa ();
+      break;
+#endif
+#ifdef _GIZA_HAS_SCREEN
+    case GIZA_DEVICE_SCREEN:
+      _giza_close_device_screen ();
       break;
 #endif
     case GIZA_DEVICE_MP4:
@@ -841,6 +887,19 @@ _giza_init_device_struct(giza_device_t* ptrDev) {
     ptrDev->page.line_unit_mm = GIZA_LINE_UNIT_MM;
 }
 
+/* The type of the current device, which for a window of the window program is one of several */
+static int
+_giza_current_type (char *type, int size)
+{
+  char name[GIZA_DEVLIST_TYPE];
+
+  if (!Dev[id].screen)
+    return _giza_int_to_device (Dev[id].type, type, size);
+  _giza_lowercase (Dev[id].kind->name, name);
+  snprintf (type, (size_t) size, "/%s", name);
+  return 0;
+}
+
 /**
  * Device: giza_query_device
  *
@@ -858,17 +917,19 @@ _giza_init_device_struct(giza_device_t* ptrDev) {
  *  "device"   :- returns device name for current device (e.g. giza.png)
  *  "type"     :- returns device type of the current device (e.g. /png,/xw)
  *  "dev/type" :- returns device name and type for current device (e.g. giza.png/png)
- *  "file"     :- returns filename if device is non-interactive
+ *  "file"     :- returns filename if device is non-interactive, or the name of a window
+ *                that stays open
  *  "user"     :- returns current username, or nothing if the system has none
  *  "cursor"   :- returns whether or not device has a cursor (returns "YES" or "NO")
  *  "hardcopy" :- returns whether device is a hardcopy device (returns "YES" or "NO")
  *  "pgplot type" :- returns PGPLOT's name for the device type (e.g. PNG,VCPS)
  *  "pgplot dev/type" :- returns device name and PGPLOT's type, in the form
  *                       of PGPLOT's grqdt.f (e.g. "dir/x.ps"/VCPS, quoted)
- *  "write error" :- returns the name of the first file that could not be written
- *                   and the reason (e.g. giza.png: No space left on device), or
- *                   nothing if there is none. Ask after closing the device, as that
- *                   is when files are completed, and before opening another one.
+ *  "write error" :- returns the name of the first file that could not be written, or
+ *                   of the window that something could not be drawn in, and the
+ *                   reason (e.g. giza.png: No space left on device), or nothing if
+ *                   there is none. Ask after closing the device, as that is when
+ *                   files are completed, and before opening another one.
  *  "spare colors" :- returns three numbers (e.g. 272 275 335), the first and last of the
  *                    colour indices above those of images, and between them the first one
  *                    whose colour has not been set since the device was opened, which is
@@ -893,7 +954,7 @@ giza_query_device (const char *querytype, char *returnval, int* rlen)
   /* Query device type */
   if (!strcasecmp(querytype,"type"))
      {
-       if (!_giza_int_to_device(Dev[id].type,returnval, max_chars))
+       if (!_giza_current_type (returnval, max_chars))
          {
            ierr = 1;
          }
@@ -951,7 +1012,7 @@ giza_query_device (const char *querytype, char *returnval, int* rlen)
     {
        strncpy(returnval,name,max_chars);
        returnval[max_chars] = '\0';
-       if (!_giza_int_to_device(Dev[id].type,devType,sizeof(devType)))
+       if (!_giza_current_type (devType, sizeof (devType)))
          {
            /* Append the whole type, e.g. "/png" or "/vpdf", using only
               the space the caller left after the device name. */
@@ -966,7 +1027,7 @@ giza_query_device (const char *querytype, char *returnval, int* rlen)
   /* Query current filename (as entered by user) */
   else if (!strcasecmp(querytype,"file"))
     {
-       if (!Dev[id].isInteractive)
+       if (!Dev[id].isInteractive || (Dev[id].screen && name[0] != '\0'))
          {
            strncpy(returnval,name,max_chars);
          }
@@ -1084,6 +1145,13 @@ _giza_get_key_press (int mode, int moveCurs, int nanc, const double *xanch, cons
     case GIZA_DEVICE_VPS:
       _giza_warning ("giza_get_key_press", "Current device does not support a cursor, returning x = 0, y = 0, ch = a");
       return 1;
+#ifdef _GIZA_HAS_SCREEN
+    case GIZA_DEVICE_SCREEN:
+      /* the user sees all that has been drawn */
+      _giza_flush_device_screen ();
+      _giza_warning ("giza_get_key_press", "Windows of giza-window have no cursor yet, returning x = 0, y = 0, ch = a");
+      return 1;
+#endif
 #ifdef _GIZA_HAS_XW
     case GIZA_DEVICE_XW:
       _giza_get_key_press_xw (mode, moveCurs, nanc, xanch, yanch, x, y, ch);
@@ -1152,6 +1220,11 @@ _giza_int_to_device (int numDevice, char *DeviceName, int rval)
 #ifdef _GIZA_HAS_OSXCOCOA
     case GIZA_DEVICE_OSXCOCOA:
       strncpy(DeviceName,"/osx",max_chars);
+      break;
+#endif
+#ifdef _GIZA_HAS_SCREEN
+    case GIZA_DEVICE_SCREEN:
+      strncpy(DeviceName,"/xwindow",max_chars);
       break;
 #endif
 #ifdef _GIZA_HAS_EPS

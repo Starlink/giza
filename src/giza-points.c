@@ -174,7 +174,9 @@ giza_points_float (int n, const float* x, const float* y, int symbol)
       _giza_draw_symbol_in_viewport(xd, yd, symbol);
     }
 
-  giza_end_buffer ();
+  /* in a window of the window program only PGEBUF ends what PGBBUF has begun */
+  if (!Dev[id].screen)
+    giza_end_buffer ();
   _giza_stroke ();
   giza_flush_device ();
 

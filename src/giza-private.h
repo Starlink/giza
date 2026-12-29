@@ -123,8 +123,8 @@ typedef struct
 {
   int type;
   const giza_device_kind_t *kind; /* the name it was opened by; NULL for /cairo */
-  int append;      /* /APPEND was given: PDF and SVG files in PGPLOT's page style are added
-                    * to (page.adds), and other devices ignore it */
+  int append;      /* /APPEND was given: PDF and SVG files in PGPLOT's page style, and
+                    * windows that stay, are added to (page.adds), and other devices ignore it */
   int width;
   int height;
   double deviceUnitsPermm;
@@ -149,6 +149,7 @@ typedef struct
   int resize;      /* Flag that device has been resized */
   int prompting;   /* Turn prompting on/off for interactive device */
   int buf;         /* Buffering on/off */
+  int batches;     /* calls of PGBBUF without one of PGEBUF, for a window of the window program */
   int firstPage;   /* To skip asking on first page (see PGADVS in PGPLOT source code)*/
   /* viewport and window settings for this device */
   giza_viewport_t VP;
@@ -198,6 +199,8 @@ typedef struct
    * Until the page is complete surface is then only used to measure text. */
   struct giza_drawing *drawing;
   giza_ended_page_t ended;
+  struct giza_screen_device *screen;  /* giza-driver-screen-private.h; the window for the
+                                       * steps of the page, or NULL */
   cairo_surface_t *file;  /* the file's surface, or NULL between files */
   char *directory;        /* where the device was opened, for the names of its files;
                            * NULL if they are used as they are */

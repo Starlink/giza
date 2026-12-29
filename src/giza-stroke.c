@@ -171,8 +171,8 @@ _giza_stroke_pixels (cairo_t *context)
 }
 
 /**
- * Strokes the current path on the pixels of an image. The picture is that of cairo_stroke, but
- * a long line takes much less time.
+ * Strokes the current path on the pixels of an image. The picture is that of cairo_stroke if the
+ * clip is one rectangle, but a long line takes much less time.
  *
  * It is equal as a band has whole rows of pixels: what crosses a row decides how cairo rounds
  * the pixels in it. In a square a few of them can differ by 1 or 2 of 255.
@@ -187,7 +187,7 @@ _giza_stroke_rows (cairo_t *context)
 static void
 _giza_stroke_path (void)
 {
-  if (Dev[id].page.raster)
+  if (Dev[id].page.raster && !Dev[id].page.listed)
     _giza_stroke_pixels (Dev[id].context);
   else
     _giza_ink_stroke (0);

@@ -147,7 +147,7 @@ int cpgband(int mode, int posn, float xref, float yref, float *x,\
  ***************************************************************/
 void cpgbbuf(void)
 {
-  giza_begin_buffer();
+  _giza_begin_batch ();
 }
 
 /***************************************************************
@@ -441,7 +441,7 @@ void cpgdraw(float x, float y)
  ***************************************************************/
 void cpgebuf(void)
 {
-   giza_end_buffer();
+  _giza_end_batch ();
 }
 
 /***************************************************************

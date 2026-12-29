@@ -37,6 +37,7 @@
 
 #include "giza-private.h"
 #include "giza-drawing-file-private.h"
+#include "giza-driver-screen-private.h"
 #include "giza-drivers-private.h"
 #include "giza-io-private.h"
 #include "giza-output-file-private.h"
@@ -58,10 +59,6 @@
 #define UNITS_PER_INCH 1000.
 #define LINE_UNIT_INCHES 0.005
 
-/* The number of marks in a part of a page that has a recording of its own. With so many it
- * takes some hundredths of a second to write a recording to an SVG file. */
-#define MARKS_IN_PART 1000
-
 #define LETTER_WIDTH 8.5
 #define LETTER_HEIGHT 11.
 
@@ -81,7 +78,8 @@ static int _giza_page_style = GIZA_PAGE_STYLE_GIZA;
  *
  * Synopsis: Sets the style of page used by the next PostScript, PDF, SVG or
  * PNG device to be opened, and how text is read on it. Devices that are already
- * open keep their own.
+ * open keep their own. The windows of giza-window always have PGPLOT's style, as
+ * /PNG has it but for their size.
  *
  * Input:
  *  -style :- the new style
@@ -228,8 +226,8 @@ _giza_page_init (giza_page_t *page, const giza_device_kind_t *kind,
 
   memset (page, 0, sizeof (*page));
   page->line_unit_mm = LINE_UNIT_INCHES * MM_PER_INCH;
-  page->raster = kind->type == GIZA_DEVICE_PNG;
-  page->listed = !page->raster;
+  page->raster = kind->type == GIZA_DEVICE_PNG || kind->type == GIZA_DEVICE_SCREEN;
+  page->listed = kind->type != GIZA_DEVICE_PNG;
   page->holes = kind->type == GIZA_DEVICE_PDF || kind->type == GIZA_DEVICE_VPDF
     || kind->type == GIZA_DEVICE_SVG || kind->type == GIZA_DEVICE_VSVG;
   if (page->raster)
@@ -284,7 +282,7 @@ _giza_page_init (giza_page_t *page, const giza_device_kind_t *kind,
 
 /**
  * A surface that records what is drawn on a page, in the units of the page, or
- * for a PNG file its pixels
+ * for a PNG file or a window its pixels
  */
 cairo_surface_t *
 _giza_page_begin (const giza_page_t *page)
@@ -550,10 +548,12 @@ _giza_next_page_filename (char *out, int len)
   _giza_page_filename (name, Dev[id].pages + 1, out, len);
 }
 
-/* Free the surface, and the list of steps if there is one. Cairo's SVG surface does
+/**
+ * Frees the surface, and the list of steps if there is one. Cairo's SVG surface does
  * not release its reference to a recording that it has painted, so what the recording
- * holds is freed by finishing it. */
-static void
+ * holds is freed by finishing it.
+ */
+void
 _giza_free_drawing (void)
 {
   cairo_surface_finish (Dev[id].surface);
@@ -572,8 +572,10 @@ _giza_discard_drawing (void)
   Dev[id].surface = NULL;
 }
 
-/* Replace the drawing by an empty one of the device's current size */
-static void
+/**
+ * Replaces the drawing by an empty one of the device's current size
+ */
+void
 _giza_new_drawing (void)
 {
   giza_page_t *page = &Dev[id].page;
@@ -637,11 +639,11 @@ _giza_page_is_drawn (void)
 
   if (Dev[id].page.erased)
     return 1;
-  if (Dev[id].page.raster)
-    return _giza_image_is_drawn (Dev[id].surface);
   if (Dev[id].drawing)
     return Dev[id].drawing->status != CAIRO_STATUS_SUCCESS
       || _giza_drawing_has_ink (Dev[id].drawing);
+  if (Dev[id].page.raster)
+    return _giza_image_is_drawn (Dev[id].surface);
 
   cairo_recording_surface_ink_extents (Dev[id].surface, &x, &y, &width, &height);
   return width > 0. || height > 0.;
@@ -748,6 +750,33 @@ _giza_page_keeps_size (void)
 }
 
 /**
+ * Gives the current device its first page, whose size has been set. Returns 0, or -1 after a
+ * message if it is too large.
+ */
+int
+_giza_begin_paged_device (void)
+{
+  const giza_page_t *page = &Dev[id].page;
+  cairo_status_t status;
+
+  Dev[id].width = _giza_nint (page->width * page->units_per_inch);
+  Dev[id].height = _giza_nint (page->height * page->units_per_inch);
+  Dev[id].deviceUnitsPermm = page->units_per_inch / MM_PER_INCH;
+  Dev[id].deviceUnitsPerPixel = 1.;
+  Dev[id].isInteractive = 0;
+
+  _giza_new_drawing ();
+  status = cairo_surface_status (Dev[id].surface);
+  if (status == CAIRO_STATUS_SUCCESS)
+    return 0;
+
+  _giza_error ("giza_open_device", "Cannot create a page of %d by %d units: %s",
+               Dev[id].width, Dev[id].height, cairo_status_to_string (status));
+  _giza_discard_drawing ();
+  return -1;
+}
+
+/**
  * Opens the current device with one of PGPLOT's pages. Its file is checked here,
  * and gets a surface when a page is complete, as the size can be set until then.
  *
@@ -759,7 +788,6 @@ _giza_open_paged_device (const char *extension, double width, double height,
 {
   giza_page_t *page = &Dev[id].page;
   char name[GIZA_MAX_PAGE_NAME];
-  cairo_status_t status;
 
   if (!Dev[id].named)
     snprintf (Dev[id].extension, sizeof (Dev[id].extension), "%s", extension);
@@ -772,21 +800,8 @@ _giza_open_paged_device (const char *extension, double width, double height,
         return -1;
       page->adds = 1;
     }
-  Dev[id].width = _giza_nint (page->width * page->units_per_inch);
-  Dev[id].height = _giza_nint (page->height * page->units_per_inch);
-  Dev[id].deviceUnitsPermm = page->units_per_inch / MM_PER_INCH;
-  Dev[id].deviceUnitsPerPixel = 1.;
-  Dev[id].isInteractive = 0;
-
-  _giza_new_drawing ();
-  status = cairo_surface_status (Dev[id].surface);
-  if (status != CAIRO_STATUS_SUCCESS)
-    {
-      _giza_error ("giza_open_device", "Cannot create a page of %d by %d units: %s",
-                   Dev[id].width, Dev[id].height, cairo_status_to_string (status));
-      _giza_discard_drawing ();
-      return -1;
-    }
+  if (_giza_begin_paged_device () != 0)
+    return -1;
 
   if (!page->adds && _giza_prepare_output_file (name) != 0)
     {
@@ -822,6 +837,13 @@ _giza_put_page_aside (void)
 void
 _giza_change_paged_device (void)
 {
+#ifdef _GIZA_HAS_SCREEN
+  if (Dev[id].screen)
+    {
+      _giza_end_page_screen ();
+      return;
+    }
+#endif
   if (Dev[id].page.adds)
     _giza_put_page_aside ();
   else if (_giza_page_is_drawn ())
@@ -977,7 +999,8 @@ _giza_end_paged_device (void)
  * The size in inches that PGPAP takes as the default for the current device,
  * which has one of PGPLOT's pages. In psdriv.f beginning a page replaces the
  * default by the size of that page, so this is the size of the last page that
- * was drawn on, if there is one. In pndriv.c the default is always the same.
+ * was drawn on, if there is one. In pndriv.c the default is always the same, and
+ * in the drivers of windows it is the size that the window has.
  */
 void
 _giza_default_page_size (double *width, double *height)

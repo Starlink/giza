@@ -341,7 +341,11 @@ _giza_set_font (const char *font, cairo_font_slant_t slant, cairo_font_weight_t 
   _giza_select_font (font, slant, weight, 0.);
 }
 
-static int
+/**
+ * Whether the current device has one of PGPLOT's pages. A window of the window program has one
+ * in both styles.
+ */
+int
 _giza_has_pgplot_page (void)
 {
   return Dev[id].page.units_per_inch > 0.;

@@ -37,7 +37,8 @@ int  _giza_open_target (const char *name, giza_saved_file_t *saved);
 void _giza_close_target (void);
 
 /* What giza_query_device returns for "write error" */
-void _giza_keep_write_error (const char *name, const char *reason);
+void _giza_keep_write_error (const char *name, const char *reason);   /* prints it */
+void _giza_set_write_error (const char *name, const char *reason);    /* does not */
 const char *_giza_get_write_error (void);
 void _giza_forget_write_error (void);
 

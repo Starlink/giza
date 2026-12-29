@@ -245,6 +245,22 @@ work_seconds (void)
   return (double) clock () / CLOCKS_PER_SEC;
 }
 
+/* The steps of a page that has only a line with many pieces */
+static unsigned char *
+make_noise (int n, size_t *length)
+{
+  unsigned char *list;
+
+  CHECK (cpgopen ("test-window-sheet.pdf/PDF") > 0);
+  cpgpap (WIDTH / 1000.f, (float) HEIGHT / WIDTH);
+  cpgsvp (0.f, 1.f, 0.f, 1.f);
+  cpgswin (0.f, 1.f, 0.f, 1.f);
+  draw_noise (n);
+  list = encode_page (length);
+  cpgclos ();
+  return list;
+}
+
 /* A line with very many pieces takes much less time than cairo needs for it, and has the same
  * pixels */
 static void
@@ -257,13 +273,7 @@ check_long_line (void)
   size_t length = 0;
   double start, for_image, for_sheet;
 
-  CHECK (cpgopen ("test-window-sheet.pdf/PDF") > 0);
-  cpgpap (WIDTH / 1000.f, (float) HEIGHT / WIDTH);
-  cpgsvp (0.f, 1.f, 0.f, 1.f);
-  cpgswin (0.f, 1.f, 0.f, 1.f);
-  draw_noise (LONGER_LINE);
-  list = encode_page (&length);
-  cpgclos ();
+  list = make_noise (LONGER_LINE, &length);
   if (!list)
     return;
   steps = copy_steps (list, length);
@@ -277,6 +287,49 @@ check_long_line (void)
 
   fprintf (stderr, "%d pieces: %.2f s, and %.2f s at once\n", LONGER_LINE, for_sheet, for_image);
   CHECK (for_sheet < 0.7 * for_image);
+  CHECK (same_pictures (image, _giza_sheet_picture (sheet)));
+  cairo_surface_destroy (image);
+  _giza_sheet_destroy (sheet);
+  free (list);
+}
+
+/* The same line inside of two rectangles. The pixels at their sides depend on how cairo strokes
+ * all of the line at once. */
+static void
+check_line_in_outline (void)
+{
+  static const double corners[8][2] = {
+    { 31.3, 40.1 }, { 444.6, 40.1 }, { 444.6, 398.7 }, { 31.3, 398.7 },
+    { 449.9, 43.8 }, { 750.1, 43.8 }, { 750.1, 501.4 }, { 449.9, 501.4 }
+  };
+  giza_sheet_t *sheet = make_sheet (sizes[0]);
+  cairo_surface_t *image;
+  giza_drawing_t *steps;
+  giza_step_path_t *outline = calloc (1, sizeof (*outline));
+  cairo_path_data_t *data = calloc (16, sizeof (*data));
+  unsigned char *list;
+  size_t length = 0;
+  int i;
+
+  list = make_noise (LONG_LINE, &length);
+  if (!list)
+    return;
+  steps = copy_steps (list, length);
+  for (i = 0; i < 8; i++)
+    {
+      data[2 * i].header.type = i % 4 == 0 ? CAIRO_PATH_MOVE_TO : CAIRO_PATH_LINE_TO;
+      data[2 * i].header.length = 2;
+      data[2 * i + 1].point.x = corners[i][0];
+      data[2 * i + 1].point.y = corners[i][1];
+    }
+  outline->references = 1;
+  outline->cairo.data = data;
+  outline->cairo.num_data = outline->size = 16;
+  outline->last = 14;
+  steps->steps[steps->nsteps - 1].outline = outline;
+
+  image = draw_on_image (steps, WIDTH, HEIGHT, 1.);
+  CHECK (_giza_sheet_add (sheet, steps) == 0);
   CHECK (same_pictures (image, _giza_sheet_picture (sheet)));
   cairo_surface_destroy (image);
   _giza_sheet_destroy (sheet);
@@ -413,6 +466,7 @@ main (void)
       check_clear (list, length);
     }
   check_long_line ();
+  check_line_in_outline ();
   check_places ();
   free (list);
   return failures;

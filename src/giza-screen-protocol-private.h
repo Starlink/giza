@@ -22,7 +22,15 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define GIZA_SCREEN_PROTOCOL 1        /* changes with any change of a message */
+/* Changes with any change of a message, and with the format of the list of what is drawn, which
+ * STEPS has */
+#define GIZA_SCREEN_PROTOCOL 1
+
+/* What a program gets from the library or the window program if the other one has another
+ * protocol. The window program goes on when its windows are closed. */
+#define GIZA_OTHER_VERSION                                              \
+  "The window program that is running is from another version of giza. " \
+  "This ends it and closes all windows with their plots: giza-window stop"
 
 /* A message is its type, the number of bytes of its contents, both 32 bits with the lowest
  * byte first, and its contents. A program sends HELLO first and waits for an answer to each
@@ -104,6 +112,7 @@ typedef struct {
   int code;                           /* of the key, or the number of the button */
   double x, y;                        /* where the pointer is in the window */
   int width, height;                  /* the new size of the window */
+  int is_queued;                      /* it waits for the user's turn, and is answered before */
 } giza_screen_event_t;
 
 /* The contents of messages, as they are put into bytes and read again. What cannot be read

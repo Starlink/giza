@@ -189,10 +189,14 @@ end function PGBAND
 ! Status: IMPLEMENTED
 !------------------------------------------------------------------------
 subroutine PGBBUF
- use giza, only:giza_begin_buffer
  implicit none
 
- call giza_begin_buffer()
+ interface
+    subroutine begin_batch() bind(C, name="_giza_begin_batch")
+    end subroutine begin_batch
+ end interface
+
+ call begin_batch()
 
 end subroutine PGBBUF
 
@@ -574,10 +578,14 @@ end subroutine PGDRAW
 ! Status: IMPLEMENTED
 !------------------------------------------------------------------------
 subroutine PGEBUF
- use giza, only:giza_end_buffer
  implicit none
 
- call giza_end_buffer()
+ interface
+    subroutine end_batch() bind(C, name="_giza_end_batch")
+    end subroutine end_batch
+ end interface
+
+ call end_batch()
 
 end subroutine PGEBUF
 
@@ -1040,6 +1048,9 @@ integer function PGOPEN (DEVICE)
  interface
     subroutine init_pgplot_colours() bind(C, name="_giza_init_pgplot_colours")
     end subroutine init_pgplot_colours
+    integer(kind=c_int) function has_pgplot_page() bind(C, name="_giza_has_pgplot_page")
+      use, intrinsic :: iso_c_binding, only:c_int
+    end function has_pgplot_page
  end interface
 
 ! print*,'giza units mm = ',giza_units_mm
@@ -1051,10 +1062,10 @@ integer function PGOPEN (DEVICE)
     pgopen = giza_open_device(device,'giza')
  endif
 
- if (pgopen > 0 .and. style == giza_page_style_pgplot) then
+ if (pgopen > 0 .and. (style == giza_page_style_pgplot .or. has_pgplot_page() /= 0)) then
     call init_pgplot_colours()
  elseif (pgopen > 0) then
-    ! in Giza's style this is white on black on every device
+    ! in Giza's style this is white on black on every device but windows with PGPLOT's page
     call giza_set_colour_palette(giza_colour_palette_pgplot)
     call giza_query_device('hardcopy', is_hardcopy)
     if (trim(is_hardcopy) /= 'YES') then

@@ -26,6 +26,7 @@
 #include "giza-drawing-private.h"
 #include "giza-io-private.h"
 #include "giza-drivers-private.h"
+#include "giza-driver-screen-private.h"
 #include "giza-colour-private.h"
 #include <giza.h>
 
@@ -78,6 +79,25 @@ giza_draw_background (void)
   _giza_paint_background ();
   if (Dev[id].deviceOpen)
     Dev[id].marked = 1;
+  /* as in pgeras.f, the user sees it at once */
+  if (Dev[id].screen)
+    _giza_flush_surface ();
+}
+
+/* Whether a page has the color of the background without being painted. A window of the window
+ * program is cleared to a color of its own, and what other programs have drawn is on it. */
+static int
+_giza_has_background (void)
+{
+  const double *colour = _giza_colours ()->index[GIZA_BACKGROUND_COLOUR];
+  int i;
+
+  if (!Dev[id].screen)
+    return Dev[id].paint_page || _giza_background_is_clear ();
+  for (i = 0; i < 3; i++)
+    if (colour[i] != Dev[id].screen->paper[i])
+      return 0;
+  return 1;
 }
 
 /**
@@ -88,6 +108,6 @@ giza_draw_background (void)
 void
 _giza_draw_new_background (void)
 {
-  if (!Dev[id].paint_page && !_giza_background_is_clear ())
+  if (!_giza_has_background ())
     _giza_paint_background ();
 }

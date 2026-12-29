@@ -27,6 +27,9 @@ typedef struct {
   int type;           /* GIZA_DEVICE_... */
   int mono;           /* 1 for PS and VPS */
   int transparent;    /* 1 for TPNG */
+  const char *window; /* of the window program: the name that a blank one stands for, or NULL
+                       * if it has none and goes with the device */
+  int lasting;        /* 1 if the window stays when the device is closed */
 } giza_device_kind_t;
 
 /* The longest extension which can give the type, with its '.' and a

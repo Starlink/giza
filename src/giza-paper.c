@@ -24,10 +24,14 @@
 
 #include "giza-private.h"
 #include "giza-io-private.h"
+#include "giza-driver-screen-private.h"
 #include "giza-drivers-private.h"
 #include "giza-text-private.h"
 #include "giza-save-private.h"
 #include "giza-viewport-private.h"
+#ifdef _GIZA_HAS_SCREEN
+#include "giza-screen-protocol-private.h"
+#endif
 #include <giza.h>
 
 /**
@@ -43,6 +47,8 @@
 void
 giza_set_paper_size (int units, double width, double height)
 {
+  /* which is one of PGPLOT's: in a file of its own, or in a window of the window program */
+  const int has_page = Dev[id].paint_page || Dev[id].screen;
   giza_kept_t kept;
   int keeps_size, new_width, new_height;
 
@@ -61,21 +67,32 @@ giza_set_paper_size (int units, double width, double height)
     }
 
   /* what is set on the context has to be set again on that of a new drawing */
-  if (Dev[id].paint_page)
+  if (has_page)
     _giza_get_kept (&kept);
 
   _giza_get_specified_size(width, height, units, &new_width, &new_height);
 
   /* A device that adds to a page has no other one for the new size */
-  keeps_size = Dev[id].paint_page && _giza_page_keeps_size ();
+  keeps_size = has_page && _giza_page_keeps_size ();
+  if (keeps_size && (new_width != Dev[id].width || new_height != Dev[id].height))
+    _giza_warning ("giza_set_paper_size",
+                   "The page keeps its size, as the plot is added to what is on it");
+#ifdef _GIZA_HAS_SCREEN
+  if (Dev[id].screen && !keeps_size && !_giza_is_screen_size (new_width, new_height))
+    {
+      _giza_warning ("giza_set_paper_size", "A window cannot have a page of %d by %d pixels, "
+                     "size not changed", new_width, new_height);
+      keeps_size = 1;
+    }
+  /* what has been drawn belongs to a page of the size that it was drawn with */
+  if (Dev[id].screen && !keeps_size)
+    _giza_flush_device_screen ();
+#endif
   if (!keeps_size)
     {
       Dev[id].width = new_width;
       Dev[id].height = new_height;
     }
-  else if (new_width != Dev[id].width || new_height != Dev[id].height)
-    _giza_warning ("giza_set_paper_size",
-                   "The page keeps its size, as the plot is added to what is on it");
 
   /* reset panel size after paper size change */
   Dev[id].panelwidth  = Dev[id].width/Dev[id].nx;
@@ -85,13 +102,13 @@ giza_set_paper_size (int units, double width, double height)
 
   /* On one of PGPLOT's pages what has been drawn is complete, as in grsets.f,
    * and a new page of the new size starts here */
-  if (Dev[id].paint_page && !keeps_size)
+  if (has_page && !keeps_size)
     _giza_change_paged_device ();
 
   /* already change the coordinate transform */
   _giza_init_norm();
 
-  if (Dev[id].paint_page)
+  if (has_page)
     {
       /* the next page advance is to the first panel, as in pgpap.f */
       giza_set_panel (Dev[id].nx, Dev[id].ny); /* also calls set_viewport */

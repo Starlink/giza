@@ -29,7 +29,7 @@ typedef struct {
   double hoffset, voffset;           /* PostScript only, inches */
   double units_per_inch;             /* 1000, or 85 for PNG */
   double line_unit_mm;               /* thickness of line width 1: 0.127, or 0.25 in Giza style */
-  int raster;                        /* PNG: drawn on its pixels, and not recorded */
+  int raster;                        /* PNG and windows: in pixels, and not recorded */
   int listed;                        /* not PNG: what is drawn is kept as a list of steps */
   int in_parts;                      /* SVG: many marks, painted in parts and not recorded */
   int holes;                         /* PDF and SVG: nothing is drawn where the page is cleared */
@@ -38,9 +38,11 @@ typedef struct {
   int full_bbox;                     /* PGPLOT_PS_BBOX=MAX */
   int gray;                          /* PS and VPS, unless PGPLOT_PS_COLOR is set */
   /* PDF and SVG with /APPEND: what is drawn is added to the last page of the file when the
-   * device is closed. The rest is only set with this. */
+   * device is closed. In a window, it is added to what is there until the page changes. The
+   * rest is only set with this. */
   int adds;
-  int continued;                     /* there was something on that page when it was opened */
+  int continued;                     /* there was something on that page when it was opened, or
+                                      * the window program has got something for it since */
   int advanced;                      /* PGPAGE was called, and clears the page the next time */
   int cleared;                       /* it did so: what the file has on that page goes */
 } giza_page_t;
@@ -54,6 +56,11 @@ typedef struct {
 /* Buffer size for the name of a page's file: a prefix, an extension
  * and a page number */
 #define GIZA_MAX_PAGE_NAME (GIZA_MAX_DEVSTRING + GIZA_MAX_EXTENSION + 16)
+
+/* The number of marks in a part of a page that has a recording, or a message to the window
+ * program, of its own. With so many it takes some hundredths of a second to write a recording
+ * to an SVG file. */
+#define MARKS_IN_PART 1000
 
 struct giza_drawing;   /* the list of steps, in giza-drawing-private.h */
 
@@ -82,6 +89,9 @@ void _giza_page_filename (const char *name, int page_number, char *out, int len)
  * paints the drawing on its file as the next page. */
 int  _giza_open_paged_device (const char *extension, double width, double height,
                               int units, void (*paint_page) (void));
+int  _giza_begin_paged_device (void);   /* the first page; 0, or -1 after a message */
+void _giza_new_drawing (void);          /* an empty page of the device's size */
+void _giza_free_drawing (void);
 void _giza_change_paged_device (void);
 void _giza_end_paged_device (void);
 void _giza_next_page_filename (char *out, int len);

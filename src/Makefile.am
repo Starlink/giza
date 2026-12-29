@@ -55,7 +55,7 @@ libgiza_la_SOURCES = giza-annotate.c giza-arrow-style.c giza-arrow.c giza-axis.c
        giza-driver-null-private.h giza-driver-cairo-private.h giza-private.h giza-viewport-private.h \
        giza-driver-pdf-private.h giza-render-private.h giza-warnings-private.h \
        giza-driver-png-private.h giza-driver-mp4-private.h giza-set-font-private.h giza-window-private.h \
-       giza-driver-ps-private.h giza-shared.h giza.h giza-itf.h
+       giza-driver-ps-private.h giza-driver-screen-private.h giza-shared.h giza.h giza-itf.h
 
 if HAVE_OSXCOCOA
 libgiza_la_SOURCES += giza-driver-osxcocoa.m giza-driver-osxcocoa-bridge.c \
@@ -64,7 +64,7 @@ endif
 
 if HAVE_SCREEN
 libgiza_la_SOURCES += giza-screen-protocol.c giza-screen-protocol-private.h \
-       giza-screen-connect.c giza-screen-connect-private.h
+       giza-screen-connect.c giza-screen-connect-private.h giza-driver-screen.c
 endif
 
 libgiza_la_OBJCFLAGS = $(libgiza_la_CPPFLAGS) -fobjc-arc

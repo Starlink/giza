@@ -29,6 +29,7 @@ giza_screen_t *_giza_screen_open (const giza_screen_request_t *request,
                                   giza_screen_page_t *page);      /* NULL if it fails */
 int  _giza_screen_send (giza_screen_t *screen, const giza_drawing_t *steps,
                         double width, double height);             /* inches */
+#define GIZA_SCREEN_TOO_MUCH 2      /* not sent, as it could take too much to draw them */
 int  _giza_screen_change_page (giza_screen_t *screen, int width, int height);
 int  _giza_screen_close (giza_screen_t *screen);      /* waits until all is painted */
 const char *_giza_screen_error (void);
