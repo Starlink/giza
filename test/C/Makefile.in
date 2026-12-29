@@ -142,7 +142,7 @@ am__EXEEXT_2 = test-format-number$(EXEEXT) test-giza-round$(EXEEXT) \
 	test-drawing-holes$(EXEEXT) test-drawing-file$(EXEEXT) \
 	test-cpgwedg$(EXEEXT) test-image-levels$(EXEEXT) \
 	test-array-places$(EXEEXT) test-append$(EXEEXT) \
-	$(am__EXEEXT_1)
+	test-spare-colours$(EXEEXT) $(am__EXEEXT_1)
 @HAVE_CAIRO_XLIB_TRUE@am__EXEEXT_3 = test-cairo-xw$(EXEEXT)
 @HAVE_X11_TRUE@am__EXEEXT_4 = test-XOpenDisplay$(EXEEXT)
 am__EXEEXT_5 = test-arrow$(EXEEXT) test-box$(EXEEXT) \
@@ -336,6 +336,8 @@ test_set_line_width_OBJECTS = test-set-line-width.$(OBJEXT)
 test_set_line_width_LDADD = $(LDADD)
 test_sizes_pgplot_SOURCES = test-sizes-pgplot.c
 test_sizes_pgplot_OBJECTS = test-sizes-pgplot.$(OBJEXT)
+test_spare_colours_SOURCES = test-spare-colours.c
+test_spare_colours_OBJECTS = test-spare-colours.$(OBJEXT)
 test_streamplot_SOURCES = test-streamplot.c
 test_streamplot_OBJECTS = test-streamplot.$(OBJEXT)
 test_streamplot_LDADD = $(LDADD)
@@ -448,6 +450,8 @@ test_set_line_width_DEPENDENCIES = ../../src/libgiza.la \
 	$(am__append_1)
 test_sizes_pgplot_DEPENDENCIES = $(CPGPLOT_LDADD) \
 	$(am__DEPENDENCIES_1)
+test_spare_colours_DEPENDENCIES = $(CPGPLOT_LDADD) \
+	$(am__DEPENDENCIES_1)
 test_streamplot_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_svg_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_text_pgplot_DEPENDENCIES = $(CPGPLOT_LDADD) $(am__DEPENDENCIES_1)
@@ -517,6 +521,7 @@ am__depfiles_remade = ./$(DEPDIR)/test-XOpenDisplay.Po \
 	./$(DEPDIR)/test-select-device.Po \
 	./$(DEPDIR)/test-set-line-width.Po \
 	./$(DEPDIR)/test-sizes-pgplot.Po \
+	./$(DEPDIR)/test-spare-colours.Po \
 	./$(DEPDIR)/test-streamplot.Po ./$(DEPDIR)/test-svg.Po \
 	./$(DEPDIR)/test-text-pgplot.Po ./$(DEPDIR)/test-trim.Po \
 	./$(DEPDIR)/test-unicode.Po ./$(DEPDIR)/test-vector.Po \
@@ -566,9 +571,10 @@ SOURCES = test-XOpenDisplay.c test-append.c test-array-places.c \
 	test-qtext-extent.c test-query-user.c test-rectangle.c \
 	test-render.c test-save-devices.c test-save-full.c \
 	test-select-device.c test-set-line-width.c test-sizes-pgplot.c \
-	test-streamplot.c test-svg.c test-text-pgplot.c test-trim.c \
-	test-unicode.c test-vector.c test-viewport-clip.c \
-	test-window.c test-write-error.c test-xw-render-shm.c
+	test-spare-colours.c test-streamplot.c test-svg.c \
+	test-text-pgplot.c test-trim.c test-unicode.c test-vector.c \
+	test-viewport-clip.c test-window.c test-write-error.c \
+	test-xw-render-shm.c
 DIST_SOURCES = test-XOpenDisplay.c test-append.c test-array-places.c \
 	test-arrow.c test-axis-ends.c test-band.c test-box.c \
 	test-box-axes.c test-cairo-device.c test-cairo-xw.c \
@@ -592,9 +598,10 @@ DIST_SOURCES = test-XOpenDisplay.c test-append.c test-array-places.c \
 	test-qtext-extent.c test-query-user.c test-rectangle.c \
 	test-render.c test-save-devices.c test-save-full.c \
 	test-select-device.c test-set-line-width.c test-sizes-pgplot.c \
-	test-streamplot.c test-svg.c test-text-pgplot.c test-trim.c \
-	test-unicode.c test-vector.c test-viewport-clip.c \
-	test-window.c test-write-error.c test-xw-render-shm.c
+	test-spare-colours.c test-streamplot.c test-svg.c \
+	test-text-pgplot.c test-trim.c test-unicode.c test-vector.c \
+	test-viewport-clip.c test-window.c test-write-error.c \
+	test-xw-render-shm.c
 am__can_run_installinfo = \
   case $$AM_UPDATE_INFO_DIR in \
     n|no|NO) false;; \
@@ -1011,7 +1018,8 @@ auto_ctests = test-format-number test-giza-round test-glyph-fallback \
 	test-pgplot-defaults test-write-error test-equal-levels \
 	test-drawing-steps test-line-pieces test-drawing-holes \
 	test-drawing-file test-cpgwedg test-image-levels \
-	test-array-places test-append $(am__append_4)
+	test-array-places test-append test-spare-colours \
+	$(am__append_4)
 noinst_HEADERS = check.h
 
 # Tests that need an X display (use /xw or "?" which defaults to /xw)
@@ -1022,6 +1030,7 @@ interactive_ctests = test-arrow test-box test-change-page test-circle \
 	test-vector test-window test-contour test-render test-band \
 	$(am__append_2) $(am__append_3)
 test_append_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
+test_spare_colours_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_array_places_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_box_axes_LDADD = $(CPGPLOT_LDADD)
 test_cpgbin_LDADD = $(CPGPLOT_LDADD)
@@ -1391,6 +1400,10 @@ test-sizes-pgplot$(EXEEXT): $(test_sizes_pgplot_OBJECTS) $(test_sizes_pgplot_DEP
 	$(AM_JOBSERVER)@rm -f test-sizes-pgplot$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_sizes_pgplot_OBJECTS) $(test_sizes_pgplot_LDADD) $(LIBS)
 
+test-spare-colours$(EXEEXT): $(test_spare_colours_OBJECTS) $(test_spare_colours_DEPENDENCIES) $(EXTRA_test_spare_colours_DEPENDENCIES) 
+	$(AM_JOBSERVER)@rm -f test-spare-colours$(EXEEXT)
+	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_spare_colours_OBJECTS) $(test_spare_colours_LDADD) $(LIBS)
+
 test-streamplot$(EXEEXT): $(test_streamplot_OBJECTS) $(test_streamplot_DEPENDENCIES) $(EXTRA_test_streamplot_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-streamplot$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_streamplot_OBJECTS) $(test_streamplot_LDADD) $(LIBS)
@@ -1509,6 +1522,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-select-device.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-set-line-width.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-sizes-pgplot.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-spare-colours.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-streamplot.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-svg.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-text-pgplot.Po@am__quote@ # am--include-marker
@@ -2184,6 +2198,13 @@ test-append.log: test-append$(EXEEXT)
 	--log-file $$b.log --trs-file $$b.trs \
 	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
 	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test-spare-colours.log: test-spare-colours$(EXEEXT)
+	@p='test-spare-colours$(EXEEXT)'; \
+	b='test-spare-colours'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
 test-xw-render-shm.log: test-xw-render-shm$(EXEEXT)
 	@p='test-xw-render-shm$(EXEEXT)'; \
 	b='test-xw-render-shm'; \
@@ -2396,6 +2417,7 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/test-select-device.Po
 	-rm -f ./$(DEPDIR)/test-set-line-width.Po
 	-rm -f ./$(DEPDIR)/test-sizes-pgplot.Po
+	-rm -f ./$(DEPDIR)/test-spare-colours.Po
 	-rm -f ./$(DEPDIR)/test-streamplot.Po
 	-rm -f ./$(DEPDIR)/test-svg.Po
 	-rm -f ./$(DEPDIR)/test-text-pgplot.Po
@@ -2523,6 +2545,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/test-select-device.Po
 	-rm -f ./$(DEPDIR)/test-set-line-width.Po
 	-rm -f ./$(DEPDIR)/test-sizes-pgplot.Po
+	-rm -f ./$(DEPDIR)/test-spare-colours.Po
 	-rm -f ./$(DEPDIR)/test-streamplot.Po
 	-rm -f ./$(DEPDIR)/test-svg.Po
 	-rm -f ./$(DEPDIR)/test-text-pgplot.Po
@@ -2578,7 +2601,8 @@ clean-local:
 		test-cpgvsiz.dir test-output-files.dir test-write-error.dir \
 		test-equal-levels.dir test-drawing-steps.dir \
 		test-line-pieces.dir test-drawing-holes.dir test-drawing-file.dir \
-		test-cpgwedg.dir test-image-levels.dir test-append.dir
+		test-cpgwedg.dir test-image-levels.dir test-append.dir \
+		test-spare-colours.dir
 
 # Tell versions [3.59,3.63) of GNU make to not export all variables.
 # Otherwise a system limit (for SysV at least) may be exceeded.
