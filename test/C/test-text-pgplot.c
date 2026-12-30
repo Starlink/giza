@@ -744,6 +744,60 @@ check_character_markers (void)
     }
 }
 
+static void
+write_numbered_marker (const char *number)
+{
+  cpgpt1 (X, Y, atoi (number));
+}
+
+/* A symbol by its number in a string, placed as grmker.f does: with 9 units of the grid
+ * between the point and the baseline */
+static void
+write_numbered (const char *number)
+{
+  const double unit = CHARACTER_SIZE * MIN (Dev[id].width, Dev[id].height) / 40. / 32.5;
+  char text[10];
+  double x = X, y = Y;
+
+  snprintf (text, sizeof (text), "\\(%04d)", atoi (number));
+  _giza_set_trans (GIZA_TRANS_WORLD);
+  cairo_user_to_device (Dev[id].context, &x, &y);
+  y += 9. * unit;
+  cairo_device_to_user (Dev[id].context, &x, &y);
+  _giza_set_trans (GIZA_TRANS_IDEN);
+  giza_ptext (x, y, 0., 0.5, text);
+}
+
+/* A symbol of PGPT above 127 is the one that has this number in text. There can be none. */
+static void
+check_numbered_markers (void)
+{
+  static const char *const numbers[] = { "2281", "2284", "583", "844" };
+  page_t marker, other;
+  int device, i;
+
+  for (device = 0; device < N_DEVICES; device++)
+    for (i = 0; i < 4; i++)
+      {
+        marker = draw (device, 2, write_numbered_marker, numbers[i]);
+        other = draw (device, 2, write_numbered, numbers[i]);
+        CHECK (same_file (marker, other));
+        free (marker.bytes);
+        free (other.bytes);
+        other = draw (device, 2, write_marker, "A");
+        CHECK (!same_file (marker, other));
+        free (other.bytes);
+      }
+
+  catch_messages ();
+  marker = draw (PNG, 2, write_numbered_marker, "130");
+  free (caught_messages ());
+  other = draw (PNG, 2, write_text, "");
+  CHECK (same_file (marker, other));
+  free (marker.bytes);
+  free (other.bytes);
+}
+
 /* In a PDF file, a name is one piece of text: placed once, and shown once */
 static void
 check_one_piece (void)
@@ -869,6 +923,7 @@ main (void)
   check_box ();
   check_axis ();
   check_character_markers ();
+  check_numbered_markers ();
   check_one_piece ();
   check_giza_style ();
   return failures != 0;

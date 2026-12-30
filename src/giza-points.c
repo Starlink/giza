@@ -33,6 +33,7 @@
 #include "giza-pen-private.h"
 #include <giza.h>
 #include <math.h>
+#include <stdio.h>
 
 /* triangle pointings */
 #define GIZA_POINT_DOWN ((int)1)
@@ -97,7 +98,8 @@ static float pointLeft, pointRight, pointTop, pointBottom;
  *  -3       :- *
  *  -4       :- o
  *  -5       :- x
- *  ->31    :- from the Unicode table
+ *  -32 to 127 :- the character of ASCII
+ *  ->127   :- with GIZA_PAGE_STYLE_PGPLOT, the symbol with this number in PGPLOT's text
  *
  */
 void
@@ -981,8 +983,33 @@ _giza_star_line (double x, double y, int nsides, double scale, double width)
 }
 
 /**
- * Draws the Unicode symbol at x, y.
- * NOTE: Only supports ASCII now.
+ * Draws one of PGPLOT's symbols by its number, as in a string, with the point 9 units of the
+ * grid above the baseline
+ */
+static void
+_giza_draw_numbered_symbol (int symbol, double x, double y)
+{
+  /* text can have a marker in it, which keeps the lines of its own caller here */
+  const cairo_line_join_t join = oldLineJoin;
+  const int background = Dev[id].text_background, oldTrans = _giza_get_trans ();
+  char text[20];
+
+  if (symbol > 9999)
+    return;
+  snprintf (text, sizeof (text), "\\(%04d)", symbol);
+  y += 9. * markerHeight;
+  _giza_set_trans (GIZA_TRANS_WORLD);
+  cairo_device_to_user (Dev[id].context, &x, &y);
+  Dev[id].text_background = -1;
+  giza_ptext (x, y, 0., 0.5, text);
+  Dev[id].text_background = background;
+  _giza_set_trans (oldTrans);
+  oldLineJoin = join;
+}
+
+/**
+ * Draws a character at x, y: the one of ASCII with this number, or above 127 on one of
+ * PGPLOT's pages the symbol that has the number in text. In Giza's own style that is an A.
  */
 static void
 _giza_char (int symbol, double x, double y)
@@ -991,6 +1018,11 @@ _giza_char (int symbol, double x, double y)
 /*  cairo_text_extents_t extents; */
   if (symbol == 127 && Dev[id].page.units_per_inch > 0.)
     return; /* PGPLOT has no such character */
+  else if (symbol > 127 && Dev[id].page.units_per_inch > 0.)
+    {
+      _giza_draw_numbered_symbol (symbol, x, y);
+      return;
+    }
   else if (symbol <= 127)
     {
       str[0] = (char) symbol;
