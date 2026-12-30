@@ -481,15 +481,14 @@ int _giza_get_internal_id(int devid)
  * Synopsis: Returns the (external) id of the currently selected device
  *
  * Output:
- *  -devid, as returned by giza_open_device
+ *  -devid, as returned by giza_open_device, or 0 if that device has been closed
  *
- * See Also: giza_open_device, giza_get_device_id
+ * See Also: giza_open_device, giza_select_device
  */
 void
 giza_get_device_id (int *devid)
 {
-  *devid = id + 1;
-  return;
+  *devid = id >= 0 && id < GIZA_MAX_DEVICES && Dev[id].deviceOpen ? id + 1 : 0;
 }
 
 /**

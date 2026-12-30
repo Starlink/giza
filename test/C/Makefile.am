@@ -18,7 +18,8 @@ clean-local:
 		test-cpgwedg.dir test-image-levels.dir test-append.dir \
 		test-spare-colours.dir test-gray-text.dir test-pen-position.dir \
 		test-page-panel.dir test-svg-images.dir test-invalid-arguments.dir \
-		test-cpgarro.dir test-hatching.dir test-cpgpixl.dir
+		test-cpgarro.dir test-hatching.dir test-cpgpixl.dir \
+		test-cpgqinf.dir
 
 if HAVE_OSXCOCOA
 LDADD += ../../src/libgiza-osxcocoa-main.la
@@ -39,7 +40,7 @@ auto_ctests = test-format-number test-giza-round test-glyph-fallback test-pdf te
 	test-image-levels test-array-places test-append test-spare-colours \
 	test-gray-text test-cpgcurs test-pen-position test-page-panel test-cpgpnts-symbols \
 	test-cpghist-arguments test-svg-images test-invalid-arguments \
-	test-cpgarro test-hatching test-cpgpixl
+	test-cpgarro test-hatching test-cpgpixl test-cpgqinf
 
 noinst_HEADERS = check.h every-step.h
 
@@ -94,6 +95,7 @@ test_cpgconl_LDADD = $(CPGPLOT_LDADD)
 test_cpgcons_LDADD = $(CPGPLOT_LDADD)
 test_cpgconx_LDADD = $(CPGPLOT_LDADD)
 test_cpghi2d_LDADD = $(CPGPLOT_LDADD)
+test_cpgqinf_LDADD = $(CPGPLOT_LDADD)
 test_cpgscrl_LDADD = $(CPGPLOT_LDADD)
 test_cpgshls_LDADD = $(CPGPLOT_LDADD)
 test_cpgwedg_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
