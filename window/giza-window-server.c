@@ -641,9 +641,71 @@ _giza_do_message (giza_server_t *server, giza_connection_t *connection,
   _giza_ring (server);
 }
 
-/* Does the tasks that are there */
+/* Whether a message leaves all windows and the keyboard as they are, if it is not a wrong one */
+static int
+_giza_only_draws (const giza_server_t *server, const giza_shown_t *window,
+                  const giza_message_t *message)
+{
+  giza_reader_t reader = _giza_message_contents (message);
+  giza_screen_request_t request;
+  int width, height;
+
+  switch (message->type)
+    {
+    case GIZA_MESSAGE_STEPS:
+    case GIZA_MESSAGE_CLOSE:
+    case GIZA_MESSAGE_LIST:
+    case GIZA_MESSAGE_PICTURE:
+      return 1;
+    case GIZA_MESSAGE_OPEN:
+      memset (&request, 0, sizeof (request));
+      _giza_read_screen_request (&reader, &request);
+      window = request.is_private ? NULL : _giza_find_window (server, request.name);
+      return window && !server->display->is_hidden (window);
+    case GIZA_MESSAGE_PAGE:
+      width = (int) (int32_t) _giza_read_32 (&reader);
+      height = (int) (int32_t) _giza_read_32 (&reader);
+      return window && window->page.width == width && window->page.height == height;
+    default:
+      return 0;
+    }
+}
+
+/* Whether a task can be done while the user drags the edge of a window. The window system is in the
+ * middle of that then, and no window can come or go, or get another size, and the keyboard and the
+ * pointer are the user's. */
+static int
+_giza_fits_in_drag (const giza_server_t *server, const giza_task_t *task)
+{
+  const giza_connection_t *connection = task->connection;
+  const giza_shown_t *window = connection->window;
+
+  if (task != &connection->end)
+    return _giza_only_draws (server, window, &task->message);
+  return !window || (!window->is_private && !connection->had_cursor
+                     && !_giza_cursor_is_waiting (connection));
+}
+
+/* Puts tasks that have been taken, but not done, before those that have come since then */
 static void
-_giza_do_tasks (giza_server_t *server)
+_giza_return_tasks (giza_server_t *server, giza_task_t *task)
+{
+  giza_task_t *last = task;
+
+  while (last->next)
+    last = last->next;
+  pthread_mutex_lock (&server->mutex);
+  last->next = server->first;
+  if (!server->first)
+    server->last = last;
+  server->first = task;
+  pthread_mutex_unlock (&server->mutex);
+}
+
+/* Does the tasks that are there. While the user drags the edge of a window it ends before the first
+ * one that has to wait for the end of that, and returns nonzero then. */
+static int
+_giza_do_tasks (giza_server_t *server, int is_dragged)
 {
   giza_task_t *task, *next;
   int is_ending;
@@ -658,6 +720,11 @@ _giza_do_tasks (giza_server_t *server)
     {
       giza_connection_t *connection = task->connection;
 
+      if (is_dragged && !_giza_fits_in_drag (server, task))
+        {
+          _giza_return_tasks (server, task);
+          return 1;
+        }
       next = task->next;
       if (task == &connection->end)
         {
@@ -669,6 +736,7 @@ _giza_do_tasks (giza_server_t *server)
       _giza_message_free (&task->message);
       free (task);
     }
+  return 0;
 }
 
 /* Whether another task comes at once, for which it is worth to wait with the painting */
@@ -693,11 +761,11 @@ _giza_has_next_task (giza_server_t *server)
  * they or the user have changed. After some time others have to wait until the user had a turn.
  */
 int
-_giza_server_work (giza_server_t *server)
+_giza_server_work (giza_server_t *server, int is_dragged)
 {
   const double until = _giza_seconds () + WORK_SECONDS;
   giza_shown_t *window;
-  int has_more;
+  int has_more, has_to_wait;
 
   /* nobody has to wake this thread while it looks for tasks by itself */
   pthread_mutex_lock (&server->mutex);
@@ -705,8 +773,8 @@ _giza_server_work (giza_server_t *server)
   pthread_mutex_unlock (&server->mutex);
 
   do
-    _giza_do_tasks (server);
-  while (_giza_has_next_task (server) && _giza_seconds () < until);
+    has_to_wait = _giza_do_tasks (server, is_dragged);
+  while (!has_to_wait && _giza_has_next_task (server) && _giza_seconds () < until);
   for (window = server->windows; window; window = window->next)
     {
       window->is_changed |= window->fit_time > 0. && _giza_seconds () >= window->fit_time;

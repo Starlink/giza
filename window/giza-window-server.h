@@ -92,8 +92,9 @@ void _giza_server_destroy (giza_server_t *server);   /* also the windows; can be
 
 /* Does what the messages say that have come, and paints what is changed. Returns nonzero if
  * there is more to do, and it has to be called again without a wait for the user, who has a turn
- * in between. */
-int  _giza_server_work (giza_server_t *server);
+ * in between. While the user drags the edge of a window it does only what leaves all windows and
+ * the keyboard as they are. */
+int  _giza_server_work (giza_server_t *server, int is_dragged);
 int  _giza_server_is_running (giza_server_t *server);
 
 /* Milliseconds until it has to be called also if nothing happens, or -1 if it has not */

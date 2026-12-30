@@ -42,6 +42,7 @@ void _giza_cursor_free (giza_shown_t *window);
 
 int  _giza_cursor_count (const giza_shown_t *window);       /* the programs that wait */
 int  _giza_cursor_is_wanted (const giza_shown_t *window);    /* one waits, and not for a click */
+int  _giza_cursor_is_waiting (const giza_connection_t *connection);    /* this one, for either */
 
 /* What the user does in a window, also if no program waits for that. Places are in pixels, which
  * the window system may have rounded to a multiple of some step. A step of the cursor is in units

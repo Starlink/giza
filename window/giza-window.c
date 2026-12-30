@@ -50,6 +50,10 @@
 /* A property of a window of SDL: the window that it belongs to */
 #define WINDOW_PROPERTY "giza.window"
 
+/* An event of this program: the user drags the edge of a window for some milliseconds. Only tests
+ * have it. */
+#define DRAG_EVENT (SDL_EVENT_USER + 1)
+
 /* Seconds between two looks at the events of SDL while there is no window. On macOS a window that
  * is destroyed goes from the screen at the first look after that. So there are more looks for some
  * milliseconds. */
@@ -61,6 +65,9 @@
 static const Uint64 lift_times[] = { 100, 250, 500 };
 
 static giza_server_t *server;
+
+/* The main thread waits for the user, and is not in the middle of anything else */
+static int is_waiting;
 
 /* Until when there are short pauses, on the clock of SDL */
 static Uint64 short_pauses_end;
@@ -289,6 +296,27 @@ handle_input (giza_shown_t *window, const SDL_Event *event)
     }
 }
 
+/* What SDL does while the user drags the edge of a window on macOS: it does not return, and says
+ * many times that the window is to be painted */
+static void
+drag_window (SDL_Window *shown, int milliseconds)
+{
+  const Uint64 end = SDL_GetTicks () + (Uint64) milliseconds;
+  SDL_Event event;
+
+  is_waiting = 1;
+  while (SDL_GetTicks () < end)
+    {
+      SDL_zero (event);
+      event.type = SDL_EVENT_WINDOW_EXPOSED;
+      event.window.windowID = SDL_GetWindowID (shown);
+      event.window.data1 = 1;
+      SDL_PushEvent (&event);
+      SDL_Delay (16);
+    }
+  is_waiting = 0;
+}
+
 /* Does what an event of SDL says */
 static void
 handle_event (const SDL_Event *event)
@@ -325,6 +353,9 @@ handle_event (const SDL_Event *event)
       SDL_HideWindow (shown);
       check_windows ();
       _giza_server_window_closed (server, window);
+      break;
+    case DRAG_EVENT:
+      drag_window (shown, event->user.code);
       break;
     case SDL_EVENT_WINDOW_MOUSE_ENTER:
       choose_pointer ();
@@ -597,6 +628,11 @@ act_in_window (giza_shown_t *window, const giza_screen_event_t *what)
       event.type = SDL_EVENT_WINDOW_CLOSE_REQUESTED;
       event.window.windowID = shown;
       break;
+    case GIZA_EVENT_DRAG:
+      event.type = DRAG_EVENT;
+      event.user.windowID = shown;
+      event.user.code = what->code;
+      break;
     }
   event.common.timestamp = long_ago;
   if (event.type != 0)
@@ -625,13 +661,47 @@ static const giza_display_t display = {
   paint_window, begin_input, end_input, place_pointer, leave_window, act_in_window, wake_up
 };
 
+/* While the user drags the edge of a window on macOS, SDL does not return from the look for events.
+ * It says many times that the window is to be painted, which this function can do, as it gets these
+ * events in the main thread. All others can come in any thread. Programs that draw go on too. */
+static bool SDLCALL
+serve_while_dragged (void *argument, SDL_Event *event)
+{
+  giza_shown_t *window;
+
+  (void) argument;
+  if (event->type == SDL_EVENT_WINDOW_EXPOSED && event->window.data1 && is_waiting)
+    {
+      is_waiting = 0;
+      window = window_of (SDL_GetWindowFromEvent (event));
+      if (window)
+        window->is_changed = 1;
+      _giza_server_work (server, 1);
+      is_waiting = 1;
+    }
+  return true;
+}
+
+/* The next event that is there, or that comes in some milliseconds if these are not 0. Negative
+ * ones have no end. */
+static bool
+get_event (SDL_Event *event, Sint32 milliseconds)
+{
+  bool is_there;
+
+  is_waiting = 1;
+  is_there = SDL_WaitEventTimeout (event, milliseconds);
+  is_waiting = 0;
+  return is_there;
+}
+
 /* Does what the user wants, if there is anything */
 static void
 handle_events (void)
 {
   SDL_Event event;
 
-  while (SDL_PollEvent (&event))
+  while (get_event (&event, 0))
     handle_event (&event);
 }
 
@@ -644,7 +714,7 @@ wait_for_something (Sint32 milliseconds)
 
   if (!_giza_server_has_windows (server))
     _giza_server_wait (server, SDL_GetTicks () < short_pauses_end ? SHORT_PAUSE : PAUSE);
-  else if (SDL_WaitEventTimeout (&event, milliseconds))
+  else if (get_event (&event, milliseconds))
     handle_event (&event);
   else if (milliseconds < 0)
     SDL_Delay (10);
@@ -747,15 +817,17 @@ serve (void)
   else if (report (GIZA_SCREEN_IS_READY, "") == 0)
     {
       _giza_server_open (server);
+      SDL_AddEventWatch (serve_while_dragged, NULL);
       while (_giza_server_is_running (server))
         {
-          const int is_busy = _giza_server_work (server);
+          const int is_busy = _giza_server_work (server, 0);
           const Sint32 lift = lift_left_window (), pause = _giza_server_pause (server);
 
           if (!is_busy)
             wait_for_something (lift < 0 || (pause >= 0 && pause < lift) ? pause : lift);
           handle_events ();
         }
+      SDL_RemoveEventWatch (serve_while_dragged, NULL);
     }
   _giza_server_destroy (server);
   SDL_Quit ();

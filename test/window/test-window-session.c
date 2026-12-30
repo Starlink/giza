@@ -28,6 +28,9 @@
 #define RESIZING_SECONDS 0.5
 #define STEADY_SECONDS 0.1
 
+/* Seconds for which the user drags the edge of a window */
+#define DRAG_SECONDS 2.
+
 /* A compiler can add checks that take memory of their own */
 #if defined(__SANITIZE_ADDRESS__)
 #define HAS_CHECKS 1
@@ -724,6 +727,13 @@ be_program (char **arguments, int n)
                   return 1;
               }
           }
+      else if (strcmp (argument, "ask") == 0)
+        {
+          float x = 100.f, y = 100.f;
+          char key;
+
+          cpgcurs (&x, &y, &key);
+        }
       else if (strcmp (argument, "plot") == 0)
         {
           draw_image_at (100.f, 100.f, 50.f, 50.f, 50, 1);
@@ -876,6 +886,48 @@ check_many_sizes (void)
   CHECK (has_size_soon ("often", 300 + 10 * (NRESIZES - 1), 200));
 }
 
+/* While the user drags the edge of a window programs go on to draw, also if another one waits for
+ * the cursor there. What would change a window or the keyboard waits until the end of that, and is
+ * not lost. */
+static void
+check_dragged (void)
+{
+  static const char *const wait_there[] = { "open=dragged/GWM/APPEND", "ask", NULL };
+  giza_screen_event_t drag = event_in ("dragged", GIZA_EVENT_DRAG);
+  double start_of_drag;
+  pid_t waiting;
+
+  CHECK (RUNS ("open=dragged/GWM", "page", "line=1"));
+  drag.code = (int) (1000. * DRAG_SECONDS);
+  CHECK (act (drag) == 0);
+  start_of_drag = _giza_seconds ();
+  CHECK (RUNS ("open=dragged/GWM/APPEND", "line=2", "line=4"));
+  CHECK (RUNS ("open=dragged/GWM", "page", "line=1", "line=5"));
+  CHECK (count_lines ("dragged") == 2);
+  CHECK (_giza_seconds () < start_of_drag + 0.5 * DRAG_SECONDS);
+  CHECK (SAYS (0, "", "make", "new"));
+  CHECK (_giza_seconds () > start_of_drag + 0.9 * DRAG_SECONDS);
+  CHECK (RUNS ("open=dragged/GWM/APPEND", "line=3"));
+  CHECK (count_lines ("dragged") == 3);
+
+  waiting = start (self, wait_there, NULL);
+  CHECK (is_waited_for ("dragged", 1));
+  CHECK (act (drag) == 0);
+  start_of_drag = _giza_seconds ();
+  CHECK (RUNS ("open=dragged/GWM/APPEND", "line=6"));
+  CHECK (RUNS ("open=dragged/GWM/APPEND", "line=7"));
+  CHECK (count_lines ("dragged") == 5);
+  CHECK (_giza_seconds () < start_of_drag + 0.5 * DRAG_SECONDS);
+  /* the keyboard is given back when the program that has the cursor ends */
+  kill (waiting, SIGTERM);
+  wait_for (waiting);
+  CHECK (SAYS (0, "dragged", "list"));
+  CHECK (_giza_seconds () > start_of_drag + 0.9 * DRAG_SECONDS);
+  CHECK (count_waiting ("dragged") == 0);
+  CHECK (SAYS (0, "", "destroy", "new"));
+  CHECK (SAYS (0, "", "destroy", "dragged"));
+}
+
 /* A window that the user has closed is there again with its plots and its size, or empty, or not
  * at all */
 static void
@@ -931,6 +983,7 @@ main (int argc, char *argv[])
   check_repeated ();
   check_new_size ();
   check_many_sizes ();
+  check_dragged ();
   check_closed ();
   stop_program ();
   clean_up ();

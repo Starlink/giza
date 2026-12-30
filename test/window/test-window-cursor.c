@@ -283,51 +283,6 @@ start_program (const char *const *arguments)
 
 #define PROGRAM(...) start_program ((const char *const[]) { __VA_ARGS__, NULL })
 
-/* The number of programs that wait for the cursor of a window, or -1 if there is no window */
-static int
-count_waiting (const char *window)
-{
-  const int fd = _giza_screen_connect (NULL, 0);
-  giza_message_t answer;
-  giza_reader_t reader;
-  giza_screen_name_t name;
-  int n = -1;
-
-  if (fd < 0)
-    return -1;
-  if (_giza_screen_ask (fd, GIZA_MESSAGE_LIST, NULL, GIZA_MESSAGE_NAMES, &answer) == 0)
-    {
-      for (reader = _giza_message_contents (&answer); reader.left > 0 && !reader.error;)
-        {
-          _giza_read_screen_name (&reader, &name);
-          if (strcmp (name.name, window) == 0)
-            n = name.nwaiting;
-        }
-      _giza_message_free (&answer);
-    }
-  close (fd);
-  return n;
-}
-
-/* Whether so many programs soon wait for the cursor of a window */
-static int
-is_waited_for (const char *window, int n)
-{
-  const double until = _giza_seconds () + 2. * SOON;
-
-  while (count_waiting (window) != n)
-    {
-      if (_giza_seconds () > until)
-        {
-          fprintf (stderr, "%d programs wait for the cursor of %s, and not %d\n",
-                   count_waiting (window), window, n);
-          return 0;
-        }
-      pause_for (0.005);
-    }
-  return 1;
-}
-
 /* Whether a program soon has an answer: its number, what the call returns, the key, and the
  * place, which has to be right to some part of a pixel */
 static int

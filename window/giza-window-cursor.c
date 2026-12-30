@@ -245,6 +245,12 @@ _giza_find_wait (const giza_connection_t *connection)
   return place && *place ? place : NULL;
 }
 
+int
+_giza_cursor_is_waiting (const giza_connection_t *connection)
+{
+  return _giza_find_wait (connection) != NULL;
+}
+
 void
 _giza_cursor_ask (giza_server_t *server, giza_connection_t *connection, giza_shown_t *window,
                   giza_cursor_request_t *request)
