@@ -142,6 +142,47 @@ check_window (void)
   check_environment_stays (0., 2., 1., 1., 1);
 }
 
+/* A fill style that does not exist is an outline. The distance of hatching lines cannot be
+ * zero, but the other numbers of PGSHS are taken as they are, although not all are useful. */
+static void
+check_fill (void)
+{
+  static const int no_styles[] = { 0, 5, -1, 100 };
+  static const struct { float set[3], spacing; int nmessages; } hatching[] = {
+    { { 30., 0., 0.5 }, 1., 1 }, { { 45., 2., 1.5 }, 2., 1 }, { { 45., 2., -0.5 }, 2., 1 },
+    { { 400., -2., 0. }, -2., 0 }, { { 45., 1., 1. }, 1., 0 }
+  };
+  float angle, spacing, phase;
+  char *messages;
+  int i, fill;
+
+  CHECK (cpgopen ("fill.png/PNG") > 0);
+  for (i = 0; i < (int) (sizeof (no_styles) / sizeof (no_styles[0])); i++)
+    {
+      cpgsfs (3);
+      catch_messages ();
+      cpgsfs (no_styles[i]);
+      messages = caught_messages ();
+      CHECK (count (messages, "\n") == 1 && count (messages, "giza_set_fill") == 1);
+      free (messages);
+      cpgqfs (&fill);
+      CHECK (fill == 2);
+    }
+  for (i = 0; i < (int) (sizeof (hatching) / sizeof (hatching[0])); i++)
+    {
+      const float *set = hatching[i].set;
+
+      catch_messages ();
+      cpgshs (set[0], set[1], set[2]);
+      messages = caught_messages ();
+      CHECK (count (messages, "\n") == hatching[i].nmessages);
+      free (messages);
+      cpgqhs (&angle, &spacing, &phase);
+      CHECK (angle == set[0] && spacing == hatching[i].spacing && phase == set[2]);
+    }
+  cpgclos ();
+}
+
 int
 main (void)
 {
@@ -163,6 +204,7 @@ main (void)
       CHECK (giza_set_page_style (styles[style]) == 0);
       check_viewport ();
       check_window ();
+      check_fill ();
     }
   return failures != 0;
 }

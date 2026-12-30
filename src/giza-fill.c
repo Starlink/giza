@@ -54,8 +54,8 @@ giza_set_fill (int fs)
     return;
   if (fs < 1 || fs > GIZA_MAX_FILL_STYLES)
     {
-      _giza_warning ("giza_set_fill", "Invalid fill style, fill style not set");
-      return;
+      _giza_warning ("giza_set_fill", "Invalid fill style, fill style set to hollow");
+      fs = GIZA_FILL_HOLLOW;
     }
 
   Dev[id].fs = fs;
@@ -275,6 +275,15 @@ giza_set_hatching_style (double angle, double spacing, double phase)
 {
   if(!_giza_check_device_ready ("giza_set_hatching_style"))
      return;
+
+  /* pgshs.f */
+  if (_giza_equal (spacing, 0.))
+    {
+      _giza_warning ("giza_set_hatching_style", "The line spacing is zero, using 1");
+      spacing = 1.;
+    }
+  if (phase < 0. || phase > 1.)
+    _giza_warning ("giza_set_hatching_style", "The phase is not between 0 and 1");
 
   Dev[id].hatch_angle   = angle;
   Dev[id].hatch_spacing = spacing;
