@@ -257,6 +257,7 @@ void _giza_draw_bin_tops (int n, const float *x, const float *dat, int centre); 
 void _giza_draw_pgplot_pixels (const int *ia, int idim, int jdim, int i1, int i2, int j1,
                                int j2, float x1, float x2, float y1, float y2); /* PGPIXL */
 void _giza_erase_page (void); /* PGERAS */
+void _giza_query_pgplot (const char *item, char *value, int size); /* PGQINF */
 int _giza_is_in_array (int sizex, int sizey, int i2, int j2); /* PGIMAG and PGGRAY */
 void _giza_set_pgplot_environment (float xmin, float xmax, float ymin, float ymax,
                                    int just, int axis); /* PGENV */

@@ -58,6 +58,7 @@
 #include <stdio.h>
 #include <ctype.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
 #define GIZA_DEFAULT_MARGIN 0
@@ -1082,6 +1083,85 @@ giza_query_device (const char *querytype, char *returnval, int* rlen)
     }
   returnval[max_chars] = '\0'; /* make sure string is null-terminated */
   return ierr;
+}
+
+/* The time in the form of PGPLOT's grdate.c, as in 17-Feb-1986 10:04 */
+static void
+_giza_format_time (char *text, size_t size)
+{
+  static const char *const months[] = {
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+  };
+  const time_t now = time (NULL);
+  const struct tm *local = localtime (&now);
+
+  text[0] = '\0';
+  if (local)
+    snprintf (text, size, "%2d-%s-%04d %02d:%02d", local->tm_mday, months[local->tm_mon],
+              local->tm_year + 1900, local->tm_hour, local->tm_min);
+}
+
+/**
+ * PGQINF: the value of an item, which can be in upper or lower case. As in pgqinf.f that is
+ * a question mark if the item is not known, or if it is one of a device and none is open,
+ * and a blank if there is nothing to say.
+ *
+ * Input:
+ *  -size :- the number of characters that there is room for in value, with the one that
+ *           ends it
+ */
+void
+_giza_query_pgplot (const char *item, char *value, int size)
+{
+  static const char *const of_device[] = {
+    "DEVICE", "FILE", "TYPE", "DEV/TYPE", "HARDCOPY", "TERMINAL", "CURSOR", "SCROLL"
+  };
+  const char *text = "?";
+  char found[2 * GIZA_MAX_DEVSTRING + 40], query[40];
+  int i, length = sizeof (found);
+
+  if (size < 1)
+    return;
+
+  /* Giza's own items, which can be asked for without a device */
+  if (!strcasecmp (item, "WRITE ERROR") || !strcasecmp (item, "SPARE COLORS"))
+    {
+      value[0] = '\0';
+      giza_query_device (item, value, &size);
+      return;
+    }
+
+  found[0] = '\0';
+  if (!strcasecmp (item, "VERSION"))
+    text = "giza-" GIZA_VERSION_STRING;
+  else if (!strcasecmp (item, "NOW"))
+    {
+      _giza_format_time (found, sizeof (found));
+      text = found;
+    }
+  else if (!strcasecmp (item, "USER") || !strcasecmp (item, "STATE"))
+    {
+      giza_query_device (item, found, &length);
+      text = found;
+    }
+  else if (id >= 0 && id < GIZA_MAX_DEVICES && Dev[id].deviceOpen)
+    for (i = 0; i < (int) (sizeof (of_device) / sizeof (of_device[0])); i++)
+      if (!strcasecmp (item, of_device[i]))
+        {
+          /* no device is the terminal of the program, or can scroll by itself */
+          if (!strcmp (of_device[i], "TERMINAL") || !strcmp (of_device[i], "SCROLL"))
+            text = "NO";
+          else
+            {
+              /* the types have the names of PGPLOT */
+              snprintf (query, sizeof (query), "%s%s",
+                        strstr (of_device[i], "TYPE") ? "pgplot " : "", of_device[i]);
+              giza_query_device (query, found, &length);
+              text = found;
+            }
+        }
+
+  snprintf (value, (size_t) size, "%s", text[0] == '\0' ? " " : text);
 }
 
 /**

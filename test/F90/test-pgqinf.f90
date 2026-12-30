@@ -4,12 +4,23 @@
 !
 program test_pgqinf
 ! Test that PGQINF says after PGEND whether a file could not be written, and which
-! of the spare colors have been set
+! of the spare colors have been set. Also test the form of the time, and the question mark
+! for what is not known.
  implicit none
  character(len=*), parameter :: name = 'test-pgqinf.pdf'
  character(len=80) :: value
  integer :: length, pgbeg
  external :: pgbeg
+
+ call pgqinf('NOW', value, length)
+ if (length /= 17 .or. value(3:3) /= '-' .or. value(7:7) /= '-' .or. value(12:12) /= ' ') stop 7
+ if (index('Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec', value(4:6)) == 0) stop 8
+ call pgqinf('TYPE', value, length)
+ if (length /= 1 .or. value /= '?') stop 9
+ call pgqinf('no item', value, length)
+ if (length /= 1 .or. value /= '?') stop 10
+ call pgqinf('State', value, length)
+ if (length /= 6 .or. value /= 'CLOSED') stop 11
 
  if (pgbeg(0, '/null', 1, 1) /= 1) stop 5
  call pgscr(272, 0.2, 0.4, 0.6)

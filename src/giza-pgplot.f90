@@ -1482,51 +1482,32 @@ end subroutine PGQID
 ! Status: IMPLEMENTED
 !------------------------------------------------------------------------
 subroutine PGQINF (ITEM, VALUE, LENGTH)
- use giza, only:giza_query_device,giza_version_string
+ use, intrinsic :: iso_c_binding, only:c_char,c_int,c_null_char
  implicit none
  character*(*), intent(in) :: ITEM
  character*(*), intent(out) :: VALUE
  integer,       intent(out) :: LENGTH
 
- character(len=10) :: datestring,timestring
+ interface
+    subroutine query(item,value,size) bind(C, name="_giza_query_pgplot")
+      import
+      character(kind=c_char), intent(in) :: item(*)
+      character(kind=c_char), intent(out) :: value(*)
+      integer(kind=c_int), intent(in), value :: size
+    end subroutine query
+ end interface
+ character(kind=c_char) :: text(len(VALUE)+1)
+ integer :: i
 
- select case(trim(item))
- case('VERSION','version')
-    value = 'giza-'//trim(giza_version_string)
- case('STATE','state')
-    call giza_query_device('state',value)
- case('USER','user')
-    call giza_query_device('user',value)
- case('NOW','now')
-    call date_and_time(datestring,timestring)
-    value = datestring(7:8)//'-'//datestring(5:6)//'-'//datestring(1:4)// &
-            ' '//timestring(1:2)//':'//timestring(3:4)
- case('DEVICE','device')
-    call giza_query_device('device',value)
- case('FILE','file')
-    call giza_query_device('file',value)
- case('TYPE','type')
-    call giza_query_device('pgplot type',value)
- case('DEV/TYPE','dev/type')
-    call giza_query_device('pgplot dev/type',value)
- case('HARDCOPY','hardcopy')
-    call giza_query_device('hardcopy',value)
- case('TERMINAL','terminal')
-    !--in giza the current device is never the terminal
-    value = 'NO'
- case('CURSOR','cursor')
-    call giza_query_device('cursor',value)
- case('SCROLL','scroll')
-    !--no scroll capability in any current giza devices
-    value = 'NO'
- case('WRITE ERROR','write error')
-    call giza_query_device('write error',value)
- case('SPARE COLORS','spare colors')
-    call giza_query_device('spare colors',value)
- case default
-    value = ' '
- end select
- length = len_trim(value)
+ text(1) = c_null_char
+ call query(trim(ITEM)//c_null_char, text, int(size(text),kind=c_int))
+ VALUE = ' '
+ LENGTH = 0
+ do i = 1, len(VALUE)
+    if (text(i) == c_null_char) exit
+    VALUE(i:i) = text(i)
+    LENGTH = i
+ enddo
 
 end subroutine PGQINF
 
