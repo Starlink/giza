@@ -99,7 +99,11 @@ host_triplet = @host@
 @HAVE_OSXCOCOA_TRUE@am__append_3 = giza-driver-osxcocoa.m giza-driver-osxcocoa-bridge.c \
 @HAVE_OSXCOCOA_TRUE@       giza-driver-osxcocoa-private.h
 
-@HAVE_OSXCOCOA_TRUE@am__append_4 = giza-osxcocoa-main.h
+@HAVE_SCREEN_TRUE@am__append_4 = giza-screen-protocol.c giza-screen-protocol-private.h \
+@HAVE_SCREEN_TRUE@       giza-screen-connect.c giza-screen-connect-private.h
+
+@HAVE_SCREEN_TRUE@am__append_5 = -DGIZA_BINDIR='"$(bindir)"'
+@HAVE_OSXCOCOA_TRUE@am__append_6 = giza-osxcocoa-main.h
 subdir = src
 ACLOCAL_M4 = $(top_srcdir)/aclocal.m4
 am__aclocal_m4_deps = $(top_srcdir)/m4/libtool.m4 \
@@ -210,10 +214,14 @@ am__libgiza_la_SOURCES_DIST = giza-annotate.c giza-arrow-style.c \
 	giza-driver-mp4-private.h giza-set-font-private.h \
 	giza-window-private.h giza-driver-ps-private.h giza-shared.h \
 	giza.h giza-itf.h giza-driver-osxcocoa.m \
-	giza-driver-osxcocoa-bridge.c giza-driver-osxcocoa-private.h
+	giza-driver-osxcocoa-bridge.c giza-driver-osxcocoa-private.h \
+	giza-screen-protocol.c giza-screen-protocol-private.h \
+	giza-screen-connect.c giza-screen-connect-private.h
 @HAVE_OSXCOCOA_TRUE@am__objects_1 =  \
 @HAVE_OSXCOCOA_TRUE@	libgiza_la-giza-driver-osxcocoa.lo \
 @HAVE_OSXCOCOA_TRUE@	libgiza_la-giza-driver-osxcocoa-bridge.lo
+@HAVE_SCREEN_TRUE@am__objects_2 = libgiza_la-giza-screen-protocol.lo \
+@HAVE_SCREEN_TRUE@	libgiza_la-giza-screen-connect.lo
 am_libgiza_la_OBJECTS = libgiza_la-giza-annotate.lo \
 	libgiza_la-giza-arrow-style.lo libgiza_la-giza-arrow.lo \
 	libgiza_la-giza-axis.lo libgiza_la-giza-band-style.lo \
@@ -260,7 +268,8 @@ am_libgiza_la_OBJECTS = libgiza_la-giza-annotate.lo \
 	libgiza_la-giza-streamplot.lo libgiza_la-giza-viewport.lo \
 	libgiza_la-giza-version.lo libgiza_la-giza-warnings.lo \
 	libgiza_la-giza-window.lo libgiza_la-giza.lo \
-	libgiza_la-lex.yy.lo libgiza_la-giza-itf.lo $(am__objects_1)
+	libgiza_la-lex.yy.lo libgiza_la-giza-itf.lo $(am__objects_1) \
+	$(am__objects_2)
 libgiza_la_OBJECTS = $(am_libgiza_la_OBJECTS)
 libgiza_la_LINK = $(LIBTOOL) $(AM_V_lt) --tag=OBJC $(AM_LIBTOOLFLAGS) \
 	$(LIBTOOLFLAGS) --mode=link $(OBJCLD) $(libgiza_la_OBJCFLAGS) \
@@ -361,6 +370,8 @@ am__depfiles_remade = ./$(DEPDIR)/libcpgplot_la-giza-cpgplot.Plo \
 	./$(DEPDIR)/libgiza_la-giza-rectangle.Plo \
 	./$(DEPDIR)/libgiza_la-giza-render.Plo \
 	./$(DEPDIR)/libgiza_la-giza-save.Plo \
+	./$(DEPDIR)/libgiza_la-giza-screen-connect.Plo \
+	./$(DEPDIR)/libgiza_la-giza-screen-protocol.Plo \
 	./$(DEPDIR)/libgiza_la-giza-set-font.Plo \
 	./$(DEPDIR)/libgiza_la-giza-streamplot.Plo \
 	./$(DEPDIR)/libgiza_la-giza-stroke.Plo \
@@ -563,11 +574,15 @@ PKG_CONFIG = @PKG_CONFIG@
 PKG_CONFIG_LIBDIR = @PKG_CONFIG_LIBDIR@
 PKG_CONFIG_PATH = @PKG_CONFIG_PATH@
 RANLIB = @RANLIB@
+SCREEN_LIBS = @SCREEN_LIBS@
+SDL3_CFLAGS = @SDL3_CFLAGS@
+SDL3_LIBS = @SDL3_LIBS@
 SED = @SED@
 SET_MAKE = @SET_MAKE@
 SHELL = @SHELL@
 STRIP = @STRIP@
 VERSION = @VERSION@
+WINDOW_LIBS = @WINDOW_LIBS@
 X11_CFLAGS = @X11_CFLAGS@
 X11_LIBS = @X11_LIBS@
 abs_builddir = @abs_builddir@
@@ -684,20 +699,22 @@ libgiza_la_SOURCES = giza-annotate.c giza-arrow-style.c giza-arrow.c \
 	giza-warnings-private.h giza-driver-png-private.h \
 	giza-driver-mp4-private.h giza-set-font-private.h \
 	giza-window-private.h giza-driver-ps-private.h giza-shared.h \
-	giza.h giza-itf.h $(am__append_3)
+	giza.h giza-itf.h $(am__append_3) $(am__append_4)
 libgiza_la_OBJCFLAGS = $(libgiza_la_CPPFLAGS) -fobjc-arc
 AM_LIBTOOLFLAGS = --tag=CC
-libgiza_la_CPPFLAGS = $(X11_CFLAGS) $(CAIRO_CFLAGS) $(FT_CFLAGS) $(FC_CFLAGS) $(OSXCOCOA_CFLAGS)
+libgiza_la_CPPFLAGS = $(X11_CFLAGS) $(CAIRO_CFLAGS) $(FT_CFLAGS) \
+	$(FC_CFLAGS) $(OSXCOCOA_CFLAGS) $(am__append_5)
 libcpgplot_la_CPPFLAGS = $(libgiza_la_CPPFLAGS)
 libgiza_la_LDFLAGS = -version-info $(LT_CURRENT):$(LT_REVISION):$(LT_AGE) \
-       -no-undefined $(X11_LIBS) $(CAIRO_LIBS) $(FT_LIBS) $(FC_LIBS) $(OSXCOCOA_LIBS)
+       -no-undefined $(X11_LIBS) $(CAIRO_LIBS) $(FT_LIBS) $(FC_LIBS) $(OSXCOCOA_LIBS) \
+       $(SCREEN_LIBS)
 
 libcpgplot_la_SOURCES = giza-cpgplot.c
 libcpgplot_la_LDFLAGS = $(libgiza_la_LDFLAGS) -lgiza
 libpgplot_la_SOURCES = giza-fortran.F90 giza-pgplot.f90
 libpgplot_la_LDFLAGS = $(libcpgplot_la_LDFLAGS)
 include_HEADERS = cpgplot.h giza.h giza-shared.h giza-version.h \
-	giza-fortran.F90 $(am__append_4)
+	giza-fortran.F90 $(am__append_6)
 pkgconfigdir = $(libdir)/pkgconfig
 pkgconfig_DATA = cpgplot.pc giza.pc pgplot.pc
 all: all-am
@@ -865,6 +882,8 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libgiza_la-giza-rectangle.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libgiza_la-giza-render.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libgiza_la-giza-save.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libgiza_la-giza-screen-connect.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libgiza_la-giza-screen-protocol.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libgiza_la-giza-set-font.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libgiza_la-giza-streamplot.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libgiza_la-giza-stroke.Plo@am__quote@ # am--include-marker
@@ -1520,6 +1539,20 @@ libgiza_la-giza-driver-osxcocoa-bridge.lo: giza-driver-osxcocoa-bridge.c
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_JOBSERVER@am__nodep@)$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libgiza_la_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -c -o libgiza_la-giza-driver-osxcocoa-bridge.lo `test -f 'giza-driver-osxcocoa-bridge.c' || echo '$(srcdir)/'`giza-driver-osxcocoa-bridge.c
 
+libgiza_la-giza-screen-protocol.lo: giza-screen-protocol.c
+@am__fastdepCC_TRUE@	$(AM_JOBSERVER)$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libgiza_la_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -MT libgiza_la-giza-screen-protocol.lo -MD -MP -MF $(DEPDIR)/libgiza_la-giza-screen-protocol.Tpo -c -o libgiza_la-giza-screen-protocol.lo `test -f 'giza-screen-protocol.c' || echo '$(srcdir)/'`giza-screen-protocol.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libgiza_la-giza-screen-protocol.Tpo $(DEPDIR)/libgiza_la-giza-screen-protocol.Plo
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_JOBSERVER)$(AM_V_CC)source='giza-screen-protocol.c' object='libgiza_la-giza-screen-protocol.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_JOBSERVER@am__nodep@)$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libgiza_la_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -c -o libgiza_la-giza-screen-protocol.lo `test -f 'giza-screen-protocol.c' || echo '$(srcdir)/'`giza-screen-protocol.c
+
+libgiza_la-giza-screen-connect.lo: giza-screen-connect.c
+@am__fastdepCC_TRUE@	$(AM_JOBSERVER)$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libgiza_la_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -MT libgiza_la-giza-screen-connect.lo -MD -MP -MF $(DEPDIR)/libgiza_la-giza-screen-connect.Tpo -c -o libgiza_la-giza-screen-connect.lo `test -f 'giza-screen-connect.c' || echo '$(srcdir)/'`giza-screen-connect.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libgiza_la-giza-screen-connect.Tpo $(DEPDIR)/libgiza_la-giza-screen-connect.Plo
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_JOBSERVER)$(AM_V_CC)source='giza-screen-connect.c' object='libgiza_la-giza-screen-connect.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_JOBSERVER@am__nodep@)$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libgiza_la_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -c -o libgiza_la-giza-screen-connect.lo `test -f 'giza-screen-connect.c' || echo '$(srcdir)/'`giza-screen-connect.c
+
 .f90.o:
 	$(AM_JOBSERVER)$(AM_V_FC)$(FCCOMPILE) -c -o $@ $<
 
@@ -1873,6 +1906,8 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-rectangle.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-render.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-save.Plo
+	-rm -f ./$(DEPDIR)/libgiza_la-giza-screen-connect.Plo
+	-rm -f ./$(DEPDIR)/libgiza_la-giza-screen-protocol.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-set-font.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-streamplot.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-stroke.Plo
@@ -2007,6 +2042,8 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-rectangle.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-render.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-save.Plo
+	-rm -f ./$(DEPDIR)/libgiza_la-giza-screen-connect.Plo
+	-rm -f ./$(DEPDIR)/libgiza_la-giza-screen-protocol.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-set-font.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-streamplot.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-stroke.Plo

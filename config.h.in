@@ -3,11 +3,17 @@
 /* Use PGPLOT's page style by default */
 #undef GIZA_PGPLOT_PAGES
 
+/* Define to 1 if you have the 'close_range' function. */
+#undef HAVE_CLOSE_RANGE
+
 /* Define to 1 if you have the <dlfcn.h> header file. */
 #undef HAVE_DLFCN_H
 
 /* Define to 1 if you have the 'flock' function. */
 #undef HAVE_FLOCK
+
+/* Define to 1 if you have the 'getpeereid' function. */
+#undef HAVE_GETPEEREID
 
 /* Define to 1 if you have the <inttypes.h> header file. */
 #undef HAVE_INTTYPES_H
@@ -70,3 +76,6 @@
 
 /* macOS native Cocoa window driver */
 #undef _GIZA_HAS_OSXCOCOA
+
+/* Windows of the program giza-window */
+#undef _GIZA_HAS_SCREEN

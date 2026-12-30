@@ -931,11 +931,15 @@ PKG_CONFIG = @PKG_CONFIG@
 PKG_CONFIG_LIBDIR = @PKG_CONFIG_LIBDIR@
 PKG_CONFIG_PATH = @PKG_CONFIG_PATH@
 RANLIB = @RANLIB@
+SCREEN_LIBS = @SCREEN_LIBS@
+SDL3_CFLAGS = @SDL3_CFLAGS@
+SDL3_LIBS = @SDL3_LIBS@
 SED = @SED@
 SET_MAKE = @SET_MAKE@
 SHELL = @SHELL@
 STRIP = @STRIP@
 VERSION = @VERSION@
+WINDOW_LIBS = @WINDOW_LIBS@
 X11_CFLAGS = @X11_CFLAGS@
 X11_LIBS = @X11_LIBS@
 abs_builddir = @abs_builddir@
@@ -1025,7 +1029,7 @@ auto_ctests = test-format-number test-giza-round test-glyph-fallback \
 	test-drawing-file test-cpgwedg test-image-levels \
 	test-array-places test-append test-spare-colours \
 	test-gray-text $(am__append_4)
-noinst_HEADERS = check.h
+noinst_HEADERS = check.h every-step.h
 
 # Tests that need an X display (use /xw or "?" which defaults to /xw)
 interactive_ctests = test-arrow test-box test-change-page test-circle \

@@ -639,6 +639,12 @@ ac_subst_vars='am__EXEEXT_FALSE
 am__EXEEXT_TRUE
 LTLIBOBJS
 LIBOBJS
+HAVE_SCREEN_FALSE
+HAVE_SCREEN_TRUE
+WINDOW_LIBS
+SCREEN_LIBS
+SDL3_LIBS
+SDL3_CFLAGS
 HAVE_OSXCOCOA_FALSE
 HAVE_OSXCOCOA_TRUE
 OSXCOCOA_LIBS
@@ -821,6 +827,7 @@ enable_libtool_lock
 with_x
 enable_cocoa
 enable_pgplot_pages
+with_window_program
 '
       ac_precious_vars='build_alias
 host_alias
@@ -845,7 +852,9 @@ X11_LIBS
 FT_CFLAGS
 FT_LIBS
 FC_CFLAGS
-FC_LIBS'
+FC_LIBS
+SDL3_CFLAGS
+SDL3_LIBS'
 
 
 # Initialize some variables set by options.
@@ -1508,6 +1517,9 @@ Optional Packages:
   --with-sysroot[=DIR]    Search for dependent libraries within DIR (or the
                           compiler's sysroot if not specified).
   --without-x             build without X11 and the /xw device
+  --with-window-program   build giza-window, which keeps windows open after
+                          the program that draws in them has ended (needs SDL
+                          3.2 or later)
 
 Some influential environment variables:
   CC          C compiler command
@@ -1537,6 +1549,8 @@ Some influential environment variables:
   FT_LIBS     linker flags for FT, overriding pkg-config
   FC_CFLAGS   C compiler flags for FC, overriding pkg-config
   FC_LIBS     linker flags for FC, overriding pkg-config
+  SDL3_CFLAGS C compiler flags for SDL3, overriding pkg-config
+  SDL3_LIBS   linker flags for SDL3, overriding pkg-config
 
 Use these variables to override the choices made by 'configure' or to help
 it to find libraries and programs with nonstandard names/locations.
@@ -1934,6 +1948,60 @@ fi
   as_fn_set_status $ac_retval
 
 } # ac_fn_fc_try_link
+
+# ac_fn_check_decl LINENO SYMBOL VAR INCLUDES EXTRA-OPTIONS FLAG-VAR
+# ------------------------------------------------------------------
+# Tests whether SYMBOL is declared in INCLUDES, setting cache variable VAR
+# accordingly. Pass EXTRA-OPTIONS to the compiler, using FLAG-VAR.
+ac_fn_check_decl ()
+{
+  as_lineno=${as_lineno-"$1"} as_lineno_stack=as_lineno_stack=$as_lineno_stack
+  as_decl_name=`echo $2|sed 's/ *(.*//'`
+  { printf '%s\n' "$as_me:${as_lineno-$LINENO}: checking whether $as_decl_name is declared" >&5
+printf %s "checking whether $as_decl_name is declared... " >&6; }
+if eval test \${$3+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e) as_decl_use=`echo $2|sed -e 's/(/((/' -e 's/)/) 0&/' -e 's/,/) 0& (/g'`
+  eval ac_save_FLAGS=\$$6
+  as_fn_append $6 " $5"
+  cat confdefs.h - <<_ACEOF >conftest.$ac_ext
+/* end confdefs.h.  */
+$4
+int
+main (void)
+{
+#ifndef $as_decl_name
+#ifdef __cplusplus
+  (void) $as_decl_use;
+#else
+  (void) $as_decl_name;
+#endif
+#endif
+
+  ;
+  return 0;
+}
+_ACEOF
+if ac_fn_c_try_compile "$LINENO"
+then :
+  eval "$3=yes"
+else case e in #(
+  e) eval "$3=no" ;;
+esac
+fi
+rm -f core conftest.err conftest.$ac_objext conftest.beam conftest.$ac_ext
+  eval $6=\$ac_save_FLAGS
+ ;;
+esac
+fi
+eval ac_res=\$$3
+	       { printf '%s\n' "$as_me:${as_lineno-$LINENO}: result: $ac_res" >&5
+printf '%s\n' "$ac_res" >&6; }
+  eval $as_lineno_stack; ${as_lineno_stack:+:} unset as_lineno
+
+} # ac_fn_check_decl
 ac_configure_args_raw=
 for ac_arg
 do
@@ -21858,7 +21926,422 @@ then :
 fi
 
 
-ac_config_files="$ac_config_files Makefile src/Makefile src/cpgplot.pc src/giza.pc src/pgplot.pc src/giza-version.h test/Makefile test/C/Makefile test/F90/Makefile"
+# --- windows that stay open, which belong to a program of their own ---
+SCREEN_LIBS=""
+WINDOW_LIBS=""
+
+# Check whether --with-window-program was given.
+if test ${with_window_program+y}
+then :
+  withval=$with_window_program;
+else case e in #(
+  e) with_window_program=no ;;
+esac
+fi
+
+{ printf '%s\n' "$as_me:${as_lineno-$LINENO}: checking for $CC options to detect undeclared functions" >&5
+printf %s "checking for $CC options to detect undeclared functions... " >&6; }
+if test ${ac_cv_c_undeclared_builtin_options+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e) ac_save_CFLAGS=$CFLAGS
+   ac_cv_c_undeclared_builtin_options='cannot detect'
+   for ac_arg in '' -fno-builtin; do
+     CFLAGS="$ac_save_CFLAGS $ac_arg"
+     # This test program should *not* compile successfully.
+     cat confdefs.h - <<_ACEOF >conftest.$ac_ext
+/* end confdefs.h.  */
+
+int
+main (void)
+{
+(void) strchr;
+  ;
+  return 0;
+}
+_ACEOF
+if ac_fn_c_try_compile "$LINENO"
+then :
+
+else case e in #(
+  e) # This test program should compile successfully.
+        # No library function is consistently available on
+        # freestanding implementations, so test against a dummy
+        # declaration.  Include always-available headers on the
+        # off chance that they somehow elicit warnings.
+        cat confdefs.h - <<_ACEOF >conftest.$ac_ext
+/* end confdefs.h.  */
+#include <float.h>
+#include <limits.h>
+#include <stdarg.h>
+#include <stddef.h>
+extern void ac_decl (int, char *);
+
+int
+main (void)
+{
+(void) ac_decl (0, (char *) 0);
+  (void) ac_decl;
+
+  ;
+  return 0;
+}
+_ACEOF
+if ac_fn_c_try_compile "$LINENO"
+then :
+  if test x"$ac_arg" = x
+then :
+  ac_cv_c_undeclared_builtin_options='none needed'
+else case e in #(
+  e) ac_cv_c_undeclared_builtin_options=$ac_arg ;;
+esac
+fi
+          break
+fi
+rm -f core conftest.err conftest.$ac_objext conftest.beam conftest.$ac_ext ;;
+esac
+fi
+rm -f core conftest.err conftest.$ac_objext conftest.beam conftest.$ac_ext
+    done
+    CFLAGS=$ac_save_CFLAGS
+   ;;
+esac
+fi
+{ printf '%s\n' "$as_me:${as_lineno-$LINENO}: result: $ac_cv_c_undeclared_builtin_options" >&5
+printf '%s\n' "$ac_cv_c_undeclared_builtin_options" >&6; }
+  case $ac_cv_c_undeclared_builtin_options in #(
+  'cannot detect') :
+    { { printf '%s\n' "$as_me:${as_lineno-$LINENO}: error: in '$ac_pwd':" >&5
+printf '%s\n' "$as_me: error: in '$ac_pwd':" >&2;}
+as_fn_error $? "cannot make $CC report undeclared builtins
+See 'config.log' for more details" "$LINENO" 5; } ;; #(
+  'none needed') :
+    ac_c_undeclared_builtin_options='' ;; #(
+  *) :
+    ac_c_undeclared_builtin_options=$ac_cv_c_undeclared_builtin_options ;;
+esac
+
+{ printf '%s\n' "$as_me:${as_lineno-$LINENO}: checking for $CC options to ignore future-version functions" >&5
+printf %s "checking for $CC options to ignore future-version functions... " >&6; }
+if test ${ac_cv_c_future_darwin_options+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e)       ac_compile_saved="$ac_compile"
+   ac_compile="$ac_compile -Werror=unguarded-availability-new"
+   cat confdefs.h - <<_ACEOF >conftest.$ac_ext
+/* end confdefs.h.  */
+#if ! (defined __APPLE__ && defined __MACH__)
+	   #error "-Werror=unguarded-availability-new not needed here"
+	  #endif
+
+int
+main (void)
+{
+
+  ;
+  return 0;
+}
+_ACEOF
+if ac_fn_c_try_compile "$LINENO"
+then :
+  ac_cv_c_future_darwin_options='-Werror=unguarded-availability-new'
+else case e in #(
+  e) ac_cv_c_future_darwin_options='none needed' ;;
+esac
+fi
+rm -f core conftest.err conftest.$ac_objext conftest.beam conftest.$ac_ext
+   ac_compile="$ac_compile_saved"
+   ;;
+esac
+fi
+{ printf '%s\n' "$as_me:${as_lineno-$LINENO}: result: $ac_cv_c_future_darwin_options" >&5
+printf '%s\n' "$ac_cv_c_future_darwin_options" >&6; }
+ case $ac_cv_c_future_darwin_options in #(
+  'none needed') :
+    ac_c_future_darwin_options='' ;; #(
+  *) :
+    ac_c_future_darwin_options=$ac_cv_c_future_darwin_options ;;
+esac
+
+if test "x$with_window_program" != "xno"
+then :
+
+
+pkg_failed=no
+{ printf '%s\n' "$as_me:${as_lineno-$LINENO}: checking for sdl3 >= 3.2.0" >&5
+printf %s "checking for sdl3 >= 3.2.0... " >&6; }
+
+if test -n "$SDL3_CFLAGS"; then
+    pkg_cv_SDL3_CFLAGS="$SDL3_CFLAGS"
+ elif test -n "$PKG_CONFIG"; then
+    if test -n "$PKG_CONFIG" && \
+    { { printf '%s\n' "$as_me:${as_lineno-$LINENO}: \$PKG_CONFIG --exists --print-errors \"sdl3 >= 3.2.0\""; } >&5
+  ($PKG_CONFIG --exists --print-errors "sdl3 >= 3.2.0") 2>&5
+  ac_status=$?
+  printf '%s\n' "$as_me:${as_lineno-$LINENO}: \$? = $ac_status" >&5
+  test $ac_status = 0; }; then
+  pkg_cv_SDL3_CFLAGS=`$PKG_CONFIG --cflags "sdl3 >= 3.2.0" 2>/dev/null`
+		      test "x$?" != "x0" && pkg_failed=yes
+else
+  pkg_failed=yes
+fi
+ else
+    pkg_failed=untried
+fi
+if test -n "$SDL3_LIBS"; then
+    pkg_cv_SDL3_LIBS="$SDL3_LIBS"
+ elif test -n "$PKG_CONFIG"; then
+    if test -n "$PKG_CONFIG" && \
+    { { printf '%s\n' "$as_me:${as_lineno-$LINENO}: \$PKG_CONFIG --exists --print-errors \"sdl3 >= 3.2.0\""; } >&5
+  ($PKG_CONFIG --exists --print-errors "sdl3 >= 3.2.0") 2>&5
+  ac_status=$?
+  printf '%s\n' "$as_me:${as_lineno-$LINENO}: \$? = $ac_status" >&5
+  test $ac_status = 0; }; then
+  pkg_cv_SDL3_LIBS=`$PKG_CONFIG --libs "sdl3 >= 3.2.0" 2>/dev/null`
+		      test "x$?" != "x0" && pkg_failed=yes
+else
+  pkg_failed=yes
+fi
+ else
+    pkg_failed=untried
+fi
+
+
+
+if test $pkg_failed = yes; then
+        { printf '%s\n' "$as_me:${as_lineno-$LINENO}: result: no" >&5
+printf '%s\n' "no" >&6; }
+
+if $PKG_CONFIG --atleast-pkgconfig-version 0.20; then
+        _pkg_short_errors_supported=yes
+else
+        _pkg_short_errors_supported=no
+fi
+        if test $_pkg_short_errors_supported = yes; then
+                SDL3_PKG_ERRORS=`$PKG_CONFIG --short-errors --print-errors --cflags --libs "sdl3 >= 3.2.0" 2>&1`
+        else
+                SDL3_PKG_ERRORS=`$PKG_CONFIG --print-errors --cflags --libs "sdl3 >= 3.2.0" 2>&1`
+        fi
+        # Put the nasty error message in config.log where it belongs
+        echo "$SDL3_PKG_ERRORS" >&5
+
+        as_fn_error $? "--with-window-program needs SDL 3.2 or later, which pkg-config did not find: $SDL3_PKG_ERRORS" "$LINENO" 5
+elif test $pkg_failed = untried; then
+        { printf '%s\n' "$as_me:${as_lineno-$LINENO}: result: no" >&5
+printf '%s\n' "no" >&6; }
+        as_fn_error $? "--with-window-program needs SDL 3.2 or later, which pkg-config did not find: $SDL3_PKG_ERRORS" "$LINENO" 5
+else
+        SDL3_CFLAGS=$pkg_cv_SDL3_CFLAGS
+        SDL3_LIBS=$pkg_cv_SDL3_LIBS
+        { printf '%s\n' "$as_me:${as_lineno-$LINENO}: result: yes" >&5
+printf '%s\n' "yes" >&6; }
+
+fi
+
+  # who is at the other end of a socket
+  ac_fn_c_check_func "$LINENO" "getpeereid" "ac_cv_func_getpeereid"
+if test "x$ac_cv_func_getpeereid" = xyes
+then :
+  printf '%s\n' "#define HAVE_GETPEEREID 1" >>confdefs.h
+
+fi
+
+  ac_fn_check_decl "$LINENO" "SO_PEERCRED" "ac_cv_have_decl_SO_PEERCRED" "#define _GNU_SOURCE
+#include <sys/socket.h>
+" "$ac_c_undeclared_builtin_options$ac_c_future_darwin_options" "CFLAGS"
+if test "x$ac_cv_have_decl_SO_PEERCRED" = xyes
+then :
+  have_peercred=yes
+else case e in #(
+  e) have_peercred=no ;;
+esac
+fi
+  if test "x$ac_cv_func_getpeereid$have_peercred" = "xnono"
+then :
+  as_fn_error $? "--with-window-program needs getpeereid or SO_PEERCRED, so that nobody else can draw in a window" "$LINENO" 5
+fi
+
+  ac_fn_c_check_func "$LINENO" "close_range" "ac_cv_func_close_range"
+if test "x$ac_cv_func_close_range" = xyes
+then :
+  printf '%s\n' "#define HAVE_CLOSE_RANGE 1" >>confdefs.h
+
+fi
+
+  giza_save_LIBS=$LIBS
+  LIBS=
+  { printf '%s\n' "$as_me:${as_lineno-$LINENO}: checking for library containing dladdr" >&5
+printf %s "checking for library containing dladdr... " >&6; }
+if test ${ac_cv_search_dladdr+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e) ac_func_search_save_LIBS=$LIBS
+cat confdefs.h - <<_ACEOF >conftest.$ac_ext
+/* end confdefs.h.  */
+
+/* Override any GCC internal prototype to avoid an error.
+   Use char because int might match the return type of a GCC
+   builtin and then its argument prototype would still apply.
+   The 'extern "C"' is for builds by C++ compilers;
+   although this is not generally supported in C code supporting it here
+   has little cost and some practical benefit (sr 110532).  */
+#ifdef __cplusplus
+extern "C"
+#endif
+char dladdr (void);
+int
+main (void)
+{
+return dladdr ();
+  ;
+  return 0;
+}
+_ACEOF
+for ac_lib in '' dl
+do
+  if test -z "$ac_lib"; then
+    ac_res="none required"
+  else
+    ac_res=-l$ac_lib
+    LIBS="-l$ac_lib  $ac_func_search_save_LIBS"
+  fi
+  if ac_fn_c_try_link "$LINENO"
+then :
+  ac_cv_search_dladdr=$ac_res
+fi
+rm -f core conftest.err conftest.$ac_objext conftest.beam \
+    conftest$ac_exeext
+  if test ${ac_cv_search_dladdr+y}
+then :
+  break
+fi
+done
+if test ${ac_cv_search_dladdr+y}
+then :
+
+else case e in #(
+  e) ac_cv_search_dladdr=no ;;
+esac
+fi
+rm conftest.$ac_ext
+LIBS=$ac_func_search_save_LIBS ;;
+esac
+fi
+{ printf '%s\n' "$as_me:${as_lineno-$LINENO}: result: $ac_cv_search_dladdr" >&5
+printf '%s\n' "$ac_cv_search_dladdr" >&6; }
+ac_res=$ac_cv_search_dladdr
+if test "$ac_res" != no
+then :
+  test "$ac_res" = "none required" || LIBS="$ac_res $LIBS"
+
+else case e in #(
+  e) as_fn_error $? "--with-window-program needs dladdr" "$LINENO" 5 ;;
+esac
+fi
+
+  SCREEN_LIBS=$LIBS
+  LIBS=
+  { printf '%s\n' "$as_me:${as_lineno-$LINENO}: checking for library containing pthread_create" >&5
+printf %s "checking for library containing pthread_create... " >&6; }
+if test ${ac_cv_search_pthread_create+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e) ac_func_search_save_LIBS=$LIBS
+cat confdefs.h - <<_ACEOF >conftest.$ac_ext
+/* end confdefs.h.  */
+
+/* Override any GCC internal prototype to avoid an error.
+   Use char because int might match the return type of a GCC
+   builtin and then its argument prototype would still apply.
+   The 'extern "C"' is for builds by C++ compilers;
+   although this is not generally supported in C code supporting it here
+   has little cost and some practical benefit (sr 110532).  */
+#ifdef __cplusplus
+extern "C"
+#endif
+char pthread_create (void);
+int
+main (void)
+{
+return pthread_create ();
+  ;
+  return 0;
+}
+_ACEOF
+for ac_lib in '' pthread
+do
+  if test -z "$ac_lib"; then
+    ac_res="none required"
+  else
+    ac_res=-l$ac_lib
+    LIBS="-l$ac_lib  $ac_func_search_save_LIBS"
+  fi
+  if ac_fn_c_try_link "$LINENO"
+then :
+  ac_cv_search_pthread_create=$ac_res
+fi
+rm -f core conftest.err conftest.$ac_objext conftest.beam \
+    conftest$ac_exeext
+  if test ${ac_cv_search_pthread_create+y}
+then :
+  break
+fi
+done
+if test ${ac_cv_search_pthread_create+y}
+then :
+
+else case e in #(
+  e) ac_cv_search_pthread_create=no ;;
+esac
+fi
+rm conftest.$ac_ext
+LIBS=$ac_func_search_save_LIBS ;;
+esac
+fi
+{ printf '%s\n' "$as_me:${as_lineno-$LINENO}: result: $ac_cv_search_pthread_create" >&5
+printf '%s\n' "$ac_cv_search_pthread_create" >&6; }
+ac_res=$ac_cv_search_pthread_create
+if test "$ac_res" != no
+then :
+  test "$ac_res" = "none required" || LIBS="$ac_res $LIBS"
+
+else case e in #(
+  e) as_fn_error $? "--with-window-program needs pthread_create" "$LINENO" 5 ;;
+esac
+fi
+
+  WINDOW_LIBS=$LIBS
+  LIBS=$giza_save_LIBS
+  case "$host_os" in
+    darwin*) WINDOW_LIBS="$WINDOW_LIBS -lobjc" ;;
+  esac
+
+printf '%s\n' "#define _GIZA_HAS_SCREEN 1" >>confdefs.h
+
+  HAVE_SCREEN=yes
+
+else case e in #(
+  e)
+  HAVE_SCREEN=no
+ ;;
+esac
+fi
+
+
+ if test "x$HAVE_SCREEN" = "xyes"; then
+  HAVE_SCREEN_TRUE=
+  HAVE_SCREEN_FALSE='#'
+else
+  HAVE_SCREEN_TRUE='#'
+  HAVE_SCREEN_FALSE=
+fi
+
+
+ac_config_files="$ac_config_files Makefile src/Makefile src/cpgplot.pc src/giza.pc src/pgplot.pc src/giza-version.h test/Makefile test/C/Makefile test/F90/Makefile window/Makefile test/window/Makefile"
 
 { printf '%s\n' "$as_me:${as_lineno-$LINENO}: ====== Compilation flags being used ======" >&5
 printf '%s\n' "$as_me: ====== Compilation flags being used ======" >&6;}
@@ -21886,6 +22369,10 @@ printf '%s\n' "$as_me: FC_LIBS = $FC_LIBS" >&6;}
 printf '%s\n' "$as_me: OSXCOCOA_CFLAGS = $OSXCOCOA_CFLAGS" >&6;}
 { printf '%s\n' "$as_me:${as_lineno-$LINENO}: OSXCOCOA_LIBS = $OSXCOCOA_LIBS" >&5
 printf '%s\n' "$as_me: OSXCOCOA_LIBS = $OSXCOCOA_LIBS" >&6;}
+{ printf '%s\n' "$as_me:${as_lineno-$LINENO}: SDL3_CFLAGS = $SDL3_CFLAGS" >&5
+printf '%s\n' "$as_me: SDL3_CFLAGS = $SDL3_CFLAGS" >&6;}
+{ printf '%s\n' "$as_me:${as_lineno-$LINENO}: SDL3_LIBS = $SDL3_LIBS" >&5
+printf '%s\n' "$as_me: SDL3_LIBS = $SDL3_LIBS" >&6;}
 { printf '%s\n' "$as_me:${as_lineno-$LINENO}: PKG_CONFIG_PATH = $PKG_CONFIG_PATH" >&5
 printf '%s\n' "$as_me: PKG_CONFIG_PATH = $PKG_CONFIG_PATH" >&6;}
 { printf '%s\n' "$as_me:${as_lineno-$LINENO}: ================================" >&5
@@ -22025,6 +22512,10 @@ Usually this means the macro was only invoked conditionally." "$LINENO" 5
 fi
 if test -z "${HAVE_OSXCOCOA_TRUE}" && test -z "${HAVE_OSXCOCOA_FALSE}"; then
   as_fn_error $? "conditional \"HAVE_OSXCOCOA\" was never defined.
+Usually this means the macro was only invoked conditionally." "$LINENO" 5
+fi
+if test -z "${HAVE_SCREEN_TRUE}" && test -z "${HAVE_SCREEN_FALSE}"; then
+  as_fn_error $? "conditional \"HAVE_SCREEN\" was never defined.
 Usually this means the macro was only invoked conditionally." "$LINENO" 5
 fi
 
@@ -23094,6 +23585,8 @@ do
     "test/Makefile") CONFIG_FILES="$CONFIG_FILES test/Makefile" ;;
     "test/C/Makefile") CONFIG_FILES="$CONFIG_FILES test/C/Makefile" ;;
     "test/F90/Makefile") CONFIG_FILES="$CONFIG_FILES test/F90/Makefile" ;;
+    "window/Makefile") CONFIG_FILES="$CONFIG_FILES window/Makefile" ;;
+    "test/window/Makefile") CONFIG_FILES="$CONFIG_FILES test/window/Makefile" ;;
 
   *) as_fn_error $? "invalid argument: '$ac_config_target'" "$LINENO" 5;;
   esac
