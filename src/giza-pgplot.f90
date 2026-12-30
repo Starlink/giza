@@ -862,14 +862,25 @@ end subroutine PGHI2D
 ! Status: IMPLEMENTED
 !------------------------------------------------------------------------
 subroutine PGHIST(N, DATA, DATMIN, DATMAX, NBIN, PGFLAG)
- use giza, only:giza_histogram
+ use, intrinsic :: iso_c_binding, only:c_int,c_float
  implicit none
  integer, intent(in) :: N
  real,    intent(in) :: DATA(*)
  real,    intent(in) :: DATMIN, DATMAX
  integer, intent(in) :: NBIN, PGFLAG
 
- call giza_histogram(N,DATA,DATMIN,DATMAX,NBIN,PGFLAG)
+ interface
+    subroutine draw_histogram(n,dat,min,max,nbin,flag) &
+       bind(C, name="_giza_draw_pgplot_histogram")
+      import
+      integer(kind=c_int), intent(in), value :: n,nbin,flag
+      real(kind=c_float), intent(in) :: dat(*)
+      real(kind=c_float), intent(in), value :: min,max
+    end subroutine draw_histogram
+ end interface
+
+ call draw_histogram(int(N,kind=c_int),DATA,real(DATMIN,kind=c_float),&
+                     real(DATMAX,kind=c_float),int(NBIN,kind=c_int),int(PGFLAG,kind=c_int))
 
 end subroutine PGHIST
 

@@ -624,7 +624,7 @@ void cpghi2d(const float *data, int nxv, int nyv, int ix1, \
 void cpghist(int n, const float *data, float datmin, float datmax, \
  int nbin, int pgflag)
 {
-  giza_histogram_float(n,data,datmin,datmax,nbin,pgflag);
+  _giza_draw_pgplot_histogram(n,data,datmin,datmax,nbin,pgflag);
 }
 
 /***************************************************************

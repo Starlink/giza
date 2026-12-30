@@ -251,6 +251,8 @@ int _giza_read_pgplot_band (int mode, int posn, float xref, float yref, float *x
 void _giza_set_pgplot_line_width (int lw);
 void _giza_set_fortran_line_width (int lw);
 void _giza_get_fortran_line_width (int *lw);
+void _giza_draw_pgplot_histogram (int n, const float *dat, float min, float max, int nbin,
+                                  int flag); /* PGHIST */
 void _giza_draw_bin_tops (int n, const float *x, const float *dat, int centre); /* PGBIN */
 void _giza_erase_page (void); /* PGERAS */
 int _giza_is_in_array (int sizex, int sizey, int i2, int j2); /* PGIMAG and PGGRAY */

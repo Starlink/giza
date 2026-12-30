@@ -198,6 +198,21 @@ giza_histogram_float (int n, const float *dat, float min, float max, int nbin, i
 }
 
 /**
+ * PGHIST. pghist.f also refuses more than 200 bins, for which it has no room.
+ */
+void
+_giza_draw_pgplot_histogram (int n, const float *dat, float min, float max, int nbin, int flag)
+{
+  if (n < 1 || max <= min || nbin < 1)
+    {
+      _giza_warning ("PGHIST", "Invalid arguments, no histogram drawn");
+      return;
+    }
+
+  giza_histogram_float (n, dat, min, max, nbin, flag);
+}
+
+/**
  * Device: giza_histogram_binned
  *
  * Synopsis: Plot a histogram of already binned data. Each bin is a rectangle from zero
