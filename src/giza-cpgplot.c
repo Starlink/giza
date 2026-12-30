@@ -549,70 +549,23 @@ void cpggray(const float *a, int idim, int jdim, int i1, int i2, \
  * cpghi2d -- cross-sections through a 2D data array
  * Status: IMPLEMENTED
  *
- * Draws cross-sections through a 2D array as a waterfall plot
- * with hidden-line removal using a horizon algorithm.
+ * Draws cross-sections through a 2D array, one above the other, without
+ * the parts that are behind others
  *
  * data(nxv,nyv) - the data array
  * ix1..ix2      - range of x indices to plot (1-based)
- * iy1..iy2      - range of y (row) indices to plot (1-based)
- * x(ix1:ix2)    - x-coordinates for columns
- * ioff          - horizontal offset in x-array units per row
+ * iy1..iy2      - range of y (row) indices to plot (1-based), up or down
+ * x(ix2-ix1+1)  - x-coordinates for these columns
+ * ioff          - horizontal offset in columns per row
  * bias          - vertical offset per row
- * center        - if true, center rows on the x range
- * ylims(ix1:ix2)- work array (used as upper horizon)
+ * center        - if true, x is the center of a bin, or else its left edge
+ * ylims(ix2-ix1+1) - work array (used as upper horizon)
  ***************************************************************/
 void cpghi2d(const float *data, int nxv, int nyv, int ix1, \
  int ix2, int iy1, int iy2, const float *x, int ioff, float bias, \
  Logical center, float *ylims)
 {
-  int nx = ix2 - ix1 + 1;
-  if (nx < 1 || nyv < 1 || iy1 > iy2)
-    return;
-  /* nyv is the number of rows in the Fortran array. */
-  if (iy2 > nyv)
-    iy2 = nyv;
-
-  /* Initialize the horizon (ylims) to a very low value */
-  int i, iy;
-  for (i = 0; i < nx; i++) {
-    ylims[i] = -1.0e30f;
-  }
-
-  /* Process rows from iy1 to iy2 (1-based pgplot indices) */
-  for (iy = iy1; iy <= iy2; iy++) {
-    float yoff = bias * (float)(iy - iy1);
-    float xoff = 0.0f;
-
-    if (center) {
-      /* Center offset: shift x by half the total ioff range */
-      xoff = (float)ioff * (float)(iy - iy1) * 0.5f;
-    } else {
-      xoff = (float)ioff * (float)(iy - iy1);
-    }
-
-    /* Draw cross-section for this row, clipping against horizon */
-    int started = 0;
-    for (i = ix1; i <= ix2; i++) {
-      /* pgplot uses 1-based Fortran indexing: data(i,iy) = data[(iy-1)*nxv + (i-1)] */
-      float val = data[(iy - 1) * nxv + (i - 1)] + yoff;
-      float xi = x[i - 1] + xoff;
-      int hi = i - ix1; /* index into ylims/horizon */
-
-      if (val > ylims[hi]) {
-        /* Point is above horizon — visible */
-        if (!started) {
-          cpgmove(xi, val);
-          started = 1;
-        } else {
-          cpgdraw(xi, val);
-        }
-        ylims[hi] = val;
-      } else {
-        /* Below horizon — hidden */
-        started = 0;
-      }
-    }
-  }
+  _giza_draw_cross_sections(data,nxv,nyv,ix1,ix2,iy1,iy2,x,ioff,bias,center,ylims);
 }
 
 /***************************************************************

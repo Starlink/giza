@@ -443,3 +443,132 @@ _giza_draw_bin_tops (int n, const float *x, const float *dat, int centre)
   _giza_set_trans (oldTrans);
   giza_flush_device ();
 }
+
+/* As pghis1.f: the place where a bin starts, or the one before it ends. The bins are counted
+ * from 0, and there can be some on both sides of those of the array, as wide as the outer
+ * ones. */
+static float
+_giza_find_edge (int n, const float *x, int centre, int bin)
+{
+  if (centre)
+    {
+      if (bin > 0 && bin < n)
+        return (x[bin - 1] + x[bin]) * 0.5f;
+      if (bin <= 0)
+        return x[0] - 0.5f * (x[1] - x[0]) * (float) (1 - 2 * bin);
+      return x[n - 1] + 0.5f * (x[n - 1] - x[n - 2]) * (float) ((bin - n) * 2 + 1);
+    }
+
+  if (bin >= 0 && bin < n)
+    return x[bin];
+  if (bin < 0)
+    return x[0] + (x[1] - x[0]) * (float) bin;
+  return x[n - 1] + (x[n - 1] - x[n - 2]) * (float) (bin - n + 1);
+}
+
+/**
+ * PGHI2D: draws rows of an array as histograms, one above the other, without the parts of a
+ * row that are behind those before it. The numbers are floats, as in pghi2d.f, since tops that
+ * are kept in ylims are compared with others of the same height.
+ *
+ * Input:
+ *  -data     :- the array, which has nyv rows of nxv values
+ *  -ix1, ix2 :- the first and the last column, counted from 1
+ *  -iy1, iy2 :- the first and the last row, counted from 1, in either order
+ *  -x        :- the places of the columns from ix1 to ix2, which have to go up
+ *  -ioff     :- the number of columns by which each row is moved to the right of the one before
+ *  -bias     :- the distance by which each row is above the one before
+ *  -centre   :- if true the columns are at the centers of the bins, and otherwise at their
+ *               left edges
+ *
+ * Output:
+ *  -ylims    :- the tops that hide the next row. It has room for a value of each column
+ */
+void
+_giza_draw_cross_sections (const float *data, int nxv, int nyv, int ix1, int ix2, int iy1,
+                           int iy2, const float *x, int ioff, float bias, int centre,
+                           float *ylims)
+{
+  const int n = ix2 - ix1 + 1, step = iy1 > iy2 ? -1 : 1;
+  double left, right, lower, upper;
+  float bottom, base = 0.f;
+  int i, iy, oldTrans, shift = 0;
+
+  if (ix1 > ix2)
+    return;
+  if (!_giza_check_device_ready ("PGHI2D"))
+    return;
+  if (ix1 < 1 || ix2 > nxv || MIN (iy1, iy2) < 1 || MAX (iy1, iy2) > nyv)
+    {
+      _giza_warning ("PGHI2D", "Invalid index range, nothing is drawn");
+      return;
+    }
+  /* one bin has no width */
+  if (n < 2)
+    return;
+
+  giza_get_window (&left, &right, &lower, &upper);
+  bottom = (float) lower;
+  for (i = 0; i < n; i++)
+    ylims[i] = bottom;
+
+  oldTrans = _giza_get_trans ();
+  _giza_set_trans (GIZA_TRANS_WORLD);
+
+  for (iy = iy1; step > 0 ? iy <= iy2 : iy >= iy2; iy += step)
+    {
+      const float *row = data + (size_t) nxv * (size_t) (iy - 1) + (ix1 - 1);
+      float xwas = _giza_find_edge (n, x, centre, shift), xnow = xwas;
+      float ywas = base, limit_was = base, limit = base;
+      int first = 1, is_down = 0;
+
+      for (i = 0; i < n; i++)
+        {
+          const float y = row[i] + base;
+          float from, to;
+          int has_top, has_side;
+
+          xnow = _giza_find_edge (n, x, centre, i + shift + 1);
+          limit = ylims[i];
+          from = ywas > limit_was ? ywas : limit;
+          has_top = y > limit;
+          has_side = has_top || ywas > limit_was;
+          to = has_top ? y : limit;
+          if (has_top)
+            ylims[i] = y;
+
+          if (has_side)
+            {
+              /* the side of the first bin that is seen is left out */
+              if (!is_down)
+                cairo_move_to (Dev[id].context, xwas, first ? MAX (to, base) : from);
+              first = 0;
+              cairo_line_to (Dev[id].context, xwas, to);
+              if (has_top)
+                cairo_line_to (Dev[id].context, xnow, y);
+            }
+
+          is_down = has_top;
+          limit_was = limit;
+          ywas = y;
+          xwas = xnow;
+        }
+      if (is_down)
+        cairo_line_to (Dev[id].context, xnow, MAX (limit, base));
+      _giza_put_pen_at_end_of_path ();
+      _giza_stroke ();
+
+      /* the tops as the next row, which is moved, meets them */
+      if (ioff > 0)
+        for (i = 0; i < n; i++)
+          ylims[i] = i < n - ioff ? ylims[i + ioff] : bottom;
+      else if (ioff < 0)
+        for (i = n - 1; i >= 0; i--)
+          ylims[i] = i >= -ioff ? ylims[i + ioff] : bottom;
+      base += bias;
+      shift += ioff;
+    }
+
+  _giza_set_trans (oldTrans);
+  giza_flush_device ();
+}

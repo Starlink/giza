@@ -805,7 +805,7 @@ end subroutine PGGRAY
 ! Status: IMPLEMENTED
 !------------------------------------------------------------------------
 subroutine PGHI2D (DATA, NXV, NYV, IX1, IX2, IY1, IY2, X, IOFF, BIAS, CENTER, YLIMS)
- use giza, only:giza_move,giza_draw
+ use, intrinsic :: iso_c_binding, only:c_float,c_int
  implicit none
  integer, intent(in)    :: NXV, NYV, IX1, IX2, IY1, IY2
  real,    intent(in)    :: DATA(NXV,NYV)
@@ -815,45 +815,18 @@ subroutine PGHI2D (DATA, NXV, NYV, IX1, IX2, IY1, IY2, X, IOFF, BIAS, CENTER, YL
  logical, intent(in)    :: CENTER
  real,    intent(inout) :: YLIMS(*)
 
- integer :: NX, I, IY, HI
- real    :: YOFF, XOFF, VAL, XI
- logical :: STARTED
+ interface
+    subroutine draw_cross_sections(data,nxv,nyv,ix1,ix2,iy1,iy2,x,ioff,bias,centre,ylims) &
+       bind(C, name="_giza_draw_cross_sections")
+      import
+      real(kind=c_float), intent(in) :: data(*),x(*)
+      integer(kind=c_int), intent(in), value :: nxv,nyv,ix1,ix2,iy1,iy2,ioff,centre
+      real(kind=c_float), intent(in), value :: bias
+      real(kind=c_float), intent(inout) :: ylims(*)
+    end subroutine draw_cross_sections
+ end interface
 
- NX = IX2 - IX1 + 1
- if (NX < 1 .or. IY1 > IY2) return
-
- ! Initialize horizon
- do I = 1, NX
-    YLIMS(I) = -1.0E30
- enddo
-
- do IY = IY1, IY2
-    YOFF = BIAS * real(IY - IY1)
-    if (CENTER) then
-       XOFF = real(IOFF) * real(IY - IY1) * 0.5
-    else
-       XOFF = real(IOFF) * real(IY - IY1)
-    endif
-
-    STARTED = .false.
-    do I = IX1, IX2
-       VAL = DATA(I, IY) + YOFF
-       XI = X(I) + XOFF
-       HI = I - IX1 + 1
-
-       if (VAL > YLIMS(HI)) then
-          if (.not. STARTED) then
-             call giza_move(XI, VAL)
-             STARTED = .true.
-          else
-             call giza_draw(XI, VAL)
-          endif
-          YLIMS(HI) = VAL
-       else
-          STARTED = .false.
-       endif
-    enddo
- enddo
+ call draw_cross_sections(DATA,NXV,NYV,IX1,IX2,IY1,IY2,X,IOFF,BIAS,merge(1,0,CENTER),YLIMS)
 
 end subroutine PGHI2D
 

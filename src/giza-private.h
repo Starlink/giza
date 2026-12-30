@@ -254,6 +254,9 @@ void _giza_get_fortran_line_width (int *lw);
 void _giza_draw_pgplot_histogram (int n, const float *dat, float min, float max, int nbin,
                                   int flag); /* PGHIST */
 void _giza_draw_bin_tops (int n, const float *x, const float *dat, int centre); /* PGBIN */
+void _giza_draw_cross_sections (const float *data, int nxv, int nyv, int ix1, int ix2, int iy1,
+                                int iy2, const float *x, int ioff, float bias, int centre,
+                                float *ylims); /* PGHI2D */
 void _giza_draw_pgplot_pixels (const int *ia, int idim, int jdim, int i1, int i2, int j1,
                                int j2, float x1, float x2, float y1, float y2); /* PGPIXL */
 void _giza_erase_page (void); /* PGERAS */
