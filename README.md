@@ -82,6 +82,7 @@ If the rest takes too much memory, the older half becomes an image, which is not
 `giza-window` ends when no window has been open for an hour, and no program has been connected.
 If it was started in a session of `ssh` this is a minute, as `ssh -X` and `ssh -Y` wait at the end of the session for all programs that use its display.
 The session waits for a window that is open too, and `giza-window stop` closes all windows and ends at once.
+In a session of `ssh` a program waits up to 60 seconds until `giza-window` is ready, in place of 10, as a display on another machine can be slow.
 These commands are for its user:
 ```
 giza-window make NAME --size 780x512 --position 100,100 --title TITLE --background white --foreground '#336699' --iconic

@@ -68,11 +68,13 @@
 /* The longest path of the program that is looked for */
 #define MAX_PATH 1024
 
-/* Seconds that a program has to answer the first message, and to get ready after its start,
- * and the time to wait for another one that is starting it. */
+/* Seconds that a program has to answer the first message, and to get ready after its start, which
+ * takes longer in a session of ssh: there it can have a display on another machine, which it waits
+ * for more than a hundred times. Another program that is starting it gets some seconds more. */
 #define ANSWER_SECONDS 10.
 #define START_SECONDS 10.
-#define LOCK_SECONDS 15.
+#define REMOTE_START_SECONDS 60.
+#define MORE_LOCK_SECONDS 5.
 
 /* Nanoseconds between two attempts to get something */
 #define PAUSE 10000000
@@ -481,12 +483,19 @@ _giza_become_program (const char *program, int out, int end)
   _exit (1);
 }
 
+/* The seconds that the window program has to get ready */
+static double
+_giza_start_seconds (void)
+{
+  return _giza_environment ("SSH_CONNECTION") ? REMOTE_START_SECONDS : START_SECONDS;
+}
+
 /* Reads what the window program says until it is ready or closes the pipe, and returns the
  * number of bytes, or -1 if the time is over */
 static int
 _giza_read_report (int fd, char *report, size_t size)
 {
-  const double until = _giza_seconds () + START_SECONDS;
+  const double until = _giza_seconds () + _giza_start_seconds ();
   size_t length = 0;
   ssize_t n = 1;
 
@@ -514,7 +523,7 @@ _giza_wait_until_ready (int fd, const char *program)
 
   if (length < 0)
     return _giza_fail_with ("The window program %s was not ready after %g s", program,
-                            START_SECONDS);
+                            _giza_start_seconds ());
   report[length] = '\0';
   if (report[0] == GIZA_SCREEN_IS_READY)
     return 0;
@@ -748,7 +757,8 @@ _giza_greet (const char *path, int how)
 static int
 _giza_start_and_greet (const char *path)
 {
-  const int lock = _giza_screen_lock (path, GIZA_SCREEN_START, LOCK_SECONDS);
+  const int lock = _giza_screen_lock (path, GIZA_SCREEN_START,
+                                      _giza_start_seconds () + MORE_LOCK_SECONDS);
   int fd;
 
   if (lock < 0)

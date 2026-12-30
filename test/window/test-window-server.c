@@ -237,6 +237,34 @@ draw_on (const char *name)
   return status != GIZA_SOCKET_ENDED;
 }
 
+/* The seconds until a slow window program begins: more than it usually has to get ready, and less
+ * than in a session of ssh */
+#define SLOW_SECONDS "11"
+
+/* Starts a slow window program, as with a display on another machine, in a directory for it and with a
+ * value of SSH_CONNECTION. Says how that goes. */
+static int
+start_slowly (const char *path, const char *connection)
+{
+  char program[200];
+  FILE *file;
+  int fd;
+
+  snprintf (program, sizeof (program), "%s/slow-program", path);
+  file = mkdir (path, 0700) == 0 ? fopen (program, "w") : NULL;
+  if (!file)
+    return 1;
+  fprintf (file, "#!/bin/sh\nsleep " SLOW_SECONDS "\nexec '%s' \"$@\"\n", WINDOW_PROGRAM);
+  fclose (file);
+  chmod (program, 0700);
+  setenv ("GIZA_WINDOW_DIR", path, 1);
+  setenv ("GIZA_WINDOW_PROGRAM", program, 1);
+  setenv ("SSH_CONNECTION", connection, 1);
+  fd = _giza_screen_connect (NULL, GIZA_SCREEN_MAY_START);
+  printf ("%s\n", fd < 0 ? _giza_screen_error () : "started");
+  return fd >= 0 && _giza_screen_ask (fd, GIZA_MESSAGE_STOP, NULL, GIZA_MESSAGE_DONE, NULL) != 0;
+}
+
 /* What this program does when a check has started it */
 static int
 be_another_program (char **arguments, int n)
@@ -259,6 +287,8 @@ be_another_program (char **arguments, int n)
     return draw_on (arguments[1]);
   if (strcmp (arguments[0], "hold") == 0 && n == 2)
     return hold (arguments[1]);
+  if (strcmp (arguments[0], "slow") == 0 && n == 3)
+    return start_slowly (arguments[1], arguments[2]);
   return 2;
 }
 
@@ -1367,6 +1397,48 @@ check_commands (void)
   stop_program ();
 }
 
+/* Programs that wait for a slow window program, on this machine and in a session of ssh */
+static pid_t slow_ones[2];
+static char slow_directories[2][sizeof (directory) + 10];
+
+/* Starts them beside the other checks, as they need some time */
+static void
+begin_slow (void)
+{
+  static const char *const connections[] = { "", "192.0.2.1 50000 192.0.2.2 22" };
+  char output[100];
+  int i;
+
+  for (i = 0; i < 2; i++)
+    {
+      snprintf (slow_directories[i], sizeof (slow_directories[i]), "%s/slow%d", directory, i);
+      snprintf (output, sizeof (output), "%s-says", slow_directories[i]);
+      slow_ones[i] = start (self, (const char *const[]) { "slow", slow_directories[i],
+                                                          connections[i], NULL }, output);
+    }
+}
+
+/* A display on another machine can take longer to answer, so that there is more time for it */
+static void
+end_slow (void)
+{
+  char output[100], *text;
+  int i;
+
+  for (i = 0; i < 2; i++)
+    {
+      CHECK (wait_for (slow_ones[i]) == 0);
+      snprintf (output, sizeof (output), "%s-says", slow_directories[i]);
+      text = slurp (output);
+      if (!text || !strstr (text, i == 0 ? "was not ready after 10 s\n" : "started\n"))
+        {
+          fprintf (stderr, "with a slow window program: %s", text ? text : "nothing\n");
+          failures++;
+        }
+      free (text);
+    }
+}
+
 /* The window program of a session of ssh, and when its last window was closed */
 static pid_t remote_program;
 static double remote_time;
@@ -1848,6 +1920,7 @@ main (int argc, char *argv[])
 
   set_up ();
   begin_remote ();
+  begin_slow ();
   check_first ();
   check_nothing ();
   check_clear ();
@@ -1880,6 +1953,7 @@ main (int argc, char *argv[])
   check_refused ();
   check_full_screen ();
   check_hidden ();
+  end_slow ();
   end_remote ();
   clean_up ();
   return failures;
