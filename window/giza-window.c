@@ -858,6 +858,7 @@ serve (void)
           const int is_busy = _giza_server_work (server, 0);
           const Sint32 lift = lift_left_window (), pause = _giza_server_pause (server);
 
+          _giza_macos_stay_awake (_giza_server_is_used (server));
           if (!is_busy)
             wait_for_something (lift < 0 || (pause >= 0 && pause < lift) ? pause : lift);
           handle_events ();

@@ -20,6 +20,7 @@
 #include "giza-window-macos.h"
 #include <objc/message.h>
 #include <objc/runtime.h>
+#include <stdint.h>
 #include <sys/types.h>
 #include <unistd.h>
 
@@ -29,6 +30,9 @@
 
 /* NSWindowAnimationBehaviorNone */
 #define NO_ANIMATION 2
+
+/* NSActivityUserInitiatedAllowingIdleSystemSleep */
+#define USED_BY_USER UINT64_C (0x00EFFFFF)
 
 static id application;            /* the NSApplication, if SDL uses the screen */
 static id front;                  /* the NSRunningApplication that had the keyboard, or nil */
@@ -44,10 +48,20 @@ static int is_on_its_way;         /* the keyboard went there, no other program t
  *
  *************************************************************/
 
+/* The function that sends all messages. It has to be called as one of the type of the method, which
+ * is not its own. A compiler does not take that for a mistake if it comes from here. */
+typedef void (*sender_t) (void);
+
+static sender_t
+sender (void)
+{
+  return (sender_t) objc_msgSend;
+}
+
 static id
 get (id object, const char *message)
 {
-  return ((id (*) (id, SEL)) objc_msgSend) (object, sel_registerName (message));
+  return ((id (*) (id, SEL)) sender ()) (object, sel_registerName (message));
 }
 
 static id
@@ -59,27 +73,26 @@ get_of_class (const char *name, const char *message)
 static void
 tell (id object, const char *message)
 {
-  ((void (*) (id, SEL)) objc_msgSend) (object, sel_registerName (message));
+  ((void (*) (id, SEL)) sender ()) (object, sel_registerName (message));
 }
 
 static void
 tell_with (id object, const char *message, id argument)
 {
-  ((void (*) (id, SEL, id)) objc_msgSend) (object, sel_registerName (message), argument);
+  ((void (*) (id, SEL, id)) sender ()) (object, sel_registerName (message), argument);
 }
 
 static int
 is_true (id object, const char *message)
 {
-  return ((BOOL (*) (id, SEL)) objc_msgSend) (object, sel_registerName (message)) != NO;
+  return ((BOOL (*) (id, SEL)) sender ()) (object, sel_registerName (message)) != NO;
 }
 
 static int
 has (id object, const char *message)
 {
-  return ((BOOL (*) (id, SEL, SEL)) objc_msgSend) (object,
-                                                   sel_registerName ("respondsToSelector:"),
-                                                   sel_registerName (message)) != NO;
+  return ((BOOL (*) (id, SEL, SEL)) sender ())
+    (object, sel_registerName ("respondsToSelector:"), sel_registerName (message)) != NO;
 }
 
 /* Objects that others return are freed when this is told to "drain" */
@@ -92,7 +105,7 @@ start_pool (void)
 static pid_t
 process_of (id program)
 {
-  return ((pid_t (*) (id, SEL)) objc_msgSend) (program, sel_registerName ("processIdentifier"));
+  return ((pid_t (*) (id, SEL)) sender ()) (program, sel_registerName ("processIdentifier"));
 }
 
 /* The NSRunningApplication that has the keyboard, or nil */
@@ -106,7 +119,7 @@ get_front (void)
 static id
 get_program (pid_t process)
 {
-  return ((id (*) (id, SEL, pid_t)) objc_msgSend)
+  return ((id (*) (id, SEL, pid_t)) sender ())
     ((id) objc_getClass ("NSRunningApplication"),
      sel_registerName ("runningApplicationWithProcessIdentifier:"), process);
 }
@@ -131,10 +144,9 @@ forget_front (void)
 void
 _giza_macos_set_policy (void)
 {
-  ((BOOL (*) (id, SEL, long)) objc_msgSend) (get_of_class ("NSApplication",
-                                                           "sharedApplication"),
-                                             sel_registerName ("setActivationPolicy:"),
-                                             ACTIVATION_POLICY);
+  ((BOOL (*) (id, SEL, long)) sender ())
+    (get_of_class ("NSApplication", "sharedApplication"),
+     sel_registerName ("setActivationPolicy:"), ACTIVATION_POLICY);
 }
 
 /**
@@ -175,9 +187,8 @@ void
 _giza_macos_do_not_fade (void *window)
 {
   if (application && window)
-    ((void (*) (id, SEL, long)) objc_msgSend) ((id) window,
-                                               sel_registerName ("setAnimationBehavior:"),
-                                               NO_ANIMATION);
+    ((void (*) (id, SEL, long)) sender ())
+      ((id) window, sel_registerName ("setAnimationBehavior:"), NO_ANIMATION);
 }
 
 /**
@@ -227,11 +238,11 @@ _giza_macos_give_back (void)
         {
           own = get_of_class ("NSRunningApplication", "currentApplication");
           tell_with (application, "yieldActivationToApplication:", front);
-          ((BOOL (*) (id, SEL, id, unsigned long)) objc_msgSend)
+          ((BOOL (*) (id, SEL, id, unsigned long)) sender ())
             (front, sel_registerName ("activateFromApplication:options:"), own, 0);
         }
       else
-        ((BOOL (*) (id, SEL, unsigned long)) objc_msgSend)
+        ((BOOL (*) (id, SEL, unsigned long)) sender ())
           (front, sel_registerName ("activateWithOptions:"), 0);
       tell (pool, "drain");
     }
@@ -290,6 +301,41 @@ _giza_macos_hide (void)
     }
   forget_front ();
   return is_active;
+}
+
+/**
+ * Says whether the user or another program needs this one. macOS can let the timers of a program
+ * wait and lower its priority while it is not in front, none of its windows is seen to change, and
+ * it has not said that it does something for the user (App Nap). This says so, for the programs
+ * that draw in its windows. The computer can still go to sleep.
+ */
+void
+_giza_macos_stay_awake (int is_used)
+{
+  static id activity;
+  id pool, process;
+
+  if (!application || (activity != nil) == (is_used != 0))
+    return;
+  pool = start_pool ();
+  process = get_of_class ("NSProcessInfo", "processInfo");
+  if (is_used)
+    {
+      const id reason = ((id (*) (id, SEL, const char *)) sender ())
+        ((id) objc_getClass ("NSString"), sel_registerName ("stringWithUTF8String:"),
+         "Programs draw in its windows");
+
+      activity = ((id (*) (id, SEL, uint64_t, id)) sender ())
+        (process, sel_registerName ("beginActivityWithOptions:reason:"), USED_BY_USER, reason);
+      get (activity, "retain");
+    }
+  else
+    {
+      tell_with (process, "endActivity:", activity);
+      tell (activity, "release");
+      activity = nil;
+    }
+  tell (pool, "drain");
 }
 #else
 typedef int giza_nothing_for_macos_t;     /* C has no empty files */

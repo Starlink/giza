@@ -811,6 +811,16 @@ _giza_server_has_windows (const giza_server_t *server)
   return server->windows != NULL;
 }
 
+int
+_giza_server_is_used (const giza_server_t *server)
+{
+  const giza_shown_t *window = server->windows;
+
+  while (window && window->nconnections == 0 && server->display->is_hidden (window))
+    window = window->next;
+  return window != NULL;
+}
+
 /**
  * The time until the first picture gets the size of its window, if that does not change again
  */

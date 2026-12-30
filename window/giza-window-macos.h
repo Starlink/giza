@@ -30,6 +30,7 @@ int  _giza_macos_give_back (void);       /* the keyboard to that one. 0 if there
 int  _giza_macos_is_given_back (void);   /* 0 if the user has given it to another one since then */
 void _giza_macos_end_giving_back (void); /* it has had the time for that */
 int  _giza_macos_hide (void);            /* no window is left. 0 if there is nothing to do */
+void _giza_macos_stay_awake (int is_used);       /* whether another program can wait for this one */
 #else
 static inline void _giza_macos_set_policy (void) {}
 static inline void _giza_macos_start (void) {}
@@ -41,6 +42,7 @@ static inline int  _giza_macos_give_back (void) { return 0; }
 static inline int  _giza_macos_is_given_back (void) { return 0; }
 static inline void _giza_macos_end_giving_back (void) {}
 static inline int  _giza_macos_hide (void) { return 0; }
+static inline void _giza_macos_stay_awake (int is_used) { (void) is_used; }
 #endif
 
 #endif

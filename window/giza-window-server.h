@@ -100,6 +100,9 @@ int  _giza_server_is_running (giza_server_t *server);
 /* Milliseconds until it has to be called also if nothing happens, or -1 if it has not */
 int  _giza_server_pause (const giza_server_t *server);
 
+/* Whether there is a window that the user sees, or that a program has open */
+int  _giza_server_is_used (const giza_server_t *server);
+
 /* Without a window nothing comes from the user, and this waits for messages, but not longer
  * than some seconds */
 int  _giza_server_has_windows (const giza_server_t *server);
