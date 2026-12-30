@@ -739,14 +739,34 @@ end subroutine PGETXT
 ! Status: IMPLEMENTED
 !------------------------------------------------------------------------
 subroutine PGFUNT (FX, FY, N, TMIN, TMAX, PGFLAG)
- use giza, only:giza_function_t
+ use, intrinsic :: iso_c_binding, only:c_float,c_int
  implicit none
  real,    external   :: FX, FY
  integer, intent(in) :: N
  real,    intent(in) :: TMIN, TMAX
  integer, intent(in) :: PGFLAG
 
- call giza_function_t(FX, FY, N, TMIN, TMAX, PGFLAG)
+ interface
+    subroutine draw_function(funcx,funcy,n,tmin,tmax,flag) bind(C, name="_giza_draw_pgplot_function_t")
+      import :: c_float, c_int
+      interface
+       function funcx(x) bind(C)
+         import :: c_float
+         real(kind=c_float), intent(in) :: x
+         real(kind=c_float) :: funcx
+       end function funcx
+       function funcy(x) bind(C)
+         import :: c_float
+         real(kind=c_float), intent(in) :: x
+         real(kind=c_float) :: funcy
+       end function funcy
+      end interface
+      integer(kind=c_int), intent(in), value :: n,flag
+      real(kind=c_float), intent(in), value :: tmin,tmax
+    end subroutine draw_function
+ end interface
+
+ call draw_function(FX, FY, N, TMIN, TMAX, PGFLAG)
 
 end subroutine PGFUNT
 
@@ -755,14 +775,29 @@ end subroutine PGFUNT
 ! Status: IMPLEMENTED
 !------------------------------------------------------------------------
 subroutine PGFUNX (FY, N, XMIN, XMAX, PGFLAG)
- use giza, only:giza_function_x
+ use, intrinsic :: iso_c_binding, only:c_float,c_int
  implicit none
  real, external :: FY
  integer, intent(in) :: N
  real,    intent(in) :: XMIN, XMAX
  integer, intent(in) :: PGFLAG
 
- call giza_function_x(FY, N, XMIN, XMAX, PGFLAG)
+ interface
+    subroutine draw_function(func,n,xmin,xmax,flag) bind(C, name="_giza_draw_pgplot_function_x")
+      import :: c_float, c_int
+      interface
+       function func(x) bind(C)
+         import :: c_float
+         real(kind=c_float), intent(in) :: x
+         real(kind=c_float) :: func
+       end function func
+      end interface
+      integer(kind=c_int), intent(in), value :: n,flag
+      real(kind=c_float), intent(in), value :: xmin,xmax
+    end subroutine draw_function
+ end interface
+
+ call draw_function(FY, N, XMIN, XMAX, PGFLAG)
 
 end subroutine PGFUNX
 
@@ -771,14 +806,29 @@ end subroutine PGFUNX
 ! Status: IMPLEMENTED
 !------------------------------------------------------------------------
 subroutine PGFUNY (FX, N, YMIN, YMAX, PGFLAG)
- use giza, only:giza_function_y
+ use, intrinsic :: iso_c_binding, only:c_float,c_int
  implicit none
  real, external :: FX
  integer, intent(in) :: N
  real,    intent(in) :: YMIN, YMAX
  integer, intent(in) :: PGFLAG
 
- call giza_function_y(FX, N, YMIN, YMAX, PGFLAG)
+ interface
+    subroutine draw_function(func,n,ymin,ymax,flag) bind(C, name="_giza_draw_pgplot_function_y")
+      import :: c_float, c_int
+      interface
+       function func(x) bind(C)
+         import :: c_float
+         real(kind=c_float), intent(in) :: x
+         real(kind=c_float) :: func
+       end function func
+      end interface
+      integer(kind=c_int), intent(in), value :: n,flag
+      real(kind=c_float), intent(in), value :: ymin,ymax
+    end subroutine draw_function
+ end interface
+
+ call draw_function(FX, N, YMIN, YMAX, PGFLAG)
 
 end subroutine PGFUNY
 

@@ -91,16 +91,10 @@ giza_function_y (double (*func)(double *y), int n, double ymin, double ymax, int
   giza_flush_device ();
 }
 
-/**
- * Draw a curve defined by x = func(y), where
- * func(y) is a user-supplied routine
- * with a single float argument, e.g.
- *
- * float myfunc(float* y)
- *
- */
-void
-giza_function_y_float (float (*func)(float *y), int n, float ymin, float ymax, int flag)
+/* The same as giza_function_y_float, with the function that starts a page */
+static void
+_giza_draw_function_y (float (*func)(float *y), int n, float ymin, float ymax, int flag,
+                       giza_environment_t *set_environment)
 {
   if (!_giza_check_device_ready ("giza_function_y_float"))
     return;
@@ -134,7 +128,7 @@ giza_function_y_float (float (*func)(float *y), int n, float ymin, float ymax, i
            xmax += dxlim;
            xmin -= dxlim;
          }
-       giza_set_environment_float(xmin,xmax,ymin,ymax,0,0);
+       set_environment (xmin,xmax,ymin,ymax,0,0);
      }
 
   int oldTrans = _giza_get_trans ();
@@ -152,4 +146,28 @@ giza_function_y_float (float (*func)(float *y), int n, float ymin, float ymax, i
 
   _giza_set_trans (oldTrans);
   giza_flush_device ();
+}
+
+/**
+ * Draw a curve defined by x = func(y), where
+ * func(y) is a user-supplied routine
+ * with a single float argument, e.g.
+ *
+ * float myfunc(float* y)
+ *
+ */
+void
+giza_function_y_float (float (*func)(float *y), int n, float ymin, float ymax, int flag)
+{
+  _giza_draw_function_y (func, n, ymin, ymax, flag, giza_set_environment_float);
+}
+
+/**
+ * PGFUNY: as giza_function_y_float, with the box of PGENV
+ */
+void
+_giza_draw_pgplot_function_y (float (*func)(float *y), int n, float ymin, float ymax,
+                              int flag)
+{
+  _giza_draw_function_y (func, n, ymin, ymax, flag, _giza_set_pgplot_environment);
 }

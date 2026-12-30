@@ -4,14 +4,16 @@
 !
 program test_pgdefaults
 ! Test the variables of PGPLOT that give what a program leaves open: PGPLOT_DEV
-! and PGPLOT_TYPE for PGOPEN and PGBEG, and PGPLOT_ENVOPT for PGENV
+! and PGPLOT_TYPE for PGOPEN and PGBEG, and PGPLOT_ENVOPT for PGENV and for the
+! routines that call it to start a page
  use, intrinsic :: iso_c_binding, only:c_char,c_int,c_null_char
  implicit none
  character(len=*), parameter :: file = 'test-pgdefaults.png', other = 'test-pgdefaults-2.png'
  ! a name that gives no type, and is not that of the program
  character(len=*), parameter :: plain = 'test-pgdefaults-3'
+ character(len=*), parameter :: routines(4) = (/'PGHIST', 'PGFUNX', 'PGFUNY', 'PGFUNT'/)
  integer, external :: pgopen, pgbeg
- integer :: nfail
+ integer :: nfail, routine
 
  interface
     integer(kind=c_int) function setenv(name,value,overwrite) bind(C)
@@ -40,6 +42,12 @@ program test_pgdefaults
  call draw(file, -1, ' ')
  call draw(other, -2, 'BC')
  if (.not. same_files()) call fail('PGENV has options for a box without numbers')
+
+ do routine = 1, 4
+    call draw_curve(file, routine, .true.)
+    call draw_curve(other, routine, .false.)
+    if (.not. same_files()) call fail(routines(routine)//' has not the options of PGPLOT_ENVOPT')
+ enddo
 
  call remove(file)
  call remove(other)
@@ -85,6 +93,37 @@ contains
   if (options /= ' ') call pgbox(options, 0., 0, options, 0., 0)
   call pgclos
  end subroutine draw
+
+ ! A curve in the box that the routine draws, or in the same one from PGBOX
+ subroutine draw_curve(name, routine, with_box)
+  character(len=*), intent(in) :: name
+  integer, intent(in) :: routine
+  logical, intent(in) :: with_box
+  real, parameter :: values(5) = (/1., 3., 3.5, 6., 8./)
+  integer :: flag
+
+  if (pgopen(name//'/PNG') <= 0) stop 3
+  flag = 0
+  if (.not. with_box) then
+     flag = 1
+     if (routine == 1) call pgenv(0., 10., 0., 5., 0, -2)
+     if (routine == 2) call pgenv(-1., 2., -1., 1., 0, -2)
+     if (routine == 3) call pgenv(-1., 1., -1., 2., 0, -2)
+     if (routine == 4) call pgenv(-1., 1., -1., 1., 0, -2)
+     call pgbox('BCNSTIV', 0., 0, 'BCNSTIV', 0., 0)
+  endif
+  if (routine == 1) call pghist(5, values, 0., 10., 5, flag)
+  if (routine == 2) call pgfunx(constant, 4, -1., 2., flag)
+  if (routine == 3) call pgfuny(constant, 4, -1., 2., flag)
+  if (routine == 4) call pgfunt(constant, constant, 4, -1., 2., flag)
+  call pgclos
+ end subroutine draw_curve
+
+ real function constant(x)
+  real, intent(in) :: x
+
+  constant = 0.*x
+ end function constant
 
  logical function same_files()
   character(len=1) :: a, b

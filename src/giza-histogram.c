@@ -245,7 +245,7 @@ _giza_draw_pgplot_histogram (int n, const float *dat, float min, float max, int 
     }
 
   if (flag % 2 == 0)
-    giza_set_environment (min, max, 0., giza_round (1.01 * most, &nsub), 0, 0);
+    _giza_set_pgplot_environment (min, max, 0.f, (float) giza_round (1.01 * most, &nsub), 0, 0);
 
   giza_get_fill (&fill);
   oldTrans = _giza_get_trans ();

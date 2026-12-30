@@ -265,6 +265,15 @@ void _giza_query_pgplot (const char *item, char *value, int size); /* PGQINF */
 int _giza_is_in_array (int sizex, int sizey, int i2, int j2); /* PGIMAG and PGGRAY */
 void _giza_set_pgplot_environment (float xmin, float xmax, float ymin, float ymax,
                                    int just, int axis); /* PGENV */
+/* giza_set_environment_float, or the same for PGENV */
+typedef void giza_environment_t (float xmin, float xmax, float ymin, float ymax, int just,
+                                 int axis);
+void _giza_draw_pgplot_function_x (float (*func)(float *x), int n, float xmin, float xmax,
+                                   int flag); /* PGFUNX */
+void _giza_draw_pgplot_function_y (float (*func)(float *y), int n, float ymin, float ymax,
+                                   int flag); /* PGFUNY */
+void _giza_draw_pgplot_function_t (float (*funcx)(float *t), float (*funcy)(float *t), int n,
+                                   float tmin, float tmax, int flag); /* PGFUNT */
 void _giza_draw_symbol_device (double xd, double yd, int symbol);
 void _giza_set_alpha (double alpha);
 void _giza_get_alpha (double *alpha);

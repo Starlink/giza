@@ -120,22 +120,10 @@ giza_function_t (double (*funcx)(double *t), double (*funcy)(double *t),
 
 }
 
-/**
- * Drawing: giza_function_t_float
- *
- * Synopsis: The same functionality as giza_function_t but uses floats.
- * Draw a curve defined by x = func(y), where
- * func(y) is a user-supplied routine
- * with a single float argument passed by reference, e.g.
- * float myfuncx(float* t)
- * float myfuncy(float* t)
- *
- * See Also: giza_function_t
- *
- */
-void
-giza_function_t_float (float (*funcx)(float *t), float (*funcy)(float *t),
-                      int n, float tmin, float tmax, int flag)
+/* The same as giza_function_t_float, with the function that starts a page */
+static void
+_giza_draw_function_t (float (*funcx)(float *t), float (*funcy)(float *t), int n, float tmin,
+                       float tmax, int flag, giza_environment_t *set_environment)
 {
   if (!_giza_check_device_ready ("giza_function_parametric_float"))
     return;
@@ -187,7 +175,7 @@ giza_function_t_float (float (*funcx)(float *t), float (*funcy)(float *t),
            ymax += dylim;
            ymin -= dylim;
          }
-       giza_set_environment_float(xmin,xmax,ymin,ymax,0,0);
+       set_environment (xmin,xmax,ymin,ymax,0,0);
      }
 
   int oldTrans = _giza_get_trans ();
@@ -206,4 +194,34 @@ giza_function_t_float (float (*funcx)(float *t), float (*funcy)(float *t),
   _giza_set_trans (oldTrans);
   giza_flush_device ();
 
+}
+
+/**
+ * Drawing: giza_function_t_float
+ *
+ * Synopsis: The same functionality as giza_function_t but uses floats.
+ * Draw a curve defined by x = func(y), where
+ * func(y) is a user-supplied routine
+ * with a single float argument passed by reference, e.g.
+ * float myfuncx(float* t)
+ * float myfuncy(float* t)
+ *
+ * See Also: giza_function_t
+ *
+ */
+void
+giza_function_t_float (float (*funcx)(float *t), float (*funcy)(float *t),
+                      int n, float tmin, float tmax, int flag)
+{
+  _giza_draw_function_t (funcx, funcy, n, tmin, tmax, flag, giza_set_environment_float);
+}
+
+/**
+ * PGFUNT: as giza_function_t_float, with the box of PGENV
+ */
+void
+_giza_draw_pgplot_function_t (float (*funcx)(float *t), float (*funcy)(float *t), int n,
+                              float tmin, float tmax, int flag)
+{
+  _giza_draw_function_t (funcx, funcy, n, tmin, tmax, flag, _giza_set_pgplot_environment);
 }

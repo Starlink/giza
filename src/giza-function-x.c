@@ -98,20 +98,10 @@ giza_function_x (double (*func)(double *x), int n, double xmin, double xmax, int
   giza_flush_device ();
 }
 
-/**
- * Drawing: giza_function_x_float
- *
- * Synopsis: Same functionality as giza_function_x but takes floats.
- * Draw a curve defined by y = func(x), where
- * func(x) is a user-supplied routine
- * with a single double argument, e.g.
- * float myfunc(float* x)
- *
- * See Also: giza_function_x
- *
- */
-void
-giza_function_x_float (float (*func)(float *x), int n, float xmin, float xmax, int flag)
+/* The same as giza_function_x_float, with the function that starts a page */
+static void
+_giza_draw_function_x (float (*func)(float *x), int n, float xmin, float xmax, int flag,
+                       giza_environment_t *set_environment)
 {
   if (!_giza_check_device_ready ("giza_function_x_float"))
     return;
@@ -145,7 +135,7 @@ giza_function_x_float (float (*func)(float *x), int n, float xmin, float xmax, i
            ymax += dylim;
            ymin -= dylim;
          }
-       giza_set_environment_float(xmin,xmax,ymin,ymax,0,0);
+       set_environment (xmin,xmax,ymin,ymax,0,0);
      }
 
   int oldTrans = _giza_get_trans ();
@@ -163,4 +153,32 @@ giza_function_x_float (float (*func)(float *x), int n, float xmin, float xmax, i
 
   _giza_set_trans (oldTrans);
   giza_flush_device ();
+}
+
+/**
+ * Drawing: giza_function_x_float
+ *
+ * Synopsis: Same functionality as giza_function_x but takes floats.
+ * Draw a curve defined by y = func(x), where
+ * func(x) is a user-supplied routine
+ * with a single double argument, e.g.
+ * float myfunc(float* x)
+ *
+ * See Also: giza_function_x
+ *
+ */
+void
+giza_function_x_float (float (*func)(float *x), int n, float xmin, float xmax, int flag)
+{
+  _giza_draw_function_x (func, n, xmin, xmax, flag, giza_set_environment_float);
+}
+
+/**
+ * PGFUNX: as giza_function_x_float, with the box of PGENV
+ */
+void
+_giza_draw_pgplot_function_x (float (*func)(float *x), int n, float xmin, float xmax,
+                              int flag)
+{
+  _giza_draw_function_x (func, n, xmin, xmax, flag, _giza_set_pgplot_environment);
 }
