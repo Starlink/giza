@@ -1,7 +1,7 @@
 /* giza - a scientific plotting library built on cairo
  *
- * The lines in the list that is kept of what is drawn, for tests that compare them with those
- * of PGPLOT.
+ * The lines and the text in the list that is kept of what is drawn, for tests that compare them
+ * with those of PGPLOT.
  */
 #ifndef GIZA_TEST_DRAWN_LINES_H
 #define GIZA_TEST_DRAWN_LINES_H
@@ -13,7 +13,7 @@
 #include <math.h>
 #include <stdio.h>
 
-#define MOST_PIECES 100
+#define MOST_PIECES 1000
 
 /* A straight piece of a line, in world coordinates */
 typedef struct
@@ -26,7 +26,7 @@ typedef struct
 static inline int
 get_pieces (int step, piece_t *pieces)
 {
-  double x = 0., y = 0., xstart = 0., ystart = 0.;
+  const cairo_path_data_t *start = NULL, *from = NULL;
   int i, n = 0;
 
   for (; step < Dev[id].drawing->nsteps; step++)
@@ -37,29 +37,48 @@ get_pieces (int step, piece_t *pieces)
         continue;
       for (i = 0; i < line->path->cairo.num_data; i += line->path->cairo.data[i].header.length)
         {
-          const cairo_path_data_t *part = &line->path->cairo.data[i];
-          double xnew = xstart, ynew = ystart;
+          const cairo_path_data_t *part = &line->path->cairo.data[i], *to = start;
 
           if (part->header.type != CAIRO_PATH_CLOSE_PATH)
+            to = &part[1];
+          if (part->header.type == CAIRO_PATH_MOVE_TO)
+            start = to;
+          else if (n < MOST_PIECES && (to->point.x != from->point.x || to->point.y != from->point.y))
             {
-              xnew = part[1].point.x;
-              ynew = part[1].point.y;
+              piece_t *piece = &pieces[n++];
+
+              *piece = (piece_t) { from->point.x, from->point.y, to->point.x, to->point.y };
               _giza_set_trans (GIZA_TRANS_WORLD);
-              cairo_device_to_user (Dev[id].context, &xnew, &ynew);
+              cairo_device_to_user (Dev[id].context, &piece->x1, &piece->y1);
+              cairo_device_to_user (Dev[id].context, &piece->x2, &piece->y2);
               _giza_set_trans (GIZA_TRANS_IDEN);
             }
-          if (part->header.type == CAIRO_PATH_MOVE_TO)
-            {
-              xstart = xnew;
-              ystart = ynew;
-            }
-          else if (n < MOST_PIECES && (fabs (xnew - x) > 1.e-6 || fabs (ynew - y) > 1.e-6))
-            pieces[n++] = (piece_t) { x, y, xnew, ynew };
-          x = xnew;
-          y = ynew;
+          from = to;
         }
     }
   return n;
+}
+
+/* All the text from a step on */
+static inline void
+get_text (int step, char *text, size_t size)
+{
+  size_t length = 0;
+  int piece;
+
+  text[0] = '\0';
+  for (; step < Dev[id].drawing->nsteps; step++)
+    {
+      const giza_step_t *label = &Dev[id].drawing->steps[step];
+      const char *part = label->text;
+
+      for (piece = 0; label->kind == GIZA_STEP_TEXT && piece < label->npieces; piece++)
+        {
+          if (length < size)
+            length += (size_t) snprintf (text + length, size - length, "%s", part);
+          part += label->pieces[piece].length + 1;
+        }
+    }
 }
 
 /* Whether the pieces from a step on are these, in this order, to a thousandth. If they are not

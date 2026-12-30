@@ -78,11 +78,7 @@ _giza_nint (double x)
 int
 _giza_equal(double x1, double x2)
 {
-  if (fabs(x1-x2) <= GIZA_TINY) {
-     return 1;
-  } else {
-     return 0;
-  }
+  return x1 == x2;
 }
 
 void _giza_init(void)

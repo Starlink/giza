@@ -1020,7 +1020,7 @@ giza_round (double x, int *nsub)
   double frac, pwr, xlog, xx;
   double nice[] = { 2, 5, 10 };
 
-  if (fabs (x) < GIZA_ZERO_FLOAT)
+  if (x == 0.)
     {
       *nsub = 2;
       return 0;
