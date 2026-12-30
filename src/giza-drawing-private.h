@@ -91,6 +91,8 @@ typedef struct {
 
 typedef struct {
   giza_step_kind_t kind;
+  cairo_fill_rule_t rule;    /* fill, and line with an outline: which places are inside. That
+                                of letters is WINDING, and that of polygons EVEN_ODD */
   giza_step_pen_t *pen;
   giza_step_path_t *path;    /* line and fill */
   giza_step_path_t *outline; /* line: NULL, or only what is inside of it is drawn */

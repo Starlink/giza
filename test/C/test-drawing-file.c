@@ -792,7 +792,9 @@ check_damaged (void)
     }
   CHECK (nread > 0);
 
-  CHECK (try_change (&list, 8, "\2", 1) == GIZA_SAVED_NEWER);
+  /* version 2 has more records than version 1, and is otherwise the same */
+  CHECK (try_change (&list, 8, "\2", 1) == 0);
+  CHECK (try_change (&list, 8, "\3", 1) == GIZA_SAVED_NEWER);
   CHECK (try_change (&list, 8, "\0", 1) == GIZA_SAVED_DAMAGED);
   free (list.data);
   cpgclos ();

@@ -25,7 +25,7 @@
 
 /* Changes with any change of a message, and with the format of the list of what is drawn, which
  * STEPS has */
-#define GIZA_SCREEN_PROTOCOL 1
+#define GIZA_SCREEN_PROTOCOL 2
 
 /* What a program gets from the library or the window program if the other one has another
  * protocol. The window program goes on when its windows are closed. */

@@ -544,8 +544,10 @@ _giza_lines_meet (const giza_vertex_t *a, const giza_vertex_t *b, const giza_ver
     || _giza_distance2 (c, d, a) <= limit || _giza_distance2 (c, d, b) <= limit;
 }
 
-/* Whether a point is in the area that cairo fills inside of some outlines: whether they go
- * around it more often in one direction than in the other */
+/* Whether a point is inside of some outlines by the winding rule: whether they go around it
+ * more often in one direction than in the other. By the even-odd rule no more is inside. The
+ * outline of a hole does not cross itself, so that both are the same. An area that has a hole
+ * in a part of its middle that it does not fill only gets a clip that it does not need. */
 static int
 _giza_is_in_outlines (const giza_vertex_t *vertices, int n, const giza_vertex_t *point)
 {

@@ -218,7 +218,7 @@ _giza_same_image (const giza_step_image_t *a, const giza_step_image_t *b)
 int
 _giza_same_step (const giza_step_t *a, const giza_step_t *b)
 {
-  return a->kind == b->kind && _giza_same_pen (a->pen, b->pen)
+  return a->kind == b->kind && a->rule == b->rule && _giza_same_pen (a->pen, b->pen)
     && _giza_same_step_path (a->path, b->path)
     && _giza_same_step_path (a->outline, b->outline)
     && _giza_same_font (a->font, b->font) && _giza_same_text (a, b)
@@ -231,7 +231,7 @@ _giza_same_step (const giza_step_t *a, const giza_step_t *b)
 int
 _giza_same_area (const giza_step_t *a, const giza_step_t *b)
 {
-  return _giza_same_box (&a->pen->clip, &b->pen->clip)
+  return a->rule == b->rule && _giza_same_box (&a->pen->clip, &b->pen->clip)
     && _giza_same_step_path (a->path, b->path);
 }
 
@@ -593,8 +593,9 @@ _giza_context_is_good (void)
   return status == CAIRO_STATUS_SUCCESS;
 }
 
+/* The rule is that of a fill, and WINDING for a line */
 static void
-_giza_add_path (giza_step_kind_t kind, int keep_path)
+_giza_add_path (giza_step_kind_t kind, cairo_fill_rule_t rule, int keep_path)
 {
   giza_step_t step;
 
@@ -605,6 +606,7 @@ _giza_add_path (giza_step_kind_t kind, int keep_path)
     {
       memset (&step, 0, sizeof (step));
       step.kind = kind;
+      step.rule = rule;
       step.path = _giza_current_path ();
       if (step.path)
         _giza_add_step (step);
@@ -620,7 +622,7 @@ void
 _giza_ink_stroke (int keep_path)
 {
   if (Dev[id].drawing)
-    _giza_add_path (GIZA_STEP_LINE, keep_path);
+    _giza_add_path (GIZA_STEP_LINE, CAIRO_FILL_RULE_WINDING, keep_path);
   else if (keep_path)
     cairo_stroke_preserve (Dev[id].context);
   else
@@ -640,9 +642,20 @@ _giza_keep_end_of_dashes (void)
   Dev[id].drawing->dash_offset = Dev[id].dash_offset;
 }
 
+/* Fills the current path, or clips to it, by a rule */
+static void
+_giza_use_inside (cairo_t *context, cairo_fill_rule_t rule, void (*action) (cairo_t *))
+{
+  const cairo_fill_rule_t old_rule = cairo_get_fill_rule (context);
+
+  cairo_set_fill_rule (context, rule);
+  action (context);
+  cairo_set_fill_rule (context, old_rule);
+}
+
 /**
  * Draws lines along the current path where they are inside of an outline, which is
- * in the units of the current matrix. The path is not kept.
+ * in the units of the current matrix. The path is not kept. The rule is that of _giza_ink_fill.
  */
 void
 _giza_ink_stroke_inside (const cairo_path_t *outline)
@@ -657,7 +670,7 @@ _giza_ink_stroke_inside (const cairo_path_t *outline)
       cairo_save (context);
       cairo_new_path (context);
       cairo_append_path (context, outline);
-      cairo_clip (context);
+      _giza_use_inside (context, CAIRO_FILL_RULE_EVEN_ODD, cairo_clip);
       cairo_append_path (context, lines);
       cairo_stroke (context);
       cairo_restore (context);
@@ -670,6 +683,7 @@ _giza_ink_stroke_inside (const cairo_path_t *outline)
 
   memset (&step, 0, sizeof (step));
   step.kind = GIZA_STEP_LINE;
+  step.rule = CAIRO_FILL_RULE_EVEN_ODD;
   step.path = _giza_current_path ();
   cairo_new_path (context);
   cairo_append_path (context, outline);
@@ -682,17 +696,17 @@ _giza_ink_stroke_inside (const cairo_path_t *outline)
 }
 
 /**
- * Fills the current path, which is kept or not
+ * Fills the current path, which is kept or not, by the rule of grfa.f and psdriv.f: a point is
+ * inside if a line from it to the outside crosses the path an odd number of times
  */
 void
 _giza_ink_fill (int keep_path)
 {
   if (Dev[id].drawing)
-    _giza_add_path (GIZA_STEP_FILL, keep_path);
-  else if (keep_path)
-    cairo_fill_preserve (Dev[id].context);
+    _giza_add_path (GIZA_STEP_FILL, CAIRO_FILL_RULE_EVEN_ODD, keep_path);
   else
-    cairo_fill (Dev[id].context);
+    _giza_use_inside (Dev[id].context, CAIRO_FILL_RULE_EVEN_ODD,
+                      keep_path ? cairo_fill_preserve : cairo_fill);
 }
 
 /* The font of the current device, which is that of the last step if it is the same,
@@ -852,8 +866,9 @@ _giza_ink_text (const char *text)
   /* the window program cannot have a font that this one has loaded from a file */
   if (Dev[id].screen && Dev[id].Font && Dev[id].Font->from_file)
     {
+      /* the parts of a letter can overlap, and are filled there too */
       cairo_text_path (context, text);
-      _giza_ink_fill (0);
+      _giza_add_path (GIZA_STEP_FILL, CAIRO_FILL_RULE_WINDING, 0);
     }
   else
     {
@@ -1348,7 +1363,7 @@ _giza_replay_step (cairo_t *context, const giza_step_t *step, int on_image)
       if (step->outline)
         {
           cairo_append_path (context, &step->outline->cairo);
-          cairo_clip (context);
+          _giza_use_inside (context, step->rule, cairo_clip);
         }
       cairo_append_path (context, &step->path->cairo);
       cairo_set_matrix (context, &matrix);
@@ -1359,7 +1374,7 @@ _giza_replay_step (cairo_t *context, const giza_step_t *step, int on_image)
       break;
     case GIZA_STEP_FILL:
       cairo_append_path (context, &step->path->cairo);
-      cairo_fill (context);
+      _giza_use_inside (context, step->rule, cairo_fill);
       break;
     case GIZA_STEP_TEXT:
       _giza_replay_text (context, step, &device, &matrix);

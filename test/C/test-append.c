@@ -873,7 +873,7 @@ write_half (const kind_t *kind)
   free (file.data);
 }
 
-/* A plot with version 2 of the list, which is in the last byte of this text or, as base 64, in
+/* A plot with version 3 of the list, which is in the last byte of this text or, as base 64, in
  * its last character */
 static void
 write_newer (const kind_t *kind)
@@ -890,7 +890,7 @@ write_newer (const kind_t *kind)
   CHECK (i + length < file.length);
   if (i + length < file.length)
     {
-      file.data[i + length - 1]++;
+      file.data[i + length - 1] += 2;
       write_file (kind->name, file.data, file.length);
     }
   free (file.data);

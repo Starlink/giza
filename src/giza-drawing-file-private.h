@@ -119,6 +119,7 @@ typedef struct {
   giza_bytes_t pages;
   giza_costs_t costs;
   int refused;                   /* 0, or TOO_MUCH or FONT_FILE if a list cannot have them */
+  int has_even_odd;              /* a step has this rule, which an older giza does not know */
 } giza_saved_pages_t;
 
 /* FNV-1a of some bytes, with the checksum of what is before them */

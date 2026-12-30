@@ -654,6 +654,8 @@ check_painted (const char *device)
         {
         case 0:
           cpgpoly (5, star_x, star_y);
+          /* in a point of the star, whose middle is empty */
+          y = 0.75;
           break;
         case 1:
           cpgscr (0, 0.f, 0.f, 1.f);

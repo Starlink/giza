@@ -26,7 +26,8 @@
  * signed integer n is written as the integer 2 n, or -2 n - 1 if it is negative.
  *
  *   "GIZADRAW"
- *   version             32 bits: 1
+ *   version             32 bits: 2 if there is a record 10 or a line inside of a path by the
+ *                       even-odd rule, which version 1 does not have, and otherwise 1
  *   length              32 bits: the number of bytes that follow the checksum
  *   checksum            32 bits: FNV-1a of those bytes
  *   number of pages     32 bits: at least 1
@@ -52,13 +53,15 @@
  *               the end
  *   4 picture   width, height, integers; extend, filter; 1 byte that is not 0 if some of
  *               its pixels are transparent by themselves; its form in 1 byte; pixels
- *   5 line      pen; path; 1 byte that is 1 if the path follows that it is drawn inside of
- *   6 fill      pen; path
+ *   5 line      pen; path; 1 byte that is not 0 if the path follows that it is drawn inside
+ *               of: 1 for the winding rule, and 2 for the even-odd rule
+ *   6 fill      pen; path, which is filled by the winding rule
  *   7 text      pen; font; the number of pieces, an integer; the form of the points in 1
  *               byte; for each piece the point where it starts, and its number of bytes, an
  *               integer; the characters of all the pieces in UTF-8 up to the end
  *   8 image     pen; picture
  *   9 clear     pen
+ *  10 area      pen; path, which is filled by the even-odd rule
  *
  * Points are in the units of the device, 1/1000 inch. Those of a path or a text are where
  * cairo has them, which is in whole numbers of 1/256 of the units of a recording, of which
@@ -108,7 +111,7 @@
 #include <string.h>
 
 #define SIGNATURE "GIZADRAW"
-#define VERSION 1
+#define VERSION 2
 
 /* The least number of bytes of a page and of a record */
 #define MIN_PAGE 21
@@ -123,13 +126,15 @@ typedef enum {
   RECORD_FILL = 6,
   RECORD_TEXT = 7,
   RECORD_IMAGE = 8,
-  RECORD_CLEAR = 9
+  RECORD_CLEAR = 9,
+  RECORD_AREA = 10
 } giza_record_t;
 
 /* The number of types that later records can refer to, which are the first ones */
 #define N_SHARED 4
 
 enum { POINTS_SHAPE = 0, POINTS_PLACED = 1, POINTS_REAL = 2 };
+enum { INSIDE_NOTHING = 0, INSIDE_WINDING = 1, INSIDE_EVEN_ODD = 2 };
 enum { PIXELS_RAW = 0, PIXELS_TABLE = 1, PIXELS_OPAQUE = 2, PIXELS_CLEAR = 3 };
 
 /* The largest width and height of an image of cairo */
@@ -878,6 +883,7 @@ _giza_write_step (giza_writer_t *writer, const giza_step_t *step)
   giza_path_use_t path, outline;
   uint32_t part = 0;
 
+  writer->pages->has_even_odd |= step->rule == CAIRO_FILL_RULE_EVEN_ODD;
   switch (step->kind)
     {
     case GIZA_STEP_LINE:
@@ -886,7 +892,8 @@ _giza_write_step (giza_writer_t *writer, const giza_step_t *step)
         outline = _giza_write_path (writer, &step->outline->cairo);
       _giza_put_integer (contents, pen);
       _giza_put_path_use (contents, &path);
-      _giza_put_byte (contents, step->outline != NULL);
+      _giza_put_byte (contents, !step->outline ? INSIDE_NOTHING
+                      : step->rule == CAIRO_FILL_RULE_WINDING ? INSIDE_WINDING : INSIDE_EVEN_ODD);
       if (step->outline)
         _giza_put_path_use (contents, &outline);
       _giza_end_record (writer, RECORD_LINE);
@@ -895,7 +902,8 @@ _giza_write_step (giza_writer_t *writer, const giza_step_t *step)
       path = _giza_write_path (writer, &step->path->cairo);
       _giza_put_integer (contents, pen);
       _giza_put_path_use (contents, &path);
-      _giza_end_record (writer, RECORD_FILL);
+      _giza_end_record (writer, step->rule == CAIRO_FILL_RULE_WINDING ? RECORD_FILL
+                        : RECORD_AREA);
       break;
     case GIZA_STEP_TEXT:
       part = _giza_write_font (writer, step->font);
@@ -1000,7 +1008,7 @@ _giza_put_list (giza_bytes_t *bytes, const giza_saved_pages_t *pages, int is_svg
   checksum = _giza_checksum (checksum, pages->pages.data, pages->pages.length);
 
   _giza_put_bytes (bytes, SIGNATURE, strlen (SIGNATURE));
-  _giza_put_32 (bytes, VERSION);
+  _giza_put_32 (bytes, pages->has_even_odd ? 2 : 1);
   _giza_put_32 (bytes, (uint32_t) (sizeof (npages) + pages->pages.length));
   _giza_put_32 (bytes, checksum);
   _giza_put_bytes (bytes, npages, sizeof (npages));
@@ -1249,6 +1257,7 @@ typedef struct {
   giza_costs_t *costs;
   size_t length;                 /* the bytes of all pages of the list */
   int is_svg;                    /* whether the list is that of an SVG file */
+  uint32_t version;              /* of the list */
 } giza_page_reader_t;
 
 static void
@@ -1778,6 +1787,7 @@ _giza_read_step (giza_reader_t *reader, giza_record_t type, giza_page_reader_t *
 {
   giza_step_t step;
   uint32_t font = 0;
+  int inside;
 
   memset (&step, 0, sizeof (step));
   step.pen = _giza_read_part (reader, page, RECORD_PEN);
@@ -1788,11 +1798,16 @@ _giza_read_step (giza_reader_t *reader, giza_record_t type, giza_page_reader_t *
     case RECORD_LINE:
       step.kind = GIZA_STEP_LINE;
       step.path = _giza_read_path_use (reader, page);
-      if (_giza_read_byte (reader, 1))
+      inside = _giza_read_byte (reader, page->version == 1 ? INSIDE_WINDING : INSIDE_EVEN_ODD);
+      if (inside != INSIDE_NOTHING)
         step.outline = _giza_read_path_use (reader, page);
+      if (inside == INSIDE_EVEN_ODD)
+        step.rule = CAIRO_FILL_RULE_EVEN_ODD;
       break;
     case RECORD_FILL:
+    case RECORD_AREA:
       step.kind = GIZA_STEP_FILL;
+      step.rule = type == RECORD_AREA ? CAIRO_FILL_RULE_EVEN_ODD : CAIRO_FILL_RULE_WINDING;
       step.path = _giza_read_path_use (reader, page);
       break;
     case RECORD_TEXT:
@@ -1877,7 +1892,7 @@ _giza_read_shared (giza_reader_t *reader, giza_record_t type, giza_page_reader_t
  * length is that of all pages. */
 static void
 _giza_read_page (giza_reader_t *reader, giza_saved_page_t *page, giza_costs_t *costs,
-                 int is_svg, size_t length)
+                 int is_svg, size_t length, uint32_t version)
 {
   giza_page_reader_t parts;
   int hole_removed, type;
@@ -1905,12 +1920,13 @@ _giza_read_page (giza_reader_t *reader, giza_saved_page_t *page, giza_costs_t *c
   parts.costs = costs;
   parts.length = length;
   parts.is_svg = is_svg;
+  parts.version = version;
   _giza_start_page_costs (costs, page->width, page->height);
   for (i = 0; i < nrecords && !reader->error; i++)
     {
       giza_reader_t contents;
 
-      type = _giza_read_byte (reader, RECORD_CLEAR);
+      type = _giza_read_byte (reader, version == 1 ? RECORD_CLEAR : RECORD_AREA);
       contents = _giza_take_part (reader, _giza_read_integer (reader));
       if (contents.error)
         break;
@@ -1973,7 +1989,7 @@ _giza_read_list (const unsigned char *data, size_t length, int is_svg,
   if (!_giza_costs_are_fine (&costs, is_svg, left))
     _giza_reject (&reader, GIZA_SAVED_DAMAGED);
   for (i = 0; i < npages && !reader.error; i++)
-    _giza_read_page (&reader, &saved->pages[i], &costs, is_svg, left);
+    _giza_read_page (&reader, &saved->pages[i], &costs, is_svg, left, version);
   _giza_free_costs (&costs);
 
   if (reader.left > 0)
