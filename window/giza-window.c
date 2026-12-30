@@ -231,6 +231,33 @@ key_character (const SDL_KeyboardEvent *key)
     }
 }
 
+/* The user closes a window, which keeps its drawing */
+static void
+close_window (giza_shown_t *window)
+{
+  _giza_macos_do_not_fade (macos_window_of (window->display));
+  SDL_HideWindow (window->display);
+  check_windows ();
+  _giza_server_window_closed (server, window);
+}
+
+#ifdef __APPLE__
+/* A key is pressed with Command. Elsewhere on macOS the menu has these keys, but this program has
+ * none. They are not for the program that waits for the cursor. */
+static void
+handle_command_key (giza_shown_t *window, const SDL_KeyboardEvent *key)
+{
+  if (key->repeat || (key->mod & (SDL_KMOD_SHIFT | SDL_KMOD_CTRL | SDL_KMOD_ALT)))
+    return;
+  if (key->key == SDLK_W)
+    close_window (window);
+  else if (key->key == SDLK_M)
+    SDL_MinimizeWindow (window->display);
+  else if (key->key == SDLK_Q)
+    _giza_server_stop (server);
+}
+#endif
+
 /* A key is pressed. As in gwmdriv.c the arrow keys, which are also on the keypad, move the
  * cursor by a pixel of the page, or by ten with Shift. */
 static void
@@ -238,10 +265,21 @@ handle_key (giza_shown_t *window, const SDL_KeyboardEvent *key)
 {
   const int step = key->mod & SDL_KMOD_SHIFT ? 10 : 1;
   SDL_Event next;
+  const int has_text = SDL_PeepEvents (&next, 1, SDL_PEEKEVENT, SDL_EVENT_FIRST,
+                                       SDL_EVENT_USER - 1) == 1
+    && next.type == SDL_EVENT_TEXT_INPUT;
 
+#ifdef __APPLE__
+  if (key->mod & SDL_KMOD_GUI)
+    {
+      if (has_text)
+        SDL_PeepEvents (&next, 1, SDL_GETEVENT, SDL_EVENT_TEXT_INPUT, SDL_EVENT_TEXT_INPUT);
+      handle_command_key (window, key);
+      return;
+    }
+#endif
   /* what a key writes follows it at once, and counts instead of it */
-  if (SDL_PeepEvents (&next, 1, SDL_PEEKEVENT, SDL_EVENT_FIRST, SDL_EVENT_USER - 1) == 1
-      && next.type == SDL_EVENT_TEXT_INPUT)
+  if (has_text)
     return;
 
   switch (key->key)
@@ -349,10 +387,7 @@ handle_event (const SDL_Event *event)
       window->is_changed = 1;
       break;
     case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
-      _giza_macos_do_not_fade (macos_window_of (shown));
-      SDL_HideWindow (shown);
-      check_windows ();
-      _giza_server_window_closed (server, window);
+      close_window (window);
       break;
     case DRAG_EVENT:
       drag_window (shown, event->user.code);

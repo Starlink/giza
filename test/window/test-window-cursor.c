@@ -28,6 +28,7 @@
 #define KEY_SHIFT 0x400000e1
 #define SHIFT 1
 #define CONTROL 0x40
+#define COMMAND_KEY 0x400
 
 /* The most points that a program marks */
 #define MAX_POINTS 20
@@ -450,6 +451,42 @@ check_keys (void)
   CHECK (GETS (program, 11, 4, 300., 200.));
   CHECK (ends_with (&program, 0));
 }
+
+#ifdef __APPLE__
+/* The keys with Command are for the window, and not for the program that waits */
+static void
+check_command_keys (void)
+{
+  const program_t program = PROGRAM ("open=command/GWM", "page", "pixels", "ask=300,200",
+                                     "ask=300,200", "ask=300,200");
+  giza_screen_event_t quit;
+
+  CHECK (is_waited_for ("command", 1));
+  press_key ("command", 'm', COMMAND_KEY, "m");
+  press_key ("command", 'c', COMMAND_KEY, "");
+  press_key ("command", 'w', COMMAND_KEY | SHIFT, "W");
+  press_key ("command", KEY_LEFT, COMMAND_KEY, "");
+  CHECK (!is_closed ());
+  type ("command", 'a');
+  CHECK (GETS (program, 1, 'a', 300., 200.));
+
+  CHECK (is_waited_for ("command", 1));
+  press_key ("command", 'w', COMMAND_KEY, "w");
+  CHECK (GETS_NOTHING (program, 2, 300., 200.));
+  CHECK (is_waited_for ("command", 1));
+  CHECK (!is_closed ());
+
+  /* all windows go, and the program is told so once. The event may have no answer any more. */
+  quit = event_in ("command", GIZA_EVENT_KEY);
+  quit.code = 'q';
+  quit.modifiers = COMMAND_KEY;
+  act (quit);
+  CHECK (GETS_NOTHING (program, 3, 300., 200.));
+  CHECK (ends_with (&program, 0));
+  CHECK (count (said, "%giza") == 1);
+  CHECK (ends_soon (last_started ()));
+}
+#endif
 
 /* The keys that move the cursor */
 static void
@@ -1713,6 +1750,9 @@ main (int argc, char *argv[])
   set_up ();
   CHECK (chdir (directory) == 0);
   check_keys ();
+#ifdef __APPLE__
+  check_command_keys ();
+#endif
   check_arrows ();
   check_sizes ();
   check_pointer ();

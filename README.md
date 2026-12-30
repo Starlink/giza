@@ -89,6 +89,7 @@ giza-window destroy NAME
 giza-window list
 giza-window stop
 ```
+On macOS Command-W closes a window, Command-M minimizes it, and Command-Q ends `giza-window` and all windows.
 Programs find it through a socket, in a directory that only its user can look into.
 These environment variables change how it is found and when it ends:
 
