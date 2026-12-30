@@ -119,7 +119,8 @@ am_giza_window_OBJECTS = giza_window-giza-window.$(OBJEXT) \
 	giza_window-giza-window-connections.$(OBJEXT) \
 	giza_window-giza-window-cursor.$(OBJEXT) \
 	giza_window-giza-window-macos.$(OBJEXT) \
-	giza_window-giza-window-server.$(OBJEXT)
+	giza_window-giza-window-server.$(OBJEXT) \
+	giza_window-giza-window-ssh.$(OBJEXT)
 giza_window_OBJECTS = $(am_giza_window_OBJECTS)
 am__DEPENDENCIES_1 =
 giza_window_DEPENDENCIES = libsheet.la ../src/libgiza.la \
@@ -145,6 +146,7 @@ am__depfiles_remade = ./$(DEPDIR)/giza-window-sheet.Plo \
 	./$(DEPDIR)/giza_window-giza-window-cursor.Po \
 	./$(DEPDIR)/giza_window-giza-window-macos.Po \
 	./$(DEPDIR)/giza_window-giza-window-server.Po \
+	./$(DEPDIR)/giza_window-giza-window-ssh.Po \
 	./$(DEPDIR)/giza_window-giza-window.Po
 am__mv = mv -f
 AM_JOBSERVER_no =
@@ -356,7 +358,7 @@ noinst_LTLIBRARIES = libsheet.la
 libsheet_la_SOURCES = giza-window-sheet.c giza-window-sheet.h
 giza_window_SOURCES = giza-window.c giza-window-connections.c giza-window-connections.h \
 	giza-window-cursor.c giza-window-cursor.h giza-window-macos.c giza-window-macos.h \
-	giza-window-server.c giza-window-server.h
+	giza-window-server.c giza-window-server.h giza-window-ssh.c giza-window-ssh.h
 
 giza_window_CPPFLAGS = $(AM_CPPFLAGS) $(SDL3_CFLAGS)
 giza_window_LDADD = libsheet.la ../src/libgiza.la $(SDL3_LIBS) $(CAIRO_LIBS) $(WINDOW_LIBS) -lm
@@ -465,6 +467,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/giza_window-giza-window-cursor.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/giza_window-giza-window-macos.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/giza_window-giza-window-server.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/giza_window-giza-window-ssh.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/giza_window-giza-window.Po@am__quote@ # am--include-marker
 
 $(am__depfiles_remade):
@@ -563,6 +566,20 @@ giza_window-giza-window-server.obj: giza-window-server.c
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_JOBSERVER)$(AM_V_CC)source='giza-window-server.c' object='giza_window-giza-window-server.obj' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_JOBSERVER@am__nodep@)$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(giza_window_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -c -o giza_window-giza-window-server.obj `if test -f 'giza-window-server.c'; then $(CYGPATH_W) 'giza-window-server.c'; else $(CYGPATH_W) '$(srcdir)/giza-window-server.c'; fi`
+
+giza_window-giza-window-ssh.o: giza-window-ssh.c
+@am__fastdepCC_TRUE@	$(AM_JOBSERVER)$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(giza_window_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -MT giza_window-giza-window-ssh.o -MD -MP -MF $(DEPDIR)/giza_window-giza-window-ssh.Tpo -c -o giza_window-giza-window-ssh.o `test -f 'giza-window-ssh.c' || echo '$(srcdir)/'`giza-window-ssh.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/giza_window-giza-window-ssh.Tpo $(DEPDIR)/giza_window-giza-window-ssh.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_JOBSERVER)$(AM_V_CC)source='giza-window-ssh.c' object='giza_window-giza-window-ssh.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_JOBSERVER@am__nodep@)$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(giza_window_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -c -o giza_window-giza-window-ssh.o `test -f 'giza-window-ssh.c' || echo '$(srcdir)/'`giza-window-ssh.c
+
+giza_window-giza-window-ssh.obj: giza-window-ssh.c
+@am__fastdepCC_TRUE@	$(AM_JOBSERVER)$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(giza_window_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -MT giza_window-giza-window-ssh.obj -MD -MP -MF $(DEPDIR)/giza_window-giza-window-ssh.Tpo -c -o giza_window-giza-window-ssh.obj `if test -f 'giza-window-ssh.c'; then $(CYGPATH_W) 'giza-window-ssh.c'; else $(CYGPATH_W) '$(srcdir)/giza-window-ssh.c'; fi`
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/giza_window-giza-window-ssh.Tpo $(DEPDIR)/giza_window-giza-window-ssh.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_JOBSERVER)$(AM_V_CC)source='giza-window-ssh.c' object='giza_window-giza-window-ssh.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_JOBSERVER@am__nodep@)$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(giza_window_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -c -o giza_window-giza-window-ssh.obj `if test -f 'giza-window-ssh.c'; then $(CYGPATH_W) 'giza-window-ssh.c'; else $(CYGPATH_W) '$(srcdir)/giza-window-ssh.c'; fi`
 
 mostlyclean-libtool:
 	-rm -f *.lo
@@ -742,6 +759,7 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/giza_window-giza-window-cursor.Po
 	-rm -f ./$(DEPDIR)/giza_window-giza-window-macos.Po
 	-rm -f ./$(DEPDIR)/giza_window-giza-window-server.Po
+	-rm -f ./$(DEPDIR)/giza_window-giza-window-ssh.Po
 	-rm -f ./$(DEPDIR)/giza_window-giza-window.Po
 	-rm -f Makefile
 distclean-am: clean-am distclean-compile distclean-generic \
@@ -793,6 +811,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/giza_window-giza-window-cursor.Po
 	-rm -f ./$(DEPDIR)/giza_window-giza-window-macos.Po
 	-rm -f ./$(DEPDIR)/giza_window-giza-window-server.Po
+	-rm -f ./$(DEPDIR)/giza_window-giza-window-ssh.Po
 	-rm -f ./$(DEPDIR)/giza_window-giza-window.Po
 	-rm -f Makefile
 maintainer-clean-am: distclean-am maintainer-clean-generic
