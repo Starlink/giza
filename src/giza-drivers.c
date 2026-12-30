@@ -578,11 +578,29 @@ _giza_flush_surface (void)
 }
 
 /**
+ * Places the viewport and the window that are set in the panel that _giza_advance_panel has gone
+ * to, as pgvw.f. pgpage.f looks at the size of a window only for a new page, and a new surface
+ * for that would lose the other panels, so this does not use giza_set_panel. Without a context
+ * there is nothing to clip, and giza_set_cairo_context places the window in the panel later. It
+ * clips only the first context of a device to the viewport.
+ */
+static void
+_giza_enter_panel (void)
+{
+  if (Dev[id].context != NULL)
+    _giza_apply_viewport ();
+}
+
+/**
  * Device: giza_change_page
  *
  * Synopsis: Advances the currently open device to the next page, and redraws
  * the background. If no other actions have been performed since the device was
  * opened or the last call to giza_change_page the call is ignored.
+ *
+ * If giza_subpanel has divided the page, this goes on to the next panel, and to the
+ * next page only after the last panel. The viewport and the window stay as they are
+ * set, and are in the new panel.
  *
  * See Also: giza_subpanel, giza_set_panel
  */
@@ -590,16 +608,24 @@ void
 giza_change_page (void)
 {
   const int is_first = !Dev[id].started;
+  const int has_panels = Dev[id].nx > 1 || Dev[id].ny > 1;
   giza_kept_t kept;
 
   if (Dev[id].deviceOpen)
     Dev[id].started = 1;
 
-  /* If sub-panels are used, just change panel if we are not in the last panel */
-  if (Dev[id].nx > 1 || Dev[id].ny > 1) {
+  /* If sub-panels are used, just change panel if we are not in the last panel. The viewport and
+   * the window that are set are in the new panel at once, as in pgpage.f. */
+  if (has_panels) {
      int newpage;
      _giza_advance_panel(&newpage);
-     if (!newpage) return;
+     if (!newpage) {
+        /* the next new page is a clear one also if the device adds to its file */
+        if (Dev[id].page.adds)
+          Dev[id].page.advanced = 1;
+        _giza_enter_panel ();
+        return;
+     }
   }
 
   /* the first page of a device that adds to its file is the last one in that, and in a window
@@ -615,6 +641,10 @@ giza_change_page (void)
     * have a page of another program. */
   if (!Dev[id].drawn && !Dev[id].resize && !Dev[id].page.adds && !Dev[id].screen
       && !(Dev[id].paint_page && _giza_page_is_drawn ())) {
+
+    /* the page is not a new one, but the panel is */
+    if (has_panels)
+      _giza_enter_panel ();
 
     /* if nothing has changed, safe to redraw/reset the background colour */
     if (Dev[id].type != GIZA_DEVICE_CAIRO || Dev[id].context != NULL)

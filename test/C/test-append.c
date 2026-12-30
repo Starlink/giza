@@ -605,6 +605,26 @@ check_panels (const kind_t *kind)
     }
   cpgclos ();
   CHECK (count_steps (kind, kind->name, 7) == 1 && count_steps (kind, kind->name, -1) == 1);
+
+  /* the first PGPAGE goes on to the second panel, and the next one starts a clear page */
+  CHECK (open_again (kind) > 0);
+  cpgsubp (2, 1);
+  cpgpanl (1, 1);
+  cpgpage ();
+  draw_line (8, 0.3f);
+  cpgclos ();
+  CHECK (count_steps (kind, kind->name, 7) == 1 && count_steps (kind, kind->name, 8) == 1);
+
+  CHECK (open_again (kind) > 0);
+  cpgsubp (2, 1);
+  cpgpanl (1, 1);
+  for (i = 0; i < 2; i++)
+    {
+      cpgpage ();
+      draw_line (9 + i, 0.3f);
+    }
+  cpgclos ();
+  CHECK (count_steps (kind, kind->name, 10) == 1 && count_steps (kind, kind->name, -1) == 1);
 }
 
 /* Only the last page of a PDF file is added to */
