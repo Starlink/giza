@@ -1,0 +1,48 @@
+#!/bin/sh
+# Whether the window program shows a window with SDL's driver for X11 if OpenGL does not work, as
+# through ssh to the X server of a Mac. Mesa is told to leave OpenGL to the X server here, and Xvfb
+# refuses that. The window is in Xvfb, and not on the screen of the user.
+#
+# This is skipped if there is no Xvfb, or if SDL has no driver for X11.
+
+program=`cd ../../window && pwd`/giza-window
+place=`mktemp -d /tmp/giza-x11-XXXXXX` || exit 99
+
+finish ()
+{
+  "$program" stop >/dev/null 2>&1
+  test -z "$server" || kill $server 2>/dev/null
+  rm -rf "$place"
+}
+
+server=
+trap 'finish; exit 1' 1 2 15
+Xvfb -displayfd 3 -screen 0 800x600x24 -nolisten tcp 3>"$place/number" 2>"$place/server.txt" &
+server=$!
+tries=0
+while test ! -s "$place/number"; do
+  if test $tries -ge 100 || ! kill -0 $server 2>/dev/null; then
+    echo "There is no Xvfb: `tail -1 "$place/server.txt"`"
+    finish
+    exit 77
+  fi
+  sleep 0.1
+  tries=`expr $tries + 1`
+done
+DISPLAY=:`cat "$place/number"`
+SDL_VIDEO_DRIVER=x11
+LIBGL_ALWAYS_INDIRECT=1
+export DISPLAY SDL_VIDEO_DRIVER LIBGL_ALWAYS_INDIRECT
+unset SDL_FRAMEBUFFER_ACCELERATION
+
+"$program" make window >"$place/said.txt" 2>&1
+status=$?
+cat "$place/said.txt"
+if grep 'x11 not available' "$place/said.txt" >/dev/null; then
+  status=77
+elif test $status -eq 0; then
+  # it goes on with what it has shown
+  test "`"$program" list`" = window || status=1
+fi
+finish
+exit $status

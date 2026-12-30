@@ -36,4 +36,5 @@ test/window/*.trs
 test/window/*.pdf
 test/window/test-*
 !test/window/test-*.c
+!test/window/test-window-x11
 !test/window/test-wrapper

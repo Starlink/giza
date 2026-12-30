@@ -978,6 +978,10 @@ start_display (void)
     }
   if (strcmp (driver, "cocoa") == 0)
     _giza_macos_start ();
+  /* SDL would try OpenGL first. That fails with many X servers on another machine, and an error of
+   * X that comes from it ends this program. The variable of the same name is stronger than this. */
+  if (strcmp (driver, "x11") == 0)
+    SDL_SetHint (SDL_HINT_FRAMEBUFFER_ACCELERATION, "0");
   return 0;
 }
 
