@@ -544,6 +544,60 @@ act (giza_screen_event_t event)
   return failed;
 }
 
+static inline giza_screen_event_t
+event_in (const char *window, giza_screen_event_kind_t kind)
+{
+  giza_screen_event_t event;
+
+  memset (&event, 0, sizeof (event));
+  snprintf (event.name, sizeof (event.name), "%s", window);
+  event.kind = kind;
+  return event;
+}
+
+static inline void
+resize (const char *window, int width, int height)
+{
+  giza_screen_event_t event = event_in (window, GIZA_EVENT_RESIZE);
+
+  event.width = width;
+  event.height = height;
+  CHECK (act (event) == 0);
+}
+
+static inline void
+close_window (const char *window)
+{
+  CHECK (act (event_in (window, GIZA_EVENT_CLOSE)) == 0);
+}
+
+static inline int
+has_size (cairo_surface_t *picture, int width, int height)
+{
+  return picture && cairo_image_surface_get_width (picture) == width
+    && cairo_image_surface_get_height (picture) == height;
+}
+
+/* Whether the picture of a window soon has a size. It gets that of the window some time after the
+ * user has stopped to change it. */
+static inline int
+has_size_soon (const char *window, int width, int height)
+{
+  const double until = _giza_seconds () + SOON;
+  int is_good;
+
+  do
+    {
+      cairo_surface_t *picture = get_picture (window);
+
+      is_good = has_size (picture, width, height);
+      if (picture)
+        cairo_surface_destroy (picture);
+    }
+  while (!is_good && _giza_seconds () < until && (pause_for (0.01), 1));
+  return is_good;
+}
+
 /* The number of windows that are private or not, and of those that the user has closed */
 static inline void
 count_windows (int *private_ones, int *named, int *hidden)
@@ -690,6 +744,7 @@ set_up (void)
   setenv ("GIZA_WINDOW_TEST", "1", 1);
   setenv ("SDL_VIDEO_DRIVER", "dummy", 1);
   unsetenv ("GIZA_WINDOW_IDLE");
+  unsetenv ("SSH_CONNECTION");
   setenv ("DISPLAY", ":91", 1);
   unsetenv ("WAYLAND_DISPLAY");
   unsetenv ("XDG_RUNTIME_DIR");

@@ -385,17 +385,6 @@ ends_with (const program_t *program, int status)
  *
  *************************************************************/
 
-static giza_screen_event_t
-event_in (const char *window, giza_screen_event_kind_t kind)
-{
-  giza_screen_event_t event;
-
-  memset (&event, 0, sizeof (event));
-  snprintf (event.name, sizeof (event.name), "%s", window);
-  event.kind = kind;
-  return event;
-}
-
 static void
 move_to (const char *window, double x, double y)
 {
@@ -435,22 +424,6 @@ type (const char *window, char key)
   const char text[2] = { key, '\0' };
 
   press_key (window, key, 0, text);
-}
-
-static void
-resize (const char *window, int width, int height)
-{
-  giza_screen_event_t event = event_in (window, GIZA_EVENT_RESIZE);
-
-  event.width = width;
-  event.height = height;
-  CHECK (act (event) == 0);
-}
-
-static void
-close_window (const char *window)
-{
-  CHECK (act (event_in (window, GIZA_EVENT_CLOSE)) == 0);
 }
 
 static int
@@ -596,6 +569,7 @@ check_sizes (void)
       const double top = floor ((height - scale * HEIGHT) / 2. + 1.e-6);
 
       resize ("sizes", width, height);
+      CHECK (has_size_soon ("sizes", width, height));
       press_button ("sizes", 1, left + scale * 600., top + scale * 70.);
       CHECK (GETS (program, ++number, 'A', 600., 70.));
 
@@ -615,6 +589,46 @@ check_sizes (void)
         CHECK (is_waited_for ("sizes", 1));
     }
   CHECK (ends_with (&program, 0));
+}
+
+/* The pointer is put where the cursor is to be, also if the window has just got another size. A
+ * pointer that is less than a pixel beside it has not moved. */
+static void
+check_pointer (void)
+{
+  static const char *const names[] = { "paper-1", "paper-2", "paper-3" };
+  const double scale = 400. / HEIGHT, left = floor ((1000. - scale * WIDTH) / 2.);
+  int i;
+
+  for (i = 0; i < (int) (sizeof (names) / sizeof (names[0])); i++)
+    {
+      char device[40];
+      program_t program;
+
+      snprintf (device, sizeof (device), "open=%s/GWM", names[i]);
+      program = PROGRAM (device, "paper", "page", "pixels", "lines=3", "ask=10,10");
+      CHECK (is_waited_for (names[i], 1));
+      move_to (names[i], 10.5, 9.5);
+      type (names[i], 'a');
+      CHECK (gets_near (&program, 1, 1, 'a', 10., 10., 0.001));
+      CHECK (ends_with (&program, 0));
+    }
+
+  {
+    const program_t program = PROGRAM ("open=resized/GWM", "page", "pixels", "say=drawn",
+                                       "wait=resized-1", "ask=300,200");
+
+    wait_until_said (program.output, "drawn\n");
+    resize ("resized", 1000, 400);
+    let_go ("resized-1");
+    CHECK (is_waited_for ("resized", 1));
+    CHECK (has_size_soon ("resized", 1000, 400));
+    move_to ("resized", left + scale * 300. + 0.5, scale * 200. - 0.5);
+    type ("resized", 'b');
+    CHECK (gets_near (&program, 1, 1, 'b', 300., 200., 0.001));
+    CHECK (ends_with (&program, 0));
+    unlink ("resized-1");
+  }
 }
 
 /* The arrow keys at the edges of the page, whose last pixels are at WIDTH - 1 and HEIGHT - 1 */
@@ -647,6 +661,7 @@ check_edges (void)
   /* the pointer is to the right of the page */
   CHECK (is_waited_for ("edges", 1));
   resize ("edges", 1000, 400);
+  CHECK (has_size_soon ("edges", 1000, 400));
   move_to ("edges", 990., 200.);
   press_key ("edges", KEY_UP, SHIFT, "");
   press_key ("edges", KEY_LEFT, 0, "");
@@ -1252,6 +1267,7 @@ check_movements (void)
 
   CHECK (is_waited_for ("moves", 1));
   resize ("moves", 3000, 2000);
+  CHECK (has_size_soon ("moves", 3000, 2000));
   without_band = work_of_movements ();
   type ("moves", 'a');
   with_band = work_of_movements ();
@@ -1744,6 +1760,7 @@ main (int argc, char *argv[])
   check_keys ();
   check_arrows ();
   check_sizes ();
+  check_pointer ();
   check_edges ();
   check_bands ();
   check_band_colour ();

@@ -32,6 +32,17 @@ void _giza_sheet_destroy (giza_sheet_t *sheet);   /* can be NULL */
 int  _giza_sheet_add (giza_sheet_t *sheet, giza_drawing_t *steps);
 int  _giza_sheet_resize (giza_sheet_t *sheet, int width, int height); /* pixels; repaints */
 
+/* The most memory that the steps can take, but at least that of two pictures. The older ones are
+ * replaced by an image of what they look like if they would take more. */
+void _giza_sheet_limit (giza_sheet_t *sheet, size_t bytes);
+
+/* Forgets the steps that are under later ones. Without this it is done now and then when steps are
+ * added. */
+void _giza_sheet_tidy (giza_sheet_t *sheet);
+
+/* The steps, which stay the sheet's */
+const giza_drawing_t *_giza_sheet_drawing (const giza_sheet_t *sheet);
+
 /* Leaves nothing, and gives the page a size. The picture keeps its own. */
 void _giza_sheet_clear (giza_sheet_t *sheet, int width, int height);
 

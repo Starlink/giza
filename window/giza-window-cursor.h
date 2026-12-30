@@ -57,9 +57,9 @@ void _giza_cursor_stepped (giza_server_t *server, giza_shown_t *window, int dx, 
  * where the pointer is. */
 void _giza_cursor_returned (giza_server_t *server, giza_shown_t *window);
 
-/* Gives the picture of a page the size of its window, for which there may be too little memory.
- * Then it keeps the old one, and the display scales it. */
-void _giza_fit_picture (const giza_server_t *server, giza_shown_t *window);
+/* Gives the picture of a page the size of its window, whose size the program or this one has
+ * changed. While the user does that, it is done when the size stays the same. */
+void _giza_fit_at_once (const giza_server_t *server, giza_shown_t *window);
 
 /* What the window shows: the picture of its page, with a band over it if there is one. It is that
  * of the window, until it is changed. */

@@ -26,6 +26,7 @@
 #include <errno.h>
 #include <math.h>
 #include <pthread.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -34,6 +35,17 @@
 
 /* Seconds without a window that is shown and without a connection until the program ends */
 #define IDLE_SECONDS 3600.
+
+/* The same in a session of ssh, which does not end before all programs that use its display */
+#define REMOTE_IDLE_SECONDS 60.
+
+/* Megabytes that the steps of a window can take */
+#define MOST_MEGABYTES 500.
+
+/* Seconds that a window has the same size until its picture is painted again at that size. While
+ * the user changes it the picture is stretched, as painting many steps can take longer than the
+ * time to the next size. */
+#define STEADY_SECONDS 0.1
 
 /* Seconds that another window program has to end, after it has given up its socket */
 #define LOCK_SECONDS 5.
@@ -131,6 +143,7 @@ _giza_show_window (giza_server_t *server, giza_shown_t *window)
     return;
   window->is_changed = 1;
   server->display->show (window);
+  _giza_fit_at_once (server, window);
   _giza_count_shown (server);
 }
 
@@ -164,6 +177,7 @@ _giza_create_window (giza_server_t *server, const giza_screen_make_t *make, cons
       free (window);
       return NULL;
     }
+  _giza_sheet_limit (window->sheet, server->most_bytes);
   window->is_private = request->is_private;
   strcpy (window->name, request->is_private ? "" : request->name);
   _giza_set_title (window->title, request->title[0] ? request->title
@@ -182,6 +196,7 @@ _giza_create_window (giza_server_t *server, const giza_screen_make_t *make, cons
       _giza_free_window (window);
       return NULL;
     }
+  _giza_fit_at_once (server, window);
   while (*place && strcmp ((*place)->name, window->name) < 0)
     place = &(*place)->next;
   window->next = *place;
@@ -209,6 +224,31 @@ _giza_destroy_window (giza_server_t *server, giza_shown_t *window)
     _giza_leave_cursor (server, NULL);
 }
 
+/* Gives the picture of a page the size of its window, unless that has changed just before */
+static void
+_giza_fit_picture (const giza_server_t *server, giza_shown_t *window)
+{
+  cairo_surface_t *picture = _giza_sheet_picture (window->sheet);
+  const double now = _giza_seconds ();
+  int width, height;
+
+  server->display->measure (window, &width, &height);
+  if (cairo_image_surface_get_width (picture) == width
+      && cairo_image_surface_get_height (picture) == height)
+    {
+      window->fit_time = 0.;
+      return;
+    }
+  if (window->fit_time == 0. || window->seen_width != width || window->seen_height != height)
+    {
+      window->seen_width = width;
+      window->seen_height = height;
+      window->fit_time = now + STEADY_SECONDS;
+    }
+  if (now >= window->fit_time)
+    _giza_fit_at_once (server, window);
+}
+
 /* Paints a window if it is changed, and returns what it shows */
 static cairo_surface_t *
 _giza_paint_window (giza_server_t *server, giza_shown_t *window)
@@ -217,8 +257,8 @@ _giza_paint_window (giza_server_t *server, giza_shown_t *window)
 
   if (!window->is_changed)
     return window->cursor.picture ? window->cursor.picture : _giza_sheet_picture (window->sheet);
-  window->is_changed = 0;
   _giza_fit_picture (server, window);
+  window->is_changed = 0;
   picture = _giza_cursor_picture (server, window);
   server->display->paint (window, picture);
   return picture;
@@ -365,6 +405,7 @@ _giza_do_page (giza_server_t *server, giza_connection_t *connection, giza_reader
       window->page.width = width;
       window->page.height = height;
       server->display->fit (window);
+      _giza_fit_at_once (server, window);
     }
   _giza_answer (server, connection, GIZA_MESSAGE_DONE, NULL, 0);
 }
@@ -564,6 +605,8 @@ _giza_do_message (giza_server_t *server, giza_connection_t *connection,
         {
           _giza_paint_window (server, window);
           _giza_answer (server, connection, GIZA_MESSAGE_DONE, NULL, 0);
+          /* the program does not wait for this */
+          _giza_sheet_tidy (window->sheet);
         }
       break;
     case GIZA_MESSAGE_MAKE:
@@ -665,7 +708,10 @@ _giza_server_work (giza_server_t *server)
     _giza_do_tasks (server);
   while (_giza_has_next_task (server) && _giza_seconds () < until);
   for (window = server->windows; window; window = window->next)
-    _giza_paint_window (server, window);
+    {
+      window->is_changed |= window->fit_time > 0. && _giza_seconds () >= window->fit_time;
+      _giza_paint_window (server, window);
+    }
 
   pthread_mutex_lock (&server->mutex);
   server->is_woken = 0;
@@ -695,6 +741,22 @@ int
 _giza_server_has_windows (const giza_server_t *server)
 {
   return server->windows != NULL;
+}
+
+/**
+ * The time until the first picture gets the size of its window, if that does not change again
+ */
+int
+_giza_server_pause (const giza_server_t *server)
+{
+  const double now = _giza_seconds ();
+  const giza_shown_t *window;
+  double pause = HUGE_VAL;
+
+  for (window = server->windows; window; window = window->next)
+    if (window->fit_time > 0.)
+      pause = MIN (pause, window->fit_time - now);
+  return pause == HUGE_VAL ? -1 : (int) ceil (1000. * MAX (pause, 0.));
 }
 
 /**
@@ -758,15 +820,24 @@ _giza_free_server (giza_server_t *server)
   free (server);
 }
 
+/* The value of a variable of the environment, or another one if that is not a positive number */
+static double
+_giza_number_of (const char *variable, double otherwise)
+{
+  const char *text = _giza_environment (variable);
+  const double number = text ? strtod (text, NULL) : 0.;
+
+  return number > 0. ? number : otherwise;
+}
+
 /**
  * Creates the server, which is the only one of this user and display until it is destroyed
  */
 giza_server_t *
 _giza_server_create (const giza_display_t *display, char *reason, size_t size)
 {
-  const char *idle = _giza_environment ("GIZA_WINDOW_IDLE");
   const char *test = _giza_environment ("GIZA_WINDOW_TEST");
-  const double idle_seconds = idle ? strtod (idle, NULL) : 0.;
+  const double most_bytes = _giza_number_of ("GIZA_WINDOW_MEMORY", MOST_MEGABYTES) * 1048576.;
   giza_server_t *server = calloc (1, sizeof (*server));
 
   if (!server)
@@ -778,7 +849,9 @@ _giza_server_create (const giza_display_t *display, char *reason, size_t size)
   pthread_cond_init (&server->has_changed, NULL);
   server->display = display;
   server->is_test = test && strcmp (test, "1") == 0;
-  server->idle_seconds = idle_seconds > 0. ? idle_seconds : IDLE_SECONDS;
+  server->idle_seconds = _giza_number_of ("GIZA_WINDOW_IDLE", _giza_environment ("SSH_CONNECTION")
+                                          ? REMOTE_IDLE_SECONDS : IDLE_SECONDS);
+  server->most_bytes = most_bytes < (double) SIZE_MAX ? (size_t) most_bytes : SIZE_MAX;
   server->lock = server->listener = server->bell[0] = server->bell[1] = -1;
   server->most_connections = _giza_most_connections ();
 

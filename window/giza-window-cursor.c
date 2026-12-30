@@ -83,26 +83,33 @@ _giza_cursor_start (giza_shown_t *window)
   cursor->pointer_x = cursor->pointer_y = -HUGE_VAL;
 }
 
+/**
+ * Gives the picture of a page the size of its window. If there is too little memory for it the old
+ * one stays and is stretched.
+ */
 void
-_giza_fit_picture (const giza_server_t *server, giza_shown_t *window)
+_giza_fit_at_once (const giza_server_t *server, giza_shown_t *window)
 {
   cairo_surface_t *picture = _giza_sheet_picture (window->sheet);
   int width, height;
 
   server->display->measure (window, &width, &height);
-  if (cairo_image_surface_get_width (picture) != width
-      || cairo_image_surface_get_height (picture) != height)
-    _giza_sheet_resize (window->sheet, width, height);
+  window->fit_time = 0.;
+  if (cairo_image_surface_get_width (picture) == width
+      && cairo_image_surface_get_height (picture) == height)
+    return;
+  _giza_sheet_resize (window->sheet, width, height);
+  window->is_changed = 1;
 }
 
-/* The size of a window in pixels, and how many pixels of its picture there are for one of them */
+/* The size of a window in pixels, and how many pixels of its picture there are for one of them.
+ * While the user changes the size the picture is stretched, and so is what the user points at. */
 static void
-_giza_measure (const giza_server_t *server, giza_shown_t *window, int size[2], double scale[2])
+_giza_measure (const giza_server_t *server, const giza_shown_t *window, int size[2],
+               double scale[2])
 {
-  cairo_surface_t *picture;
+  cairo_surface_t *picture = _giza_sheet_picture (window->sheet);
 
-  _giza_fit_picture (server, window);
-  picture = _giza_sheet_picture (window->sheet);
   server->display->measure (window, &size[0], &size[1]);
   scale[0] = (double) cairo_image_surface_get_width (picture) / size[0];
   scale[1] = (double) cairo_image_surface_get_height (picture) / size[1];
@@ -110,7 +117,7 @@ _giza_measure (const giza_server_t *server, giza_shown_t *window, int size[2], d
 
 /* Finds the cursor on the page. It is at the nearest point if the pointer is outside. */
 static void
-_giza_find_cursor (const giza_server_t *server, giza_shown_t *window, double *x, double *y)
+_giza_find_cursor (const giza_server_t *server, const giza_shown_t *window, double *x, double *y)
 {
   const giza_cursor_t *cursor = &window->cursor;
   double scale[2];
@@ -128,7 +135,8 @@ _giza_find_cursor (const giza_server_t *server, giza_shown_t *window, double *x,
   _giza_bound_cursor (window, x, y);
 }
 
-/* Puts the cursor at a place on the page, and the pointer too if that is possible */
+/* Puts the cursor at a place on the page, and the pointer too if that is possible. The pointer
+ * stays there, so the picture has to have the size that it keeps, and not to be stretched. */
 static void
 _giza_place_cursor (const giza_server_t *server, giza_shown_t *window, double x, double y)
 {
@@ -136,6 +144,7 @@ _giza_place_cursor (const giza_server_t *server, giza_shown_t *window, double x,
   double scale[2];
   int size[2];
 
+  _giza_fit_at_once (server, window);
   _giza_bound_cursor (window, &x, &y);
   cursor->is_placed = 1;
   cursor->x = x;
@@ -479,14 +488,11 @@ cairo_surface_t *
 _giza_cursor_picture (const giza_server_t *server, giza_shown_t *window)
 {
   const giza_wait_t *owner = _giza_cursor_owner (window);
-  cairo_surface_t *picture, *copy = window->cursor.picture;
+  cairo_surface_t *picture = _giza_sheet_picture (window->sheet), *copy = window->cursor.picture;
   giza_band_shape_t shape;
   cairo_t *context;
   double x, y;
 
-  /* this can give the page another picture */
-  _giza_find_cursor (server, window, &x, &y);
-  picture = _giza_sheet_picture (window->sheet);
   if (!_giza_has_band (window))
     {
       if (copy)
@@ -507,6 +513,7 @@ _giza_cursor_picture (const giza_server_t *server, giza_shown_t *window)
   shape = owner->request.shape;
   shape.width = window->page.width;
   shape.height = window->page.height;
+  _giza_find_cursor (server, window, &x, &y);
   context = _giza_sheet_context (window->sheet, copy);
   _giza_draw_band (context, &shape, x, y);
   cairo_destroy (context);

@@ -149,6 +149,10 @@ void _giza_drawing_replay (const giza_drawing_t *drawing, cairo_t *context);
 void _giza_drawing_paint (const giza_drawing_t *drawing, cairo_t *context);  /* on an image */
 /* removes the steps that cannot be seen from a list with holes; returns their number */
 int  _giza_drawing_prune (giza_drawing_t *drawing);
+/* removes the steps that are under later ones from a list without holes; the same */
+int  _giza_drawing_forget_covered (giza_drawing_t *drawing);
+size_t _giza_drawing_bytes (const giza_drawing_t *drawing);  /* memory that the steps take */
+void _giza_drawing_trim (giza_drawing_t *drawing);   /* gives back that for steps that are gone */
 
 /* Parts of these that the files about drawings share */
 void _giza_release_pen (giza_step_pen_t *pen);   /* one step less has it; can be NULL */

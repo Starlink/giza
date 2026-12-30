@@ -17,12 +17,19 @@
  * The picture has the size of the window in pixels. The page is scaled to fit in it and is in
  * its middle. What is beside it has the color of the background, whatever is drawn. New steps
  * are painted over what is there, which gives the same picture as painting all of them again.
+ *
+ * So a window that is used for a long time would need more and more memory. The steps that are
+ * under later ones are forgotten, and if the others take too much the older ones become an image
+ * of the page at the present size.
  */
 
 #include "giza-private.h"
+#include "giza-shared.h"
 #include "giza-window-sheet.h"
 #include <math.h>
+#include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 
 struct giza_sheet
 {
@@ -33,7 +40,18 @@ struct giza_sheet
   cairo_surface_t *picture;
   double scale;                  /* pixels to a unit */
   double left, top;              /* where the page is on the picture: whole pixels */
+  size_t bytes;                  /* that the steps take */
+  size_t most_bytes;             /* that they can take */
+  int has_new_cover;             /* since the last look for steps that are under others there is
+                                    one that they can be under */
+  int next_steps;                /* there is another look when there are more steps than this, */
+  size_t next_bytes;             /* or when they take more memory */
 };
+
+/* So many steps, or bytes, are not worth a look at which of them can be seen. Otherwise there
+ * is one when there is twice as much as after the last one. */
+#define FEW_STEPS 100
+#define FEW_BYTES ((size_t) 16 << 20)
 
 /* The part of a pixel at the edge of the page that rounding can add to it */
 #define ROUNDING 1.e-6
@@ -62,9 +80,9 @@ _giza_place_page (giza_sheet_t *sheet)
 }
 
 static void
-_giza_paint_background (const giza_sheet_t *sheet)
+_giza_paint_background (const giza_sheet_t *sheet, cairo_surface_t *picture)
 {
-  cairo_t *context = cairo_create (sheet->picture);
+  cairo_t *context = cairo_create (picture);
 
   cairo_set_source_rgb (context, sheet->background[0], sheet->background[1],
                         sheet->background[2]);
@@ -88,12 +106,13 @@ _giza_sheet_context (const giza_sheet_t *sheet, cairo_surface_t *picture)
   return context;
 }
 
-/* Paints steps over what is there, on the pixels that the page is on. Returns nonzero if any
- * is missing, for lack of memory. */
+/* Paints steps over what is on a picture, on the pixels that the page is on. Returns nonzero if
+ * any is missing, for lack of memory. */
 static int
-_giza_paint_steps (const giza_sheet_t *sheet, const giza_drawing_t *steps)
+_giza_paint_steps (const giza_sheet_t *sheet, const giza_drawing_t *steps,
+                   cairo_surface_t *picture)
 {
-  cairo_t *context = _giza_sheet_context (sheet, sheet->picture);
+  cairo_t *context = _giza_sheet_context (sheet, picture);
   cairo_font_options_t *options = cairo_font_options_create ();
   cairo_status_t status;
 
@@ -107,6 +126,156 @@ _giza_paint_steps (const giza_sheet_t *sheet, const giza_drawing_t *steps)
   cairo_destroy (context);
   return status != CAIRO_STATUS_SUCCESS;
 }
+
+/*************************************************************
+ *
+ *  The memory of the steps
+ *
+ *************************************************************/
+
+/* Counts the memory again when some steps are gone, after that for their places is given back */
+static void
+_giza_count_rest (giza_sheet_t *sheet)
+{
+  _giza_drawing_trim (sheet->drawing);
+  sheet->bytes = _giza_drawing_bytes (sheet->drawing);
+}
+
+/* All steps have been looked at, or there are none */
+static void
+_giza_forget_looks (giza_sheet_t *sheet)
+{
+  _giza_count_rest (sheet);
+  sheet->has_new_cover = 0;
+  sheet->next_steps = 2 * sheet->drawing->nsteps + FEW_STEPS;
+  sheet->next_bytes = 2 * sheet->bytes + FEW_BYTES;
+}
+
+/* A step that paints a picture of the present size again. It has the picture then, which without
+ * memory for the step is destroyed. Returns 0 in that case. */
+static int
+_giza_make_picture_step (const giza_sheet_t *sheet, cairo_surface_t *picture, giza_step_t *step)
+{
+  giza_step_pen_t *pen = calloc (1, sizeof (*pen));
+  giza_step_image_t *image = calloc (1, sizeof (*image));
+  const giza_box_t clip = {
+    -sheet->width, -sheet->height, 2. * sheet->width, 2. * sheet->height
+  };
+
+  if (!pen || !image)
+    {
+      free (pen);
+      free (image);
+      cairo_surface_destroy (picture);
+      return 0;
+    }
+
+  pen->references = 1;
+  pen->colour_index = GIZA_FOREGROUND_COLOUR;
+  pen->colour[3] = 1.;
+  pen->op = CAIRO_OPERATOR_OVER;
+  /* more than the page, whose last pixels can be there only in part. All of them are painted. */
+  pen->clip = clip;
+  cairo_matrix_init (&pen->matrix, 1. / sheet->scale, 0., 0., 1. / sheet->scale,
+                     -sheet->left / sheet->scale, -sheet->top / sheet->scale);
+  image->references = 1;
+  image->pixels = picture;
+  /* at the same size cairo copies the pixels, and at others this looks best */
+  image->extend = CAIRO_EXTEND_PAD;
+  image->filter = CAIRO_FILTER_GOOD;
+
+  memset (step, 0, sizeof (*step));
+  step->kind = GIZA_STEP_IMAGE;
+  step->pen = pen;
+  step->image = image;
+  return 1;
+}
+
+/* Replaces the older half of the steps by an image of what they look like. Returns 0, and leaves
+ * them, if there is no memory for it. */
+static int
+_giza_flatten_half (giza_sheet_t *sheet)
+{
+  giza_drawing_t *drawing = sheet->drawing, older = *drawing;
+  cairo_surface_t *picture = _giza_new_picture (cairo_image_surface_get_width (sheet->picture),
+                                                cairo_image_surface_get_height (sheet->picture));
+  giza_step_t step;
+  int i;
+
+  if (!picture)
+    return 0;
+  /* one of two steps can be such an image already */
+  older.nsteps = drawing->nsteps <= 2 ? drawing->nsteps : MAX (2, (drawing->nsteps + 1) / 2);
+  _giza_paint_background (sheet, picture);
+  if (_giza_paint_steps (sheet, &older, picture) != 0)
+    {
+      cairo_surface_destroy (picture);
+      return 0;
+    }
+  if (!_giza_make_picture_step (sheet, picture, &step))
+    return 0;
+
+  for (i = 0; i < older.nsteps; i++)
+    _giza_clear_step (&drawing->steps[i]);
+  drawing->steps[0] = step;
+  drawing->nsteps -= older.nsteps - 1;
+  memmove (drawing->steps + 1, drawing->steps + older.nsteps,
+           (size_t) (drawing->nsteps - 1) * sizeof (*drawing->steps));
+  return 1;
+}
+
+/* Keeps the steps below the limit. Two pictures are the least, so that an image of the page and
+ * some new steps have room there. */
+static void
+_giza_keep_limit (giza_sheet_t *sheet)
+{
+  const size_t picture = (size_t) cairo_image_surface_get_stride (sheet->picture)
+    * (size_t) cairo_image_surface_get_height (sheet->picture);
+  const size_t most = MAX (sheet->most_bytes, 2 * picture);
+  int has_more = 1;
+
+  if (sheet->bytes <= most)
+    return;
+  _giza_sheet_tidy (sheet);
+  while (sheet->bytes > most && has_more)
+    {
+      /* a single step can be a large image, but what replaces it is the least there can be */
+      has_more = sheet->drawing->nsteps > 1;
+      has_more &= _giza_flatten_half (sheet);
+      _giza_count_rest (sheet);
+    }
+}
+
+void
+_giza_sheet_limit (giza_sheet_t *sheet, size_t bytes)
+{
+  sheet->most_bytes = bytes;
+  _giza_keep_limit (sheet);
+}
+
+/**
+ * Forgets the steps that are under later ones. The picture stays as it is.
+ */
+void
+_giza_sheet_tidy (giza_sheet_t *sheet)
+{
+  if (!sheet->has_new_cover)
+    return;
+  _giza_drawing_forget_covered (sheet->drawing);
+  _giza_forget_looks (sheet);
+}
+
+const giza_drawing_t *
+_giza_sheet_drawing (const giza_sheet_t *sheet)
+{
+  return sheet->drawing;
+}
+
+/*************************************************************
+ *
+ *  The sheet
+ *
+ *************************************************************/
 
 /**
  * An empty page of a size in its own units, or NULL if there is no memory
@@ -133,7 +302,9 @@ _giza_sheet_create (int width, int height, double units_per_inch, const double b
       return NULL;
     }
   _giza_place_page (sheet);
-  _giza_paint_background (sheet);
+  _giza_paint_background (sheet, sheet->picture);
+  sheet->most_bytes = SIZE_MAX;
+  _giza_forget_looks (sheet);
   return sheet;
 }
 
@@ -154,19 +325,22 @@ _giza_sheet_destroy (giza_sheet_t *sheet)
 
 /**
  * Adds steps to the page and paints them. The list is freed. Returns nonzero if any of them is
- * missing, for lack of memory.
+ * missing, for lack of memory. Older ones can become an image.
  */
 int
 _giza_sheet_add (giza_sheet_t *sheet, giza_drawing_t *steps)
 {
   giza_drawing_t *drawing = sheet->drawing;
   giza_drawing_t added;
-  const int first = drawing->nsteps;
+  const int first = drawing->nsteps, size = drawing->size;
   int i, is_erased = 0, failed = 0;
 
   for (i = 0; i < steps->nsteps; i++)
     {
-      is_erased |= steps->steps[i].kind == GIZA_STEP_CLEAR;
+      const giza_step_kind_t kind = steps->steps[i].kind;
+
+      is_erased |= kind == GIZA_STEP_CLEAR;
+      sheet->has_new_cover |= kind == GIZA_STEP_FILL || kind == GIZA_STEP_IMAGE;
       failed |= !_giza_drawing_add (drawing, steps->steps[i]);
     }
   steps->nsteps = 0;             /* the other list has them now */
@@ -175,10 +349,15 @@ _giza_sheet_add (giza_sheet_t *sheet, giza_drawing_t *steps)
   added = *drawing;
   added.steps += first;
   added.nsteps -= first;
-  failed |= added.nsteps > 0 && _giza_paint_steps (sheet, &added);
-  /* this looks at all steps, of which there can be very many */
-  if (is_erased)
-    _giza_drop_erased (drawing);
+  added.size -= size;            /* the array has grown by this */
+  sheet->bytes += _giza_drawing_bytes (&added);
+  failed |= added.nsteps > 0 && _giza_paint_steps (sheet, &added, sheet->picture);
+  /* these look at all steps, of which there can be very many */
+  if (is_erased && _giza_drop_erased (drawing) > 0)
+    _giza_count_rest (sheet);
+  if (drawing->nsteps > sheet->next_steps || sheet->bytes > sheet->next_bytes)
+    _giza_sheet_tidy (sheet);
+  _giza_keep_limit (sheet);
   return failed;
 }
 
@@ -194,10 +373,11 @@ _giza_sheet_clear (giza_sheet_t *sheet, int width, int height)
   for (i = 0; i < sheet->drawing->nsteps; i++)
     _giza_clear_step (&sheet->drawing->steps[i]);
   sheet->drawing->nsteps = 0;
+  _giza_forget_looks (sheet);
   sheet->width = width;
   sheet->height = height;
   _giza_place_page (sheet);
-  _giza_paint_background (sheet);
+  _giza_paint_background (sheet, sheet->picture);
 }
 
 /**
@@ -233,8 +413,8 @@ _giza_sheet_resize (giza_sheet_t *sheet, int width, int height)
   cairo_surface_destroy (sheet->picture);
   sheet->picture = picture;
   _giza_place_page (sheet);
-  _giza_paint_background (sheet);
-  return _giza_paint_steps (sheet, sheet->drawing);
+  _giza_paint_background (sheet, sheet->picture);
+  return _giza_paint_steps (sheet, sheet->drawing, sheet->picture);
 }
 
 /**

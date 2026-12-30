@@ -304,6 +304,28 @@ _giza_last_step (void)
   return drawing->nsteps > 0 ? &drawing->steps[drawing->nsteps - 1] : NULL;
 }
 
+/* The places for steps in the first array of a list */
+#define FEW_PLACES 64
+
+/* Moves the steps of a list to an array with another number of places. Returns 0 if there is no
+ * memory for it. This does not use realloc, which makes a large block longer where it is on macOS:
+ * the memory of such a block is not used again after it is freed, so a program that fills and
+ * empties a list many times would take more and more. */
+static int
+_giza_set_places (giza_drawing_t *drawing, int size)
+{
+  giza_step_t *steps = malloc ((size_t) size * sizeof (*steps));
+
+  if (!steps)
+    return 0;
+  if (drawing->nsteps > 0)
+    memcpy (steps, drawing->steps, (size_t) drawing->nsteps * sizeof (*steps));
+  free (drawing->steps);
+  drawing->steps = steps;
+  drawing->size = size;
+  return 1;
+}
+
 /**
  * Puts a step at the end of a drawing, which then has what the step has. Returns 0 if there
  * is no memory for it, and then what it has is freed.
@@ -311,21 +333,26 @@ _giza_last_step (void)
 int
 _giza_drawing_add (giza_drawing_t *drawing, giza_step_t step)
 {
-  if (drawing->nsteps == drawing->size)
+  if (drawing->nsteps == drawing->size
+      && !_giza_set_places (drawing, drawing->size > 0 ? 2 * drawing->size : FEW_PLACES))
     {
-      const int size = drawing->size > 0 ? 2 * drawing->size : 64;
-      giza_step_t *steps = realloc (drawing->steps, (size_t) size * sizeof (*steps));
-
-      if (!steps)
-        {
-          _giza_clear_step (&step);
-          return 0;
-        }
-      drawing->steps = steps;
-      drawing->size = size;
+      _giza_clear_step (&step);
+      return 0;
     }
   drawing->steps[drawing->nsteps++] = step;
   return 1;
+}
+
+/**
+ * Gives back most of the memory for places in the array of a list that has no steps there any more.
+ * There are as many places left as after an array has grown.
+ */
+void
+_giza_drawing_trim (giza_drawing_t *drawing)
+{
+  /* the longer array is still good if there is no memory for another */
+  if (drawing->size > FEW_PLACES && drawing->nsteps <= drawing->size / 4)
+    _giza_set_places (drawing, MAX (2 * drawing->nsteps, FEW_PLACES));
 }
 
 /* Puts a step at the end of the current list, which then owns what the step has.
@@ -1116,6 +1143,57 @@ int
 _giza_drawing_length (const giza_drawing_t *drawing)
 {
   return drawing->nsteps;
+}
+
+/* The part of the memory of something that each of those who share it accounts for */
+static double
+_giza_share (size_t bytes, int references)
+{
+  return (double) bytes / references;
+}
+
+static double
+_giza_path_bytes (const giza_step_path_t *path)
+{
+  return path ? _giza_share (sizeof (*path) + (size_t) path->size * sizeof (*path->cairo.data),
+                             path->references) : 0.;
+}
+
+static double
+_giza_image_bytes (const giza_step_image_t *image)
+{
+  const size_t width = (size_t) cairo_image_surface_get_width (image->pixels);
+  const size_t height = (size_t) cairo_image_surface_get_height (image->pixels);
+  const size_t stride = (size_t) cairo_image_surface_get_stride (image->pixels);
+  const size_t indices = image->indices ? width * sizeof (*image->indices) : 0;
+
+  return _giza_share (sizeof (*image) + height * (stride + indices), image->references);
+}
+
+/**
+ * The memory that the steps of a list take, in bytes, and the array that has places for them and
+ * for more. What some of them share counts once.
+ */
+size_t
+_giza_drawing_bytes (const giza_drawing_t *drawing)
+{
+  double bytes = (double) drawing->size * (double) sizeof (*drawing->steps);
+  int i;
+
+  for (i = 0; i < drawing->nsteps; i++)
+    {
+      const giza_step_t *step = &drawing->steps[i];
+
+      bytes += (double) (_giza_text_size (step) + (size_t) step->npieces * sizeof (*step->pieces));
+      bytes += _giza_share (sizeof (*step->pen), step->pen->references);
+      bytes += _giza_path_bytes (step->path) + _giza_path_bytes (step->outline);
+      if (step->font)
+        bytes += _giza_share (sizeof (*step->font) + strlen (step->font->family) + 1,
+                              step->font->references);
+      if (step->image)
+        bytes += _giza_image_bytes (step->image);
+    }
+  return (size_t) (bytes + 0.5);
 }
 
 /* The first step that can be seen: the last one that clears the page, unless its color is

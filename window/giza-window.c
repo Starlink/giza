@@ -393,10 +393,12 @@ is_window_hidden (const giza_shown_t *window)
   return (SDL_GetWindowFlags (window->display) & SDL_WINDOW_HIDDEN) != 0;
 }
 
+/* Waits for the window manager, but not for long, as the page is painted at the new size next */
 static void
 fit_window (giza_shown_t *window)
 {
   SDL_SetWindowSize (window->display, window->page.width, window->page.height);
+  SDL_SyncWindow (window->display);
 }
 
 static void
@@ -748,10 +750,10 @@ serve (void)
       while (_giza_server_is_running (server))
         {
           const int is_busy = _giza_server_work (server);
-          const Sint32 milliseconds = lift_left_window ();
+          const Sint32 lift = lift_left_window (), pause = _giza_server_pause (server);
 
           if (!is_busy)
-            wait_for_something (milliseconds);
+            wait_for_something (lift < 0 || (pause >= 0 && pause < lift) ? pause : lift);
           handle_events ();
         }
     }

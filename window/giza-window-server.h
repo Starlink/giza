@@ -47,6 +47,9 @@ typedef struct giza_shown {
   void *display;                       /* what the display has for it */
   int is_private;
   int is_changed;                      /* it has to be painted */
+  int seen_width, seen_height;         /* the size in pixels to which the picture is stretched
+                                          until that has been the same for some time */
+  double fit_time;                     /* when the picture gets it, or 0 if it has it */
   int is_gone;                         /* it is only there for its connections */
   int nconnections;
   giza_cursor_t cursor;
@@ -92,6 +95,9 @@ void _giza_server_destroy (giza_server_t *server);   /* also the windows; can be
  * in between. */
 int  _giza_server_work (giza_server_t *server);
 int  _giza_server_is_running (giza_server_t *server);
+
+/* Milliseconds until it has to be called also if nothing happens, or -1 if it has not */
+int  _giza_server_pause (const giza_server_t *server);
 
 /* Without a window nothing comes from the user, and this waits for messages, but not longer
  * than some seconds */

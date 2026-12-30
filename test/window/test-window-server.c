@@ -405,26 +405,16 @@ check_events (void)
 {
   giza_screen_event_t event;
   giza_screen_t *screen;
-  cairo_surface_t *picture;
   int private_ones, named, hidden;
 
-  memset (&event, 0, sizeof (event));
   CHECK (draw ("events", 1, 0, 9) == 0);
-  strcpy (event.name, "events");
-  event.kind = GIZA_EVENT_RESIZE;
-  event.width = 1000;
-  event.height = 600;
-  CHECK (act (event) == 0);
-  picture = get_picture ("events");
-  CHECK (picture && cairo_image_surface_get_width (picture) == 1000
-         && cairo_image_surface_get_height (picture) == 600);
-  cairo_surface_destroy (picture);
-  event.width = WIDTH;
-  event.height = HEIGHT;
-  CHECK (act (event) == 0);
+  resize ("events", 1000, 600);
+  CHECK (has_size_soon ("events", 1000, 600));
+  resize ("events", WIDTH, HEIGHT);
+  CHECK (has_size_soon ("events", WIDTH, HEIGHT));
   CHECK (count_lines ("events") == 9);
 
-  event.kind = GIZA_EVENT_KEY;
+  event = event_in ("events", GIZA_EVENT_KEY);
   event.code = 'a';
   CHECK (act (event) == 0);
   event.kind = GIZA_EVENT_CLOSE;
@@ -1256,6 +1246,7 @@ check_idle (void)
 
   stop_program ();
   setenv ("GIZA_WINDOW_IDLE", "1", 1);
+  setenv ("SSH_CONNECTION", "192.0.2.1 50000 192.0.2.2 22", 1);
   CHECK (draw ("idle", 1, 0, 1) == 0);
   memset (&event, 0, sizeof (event));
   strcpy (event.name, "idle");
@@ -1272,6 +1263,7 @@ check_idle (void)
   CHECK (_giza_screen_close (screen) == 0);
   CHECK (ends_within (last_started (), 10.));
   CHECK (_giza_screen_connect (NULL, 0) == GIZA_SCREEN_NOBODY);
+  unsetenv ("SSH_CONNECTION");
   unsetenv ("GIZA_WINDOW_IDLE");
 }
 

@@ -67,6 +67,7 @@ struct giza_server {
   int is_test;                         /* pictures and events are allowed */
   int bell[2];                         /* a pipe that wakes the thread for the sockets */
   double idle_seconds;
+  size_t most_bytes;                   /* that the steps of a window can take */
   pthread_t thread;
 
   /* for the thread of the sockets */

@@ -6,7 +6,7 @@ AM_LDFLAGS = -no-install -lm
 CLEANFILES = *.pdf
 
 window_tests = test-window-sheet test-window-server test-window-device test-window-cursor \
-	test-window-minimized
+	test-window-minimized test-window-session
 TESTS = $(window_tests) test-wrapper
 check_PROGRAMS = $(window_tests)
 dist_check_SCRIPTS = test-wrapper
@@ -23,6 +23,9 @@ test_window_device_LDADD = ../../src/libcpgplot.la ../../src/libgiza.la $(CAIRO_
 
 test_window_cursor_CPPFLAGS = $(test_window_device_CPPFLAGS)
 test_window_cursor_LDADD = $(test_window_device_LDADD)
+
+test_window_session_CPPFLAGS = $(test_window_device_CPPFLAGS)
+test_window_session_LDADD = ../../window/libsheet.la $(test_window_device_LDADD)
 
 test_window_minimized_LDADD = ../../window/libsheet.la ../../src/libgiza.la $(CAIRO_LIBS)
 

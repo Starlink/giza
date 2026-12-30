@@ -77,7 +77,11 @@ These devices draw in its windows, whose page is PGPLOT's:
 - `/xw` is a window that goes when the device is closed, if giza is built without its own X window.
 
 A window that is closed keeps its drawing, and is shown again when a program opens it.
+What is under something that was drawn later is forgotten.
+If the rest takes too much memory, the older half becomes an image, which is not painted again in more detail when the window gets larger.
 `giza-window` ends when no window has been open for an hour, and no program has been connected.
+If it was started in a session of `ssh` this is a minute, as `ssh -X` and `ssh -Y` wait at the end of the session for all programs that use its display.
+The session waits for a window that is open too, and `giza-window stop` closes all windows and ends at once.
 These commands are for its user:
 ```
 giza-window make NAME --size 780x512 --position 100,100 --title TITLE --background white --foreground '#336699' --iconic
@@ -90,7 +94,9 @@ These environment variables change how it is found and when it ends:
 
 - `GIZA_WINDOW_PROGRAM` is the path of `giza-window`, if it is not where giza is installed.
 - `GIZA_WINDOW_DIR` is the directory for the socket, which nobody else may have access to.
-- `GIZA_WINDOW_IDLE` is the number of seconds after which it ends, in place of an hour.
+- `GIZA_WINDOW_IDLE` is the number of seconds after which it ends, in place of an hour, or of a minute in a session of `ssh`.
+- `GIZA_WINDOW_MEMORY` is the number of megabytes that the drawing of one window can take, in place of 500.
+  There is no limit for all windows together.
 
 Basic usage (using giza directly, not via pgplot interface)
 -----------

@@ -28,7 +28,10 @@
  * width, or some outlines. The shape is never smaller than the ink, so that a step can
  * get a clip that it does not need, but is not removed if any of it may be seen.
  *
- * All coordinates are in the units of the device, of which there are 1000 to the inch.
+ * The list of a window has no holes, and all of its steps are painted. There a step can go
+ * when it is under a later one.
+ *
+ * All coordinates are in the units of the device, of which a file has 1000 to the inch.
  */
 
 #include "giza-private.h"
@@ -76,6 +79,14 @@
 #define EFFORT_OF_STEP 1.e4
 #define MAX_EFFORT 1.e8
 #define EFFORT_TO_WRITE 10.
+
+/* How far a step has to be inside of what covers it, unless both end at the same place. The
+ * pixels at the edges of a picture that has a pixel to a unit show some of what is under them. */
+#define PIXEL 1.
+
+/* The nodes of the tree that are looked at for each step, on average, to find what covers the
+ * steps. After that they stay. */
+#define NODES_OF_STEP 200.
 
 /* More than the distance from a step to the edge of the paper */
 #define FAR 1000.
@@ -957,6 +968,27 @@ _giza_is_blank_clear (const giza_step_t *step)
   return step->kind == GIZA_STEP_CLEAR && _giza_is_paper (step->pen);
 }
 
+/* Adds a hole without an outline, or returns NULL if there is no memory */
+static giza_hole_t *
+_giza_new_hole (giza_holes_t *holes, int step, int *size)
+{
+  giza_hole_t *hole;
+
+  if (holes->n == *size)
+    {
+      *size = *size > 0 ? 2 * *size : 16;
+      hole = realloc (holes->holes, (size_t) *size * sizeof (*hole));
+      if (!hole)
+        return NULL;
+      holes->holes = hole;
+    }
+  hole = &holes->holes[holes->n++];
+  memset (hole, 0, sizeof (*hole));
+  hole->step = step;
+  hole->clip = -1;
+  return hole;
+}
+
 /* Adds the hole that a step leaves, if it does. Returns 0 if there is no memory. */
 static int
 _giza_add_hole (giza_holes_t *holes, int step, int *size)
@@ -975,21 +1007,12 @@ _giza_add_hole (giza_holes_t *holes, int step, int *size)
   if (outline->n == 0)
     return 1;
 
-  if (holes->n == *size)
-    {
-      *size = *size > 0 ? 2 * *size : 16;
-      hole = realloc (holes->holes, (size_t) *size * sizeof (*hole));
-      if (!hole)
-        return 0;
-      holes->holes = hole;
-    }
-  hole = &holes->holes[holes->n++];
-  memset (hole, 0, sizeof (*hole));
-  hole->step = step;
+  hole = _giza_new_hole (holes, step, size);
+  if (!hole)
+    return 0;
   hole->first = holes->outlines.n;
   hole->n = outline->n;
   hole->box = _giza_find_box (outline);
-  hole->clip = -1;
   for (i = 0; i < outline->n; i++)
     _giza_add_vertex (&holes->outlines, outline->vertices[i].x, outline->vertices[i].y,
                       i == 0);
@@ -1441,6 +1464,24 @@ _giza_mark_hidden (giza_holes_t *holes, char *hidden)
     hidden[holes->holes[i].step] = 0;
 }
 
+/* Removes the steps that are marked, and returns their number */
+static int
+_giza_remove_marked (giza_drawing_t *drawing, const char *hidden)
+{
+  int i, n = 0, removed;
+
+  if (hidden[drawing->nsteps - 1])
+    drawing->dash = GIZA_NO_DASH;
+  for (i = 0; i < drawing->nsteps; i++)
+    if (hidden[i])
+      _giza_clear_step (&drawing->steps[i]);
+    else
+      drawing->steps[n++] = drawing->steps[i];
+  removed = drawing->nsteps - n;
+  drawing->nsteps = n;
+  return removed;
+}
+
 /**
  * Removes the steps of a list with holes that cannot be seen, and returns their number.
  * The page looks the same without them, but if some holes take too much, others of them
@@ -1456,7 +1497,7 @@ _giza_drawing_prune (giza_drawing_t *drawing)
 {
   giza_holes_t *holes;
   char *hidden;
-  int i, n = 0, removed;
+  int i, removed;
 
   if (!drawing->holes || drawing->nsteps == 0)
     return 0;
@@ -1474,15 +1515,164 @@ _giza_drawing_prune (giza_drawing_t *drawing)
     drawing->hole_removed |= hidden[holes->holes[i].step];
   _giza_holes_destroy (holes);
 
-  if (hidden[drawing->nsteps - 1])
-    drawing->dash = GIZA_NO_DASH;
-  for (i = 0; i < drawing->nsteps; i++)
-    if (hidden[i])
-      _giza_clear_step (&drawing->steps[i]);
-    else
-      drawing->steps[n++] = drawing->steps[i];
-  removed += drawing->nsteps - n;
-  drawing->nsteps = n;
+  removed += _giza_remove_marked (drawing, hidden);
   free (hidden);
+  return removed;
+}
+
+/*************************************************************
+ *
+ *  Steps under later ones, in a list without holes
+ *
+ *************************************************************/
+
+/* Whether a shape is a rectangle whose sides are those of the page */
+static int
+_giza_is_rectangle (const giza_shape_t *shape)
+{
+  const giza_vertex_t *v = shape->vertices;
+  int i;
+
+  if (shape->anywhere || shape->radius > 0. || shape->n < 4 || shape->n > 5
+      || (shape->n == 5 && (v[4].x != v[0].x || v[4].y != v[0].y)))
+    return 0;
+  for (i = 1; i < shape->n; i++)
+    if (v[i].start)
+      return 0;
+  return (v[0].x == v[1].x && v[1].y == v[2].y && v[2].x == v[3].x && v[3].y == v[0].y)
+    || (v[0].y == v[1].y && v[1].x == v[2].x && v[2].y == v[3].y && v[3].x == v[0].x);
+}
+
+/* Whether nothing is seen of what is in the box of a step before it. The shape is that of the
+ * step. */
+static int
+_giza_is_cover (const giza_step_t *step, const giza_shape_t *shape)
+{
+  if (step->kind == GIZA_STEP_FILL)
+    return _giza_is_opaque (step) && _giza_is_rectangle (shape);
+  if (step->kind != GIZA_STEP_IMAGE)
+    return 0;
+  /* an image that goes on beside its pixels fills the clip, and one whose pixels are blended
+   * with what is beside them is transparent there */
+  if (step->image->extend == CAIRO_EXTEND_NONE
+      && (step->image->filter != CAIRO_FILTER_NEAREST || !_giza_is_rectangle (shape)))
+    return 0;
+  return _giza_is_opaque (step);
+}
+
+/* The steps of a list that cover others, of which none applies yet, or NULL if there are none
+ * or if there is no memory. They are holes without an outline, but only with a box. */
+static giza_holes_t *
+_giza_find_covers (const giza_drawing_t *drawing)
+{
+  giza_holes_t *covers = calloc (1, sizeof (*covers));
+  int i, size = 0, good = covers != NULL;
+
+  if (good)
+    covers->drawing = drawing;
+  for (i = 0; i < drawing->nsteps && good; i++)
+    {
+      const giza_step_t *step = &drawing->steps[i];
+      giza_hole_t *cover;
+
+      if (step->kind != GIZA_STEP_FILL && step->kind != GIZA_STEP_IMAGE)
+        continue;
+      _giza_find_shape (covers, step);
+      if (!_giza_is_cover (step, &covers->shape))
+        continue;
+      cover = _giza_new_hole (covers, i, &size);
+      good = cover != NULL;
+      if (cover)
+        cover->box = covers->shape.box;
+    }
+  if (good && covers->n > 0 && _giza_plant_tree (covers))
+    return covers;
+  _giza_holes_destroy (covers);
+  return NULL;
+}
+
+/* Whether a box is inside of a single one of the covers that apply. The box of a node has all
+ * that is in those below it. */
+static int
+_giza_is_covered (giza_holes_t *covers, const giza_box_t *box)
+{
+  /* on each level one node waits while the other one is looked at */
+  int waiting[8 * sizeof (int)], nwaiting = 0;
+
+  waiting[nwaiting++] = 1;
+  while (nwaiting > 0)
+    {
+      const int node = waiting[--nwaiting];
+
+      covers->effort++;
+      if (!_giza_box_is_inside (box, &covers->tree[node]))
+        continue;
+      if (node >= covers->nleaves)
+        return 1;
+      waiting[nwaiting++] = 2 * node + 1;
+      waiting[nwaiting++] = 2 * node;
+    }
+  return 0;
+}
+
+/* The box that has to be covered so that nothing is seen of a step, whose shape has been found.
+ * An area can end where the cover does, as if it is filled again: the pixels there show only a
+ * part of what was under them, which nobody has drawn to be seen. */
+static giza_box_t
+_giza_box_to_cover (const giza_step_t *step, const giza_shape_t *shape)
+{
+  const double margin = step->kind == GIZA_STEP_FILL || step->kind == GIZA_STEP_IMAGE
+    ? 0. : PIXEL;
+  const giza_box_t box = {
+    shape->box.x1 - margin, shape->box.y1 - margin, shape->box.x2 + margin,
+    shape->box.y2 + margin
+  };
+
+  return box;
+}
+
+/**
+ * Removes the steps of a list without holes that are under a later one, and returns their
+ * number. That one stays. It is opaque, and an image or a rectangle that is filled, and all ink
+ * of the step is under it: a line with its width, and text with the margin of its letters. Of
+ * lines and text a pixel more has to be covered. The page looks the same without these steps,
+ * but for a part of the color of the pixels at the edges of an area.
+ *
+ * Without memory or time to find them they stay. A list with holes is not changed.
+ */
+int
+_giza_drawing_forget_covered (giza_drawing_t *drawing)
+{
+  giza_holes_t *covers = drawing->holes ? NULL : _giza_find_covers (drawing);
+  char *hidden = covers ? calloc ((size_t) drawing->nsteps, sizeof (*hidden)) : NULL;
+  const double most = NODES_OF_STEP * drawing->nsteps;
+  int i, last, removed = 0;
+
+  /* from the last step to the first those covers apply that are after a step, except the ones
+   * that are themselves covered */
+  for (i = drawing->nsteps - 1, last = hidden ? covers->n - 1 : -1;
+       hidden && i >= 0 && covers->effort < most; i--)
+    {
+      const giza_step_t *step = &drawing->steps[i];
+
+      if (step->kind != GIZA_STEP_CLEAR)
+        {
+          giza_box_t box;
+
+          _giza_find_shape (covers, step);
+          box = _giza_box_to_cover (step, &covers->shape);
+          hidden[i] = (char) _giza_is_covered (covers, &box);
+        }
+      if (last >= 0 && covers->holes[last].step == i)
+        {
+          if (!hidden[i])
+            _giza_use_hole (covers, &covers->holes[last], 1);
+          last--;
+        }
+    }
+  if (hidden)
+    removed = _giza_remove_marked (drawing, hidden);
+  free (hidden);
+  _giza_holes_destroy (covers);
   return removed;
 }
