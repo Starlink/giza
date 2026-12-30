@@ -31,6 +31,17 @@
 #include <giza.h>
 #include <stdlib.h>
 
+/* The number of the bin that a value is in, from 0, or -1 if it is in none */
+static int
+_giza_find_bin (double value, double min, double bin_width, int nbin)
+{
+  const double bin = (value - min) / bin_width;
+
+  /* the conversion to int turns -0.5 into 0, and is not defined for a
+     number that is too large or not a number */
+  return bin >= 0. && bin < nbin ? (int) bin : -1;
+}
+
 /**
  * Device: giza_histogram
  *
@@ -73,13 +84,9 @@ giza_histogram (int n, const double *dat, double min, double max, int nbin, int 
 
   for (i=0;i<n;i++)
     {
-      const double bin = (dat[i] - min)/bin_width;
-
-      /* the conversion to int turns -0.5 into 0, and is not defined for a
-         number that is too large or not a number */
-      if (bin >= 0. && bin < nbin)
+      ibin = _giza_find_bin (dat[i], min, bin_width, nbin);
+      if (ibin >= 0)
         {
-          ibin = (int) bin;
           ninbin[ibin] += 1;
           if (ninbin[ibin] > nmax) nmax = ninbin[ibin];
         }
@@ -198,18 +205,114 @@ giza_histogram_float (int n, const float *dat, float min, float max, int nbin, i
 }
 
 /**
- * PGHIST. pghist.f also refuses more than 200 bins, for which it has no room.
+ * PGHIST: as giza_histogram, with the lines and areas of pghist.f, which also refuses more
+ * than 200 bins, for which it has no room.
+ *
+ * With flag 0 and 1 a bin has its sides, but only an empty one a line at zero. With 2 and 3
+ * each bin that is not empty is a rectangle in the current fill style, and with 4 and 5 one
+ * line goes along the tops, without the side of the last bin. The flags that are even start a
+ * page. Any other flag draws no bins.
  */
 void
 _giza_draw_pgplot_histogram (int n, const float *dat, float min, float max, int nbin, int flag)
 {
+  double bin_width, x1, x2 = min, last = 0.;
+  int *counts, i, most = 0, nsub, fill, oldTrans;
+
   if (n < 1 || max <= min || nbin < 1)
     {
       _giza_warning ("PGHIST", "Invalid arguments, no histogram drawn");
       return;
     }
+  if (!_giza_check_device_ready ("PGHIST"))
+    return;
 
-  giza_histogram_float (n, dat, min, max, nbin, flag);
+  counts = calloc ((size_t) nbin, sizeof (int));
+  if (!counts)
+    {
+      _giza_error ("PGHIST", "memory allocation failed");
+      return;
+    }
+  bin_width = ((double) max - min) / nbin;
+  for (i = 0; i < n; i++)
+    {
+      const int bin = _giza_find_bin (dat[i], min, bin_width, nbin);
+
+      if (bin < 0)
+        continue;
+      counts[bin]++;
+      most = MAX (most, counts[bin]);
+    }
+
+  if (flag % 2 == 0)
+    giza_set_environment (min, max, 0., giza_round (1.01 * most, &nsub), 0, 0);
+
+  giza_get_fill (&fill);
+  oldTrans = _giza_get_trans ();
+  _giza_set_trans (GIZA_TRANS_WORLD);
+  if (flag / 2 != 1 || fill == GIZA_FILL_SOLID)
+    cairo_move_to (Dev[id].context, min, 0.);
+
+  for (i = 0; i < nbin; i++)
+    {
+      const double count = counts[i];
+
+      x1 = x2;
+      x2 = min + (i + 1) * bin_width;
+      if (flag / 2 == 0)
+        {
+          if (count > last)
+            {
+              cairo_move_to (Dev[id].context, x1, last);
+              cairo_line_to (Dev[id].context, x1, count);
+            }
+          else if (count > 0.)
+            cairo_move_to (Dev[id].context, x1, count);
+          if (count > 0.)
+            cairo_line_to (Dev[id].context, x2, count);
+          cairo_line_to (Dev[id].context, x2, 0.);
+        }
+      else if (flag / 2 == 1 && fill == GIZA_FILL_SOLID)
+        {
+          /* one area for all of the bins, as smooth edges between two areas would show */
+          cairo_line_to (Dev[id].context, x1, count);
+          cairo_line_to (Dev[id].context, x2, count);
+        }
+      else if (flag / 2 == 1 && count > 0.)
+        giza_rectangle (x1, x2, 0., count);
+      else if (flag / 2 == 2)
+        {
+          if (count > 0. || last > 0.)
+            cairo_line_to (Dev[id].context, x1, count);
+          if (count > 0.)
+            cairo_line_to (Dev[id].context, x2, count);
+          else
+            cairo_move_to (Dev[id].context, x2, 0.);
+        }
+      last = count;
+    }
+
+  if (flag / 2 == 0 || flag / 2 == 2)
+    {
+      _giza_put_pen_at_end_of_path ();
+      _giza_stroke ();
+    }
+  else if (flag / 2 == 1 && fill == GIZA_FILL_SOLID)
+    {
+      cairo_line_to (Dev[id].context, max, 0.);
+      cairo_close_path (Dev[id].context);
+      _giza_fill ();
+      for (i = nbin - 1; i >= 0 && counts[i] == 0; i--)
+        ;
+      if (i >= 0)
+        _giza_put_pen_after_rectangle (min + i * bin_width, min + (i + 1) * bin_width, 0.,
+                                       counts[i]);
+    }
+  cairo_new_path (Dev[id].context);
+
+  free (counts);
+  _giza_set_trans (oldTrans);
+  giza_flush_device ();
 }
 
 /**

@@ -19,7 +19,7 @@ clean-local:
 		test-spare-colours.dir test-gray-text.dir test-pen-position.dir \
 		test-page-panel.dir test-svg-images.dir test-invalid-arguments.dir \
 		test-cpgarro.dir test-hatching.dir test-cpgpixl.dir \
-		test-cpgqinf.dir
+		test-cpgqinf.dir test-cpghist.dir
 
 if HAVE_OSXCOCOA
 LDADD += ../../src/libgiza-osxcocoa-main.la
@@ -40,9 +40,10 @@ auto_ctests = test-format-number test-giza-round test-glyph-fallback test-pdf te
 	test-image-levels test-array-places test-append test-spare-colours \
 	test-gray-text test-cpgcurs test-pen-position test-page-panel test-cpgpnts-symbols \
 	test-cpghist-arguments test-svg-images test-invalid-arguments \
-	test-cpgarro test-hatching test-cpgpixl test-cpgqinf
+	test-cpgarro test-hatching test-cpgpixl test-cpgqinf \
+	test-cpghist
 
-noinst_HEADERS = check.h every-step.h
+noinst_HEADERS = check.h drawn-lines.h every-step.h
 
 # Tests that need an X display (use /xw or "?" which defaults to /xw)
 interactive_ctests = test-arrow test-box test-change-page \
@@ -88,6 +89,7 @@ test_cpglen_LDADD = $(CPGPLOT_LDADD)
 test_cpgpixl_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_cpgpnts_LDADD = $(CPGPLOT_LDADD)
 test_cpgpnts_symbols_LDADD = $(CPGPLOT_LDADD)
+test_cpghist_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_cpghist_arguments_LDADD = $(CPGPLOT_LDADD)
 test_cpgconb_LDADD = $(CPGPLOT_LDADD)
 test_cpgconf_LDADD = $(CPGPLOT_LDADD)
