@@ -116,6 +116,7 @@ am__v_lt_ = $(am__v_lt_@AM_DEFAULT_V@)
 am__v_lt_0 = --silent
 am__v_lt_1 = 
 am_giza_window_OBJECTS = giza_window-giza-window.$(OBJEXT) \
+	giza_window-giza-window-connections.$(OBJEXT) \
 	giza_window-giza-window-macos.$(OBJEXT) \
 	giza_window-giza-window-server.$(OBJEXT)
 giza_window_OBJECTS = $(am_giza_window_OBJECTS)
@@ -139,6 +140,7 @@ DEFAULT_INCLUDES = -I.@am__isrc@ -I$(top_builddir)
 depcomp = $(SHELL) $(top_srcdir)/build/depcomp
 am__maybe_remake_depfiles = depfiles
 am__depfiles_remade = ./$(DEPDIR)/giza-window-sheet.Plo \
+	./$(DEPDIR)/giza_window-giza-window-connections.Po \
 	./$(DEPDIR)/giza_window-giza-window-macos.Po \
 	./$(DEPDIR)/giza_window-giza-window-server.Po \
 	./$(DEPDIR)/giza_window-giza-window.Po
@@ -350,7 +352,9 @@ AM_CPPFLAGS = -I$(top_srcdir)/src -I$(top_builddir)/src $(CAIRO_CFLAGS)
 # what the tests share with the program
 noinst_LTLIBRARIES = libsheet.la
 libsheet_la_SOURCES = giza-window-sheet.c giza-window-sheet.h
-giza_window_SOURCES = giza-window.c giza-window-macos.c giza-window-server.c giza-window-server.h
+giza_window_SOURCES = giza-window.c giza-window-connections.c giza-window-connections.h \
+	giza-window-macos.c giza-window-server.c giza-window-server.h
+
 giza_window_CPPFLAGS = $(AM_CPPFLAGS) $(SDL3_CFLAGS)
 giza_window_LDADD = libsheet.la ../src/libgiza.la $(SDL3_LIBS) $(CAIRO_LIBS) $(WINDOW_LIBS) -lm
 all: all-am
@@ -454,6 +458,7 @@ distclean-compile:
 	-rm -f *.tab.c
 
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/giza-window-sheet.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/giza_window-giza-window-connections.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/giza_window-giza-window-macos.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/giza_window-giza-window-server.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/giza_window-giza-window.Po@am__quote@ # am--include-marker
@@ -498,6 +503,20 @@ giza_window-giza-window.obj: giza-window.c
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_JOBSERVER)$(AM_V_CC)source='giza-window.c' object='giza_window-giza-window.obj' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_JOBSERVER@am__nodep@)$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(giza_window_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -c -o giza_window-giza-window.obj `if test -f 'giza-window.c'; then $(CYGPATH_W) 'giza-window.c'; else $(CYGPATH_W) '$(srcdir)/giza-window.c'; fi`
+
+giza_window-giza-window-connections.o: giza-window-connections.c
+@am__fastdepCC_TRUE@	$(AM_JOBSERVER)$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(giza_window_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -MT giza_window-giza-window-connections.o -MD -MP -MF $(DEPDIR)/giza_window-giza-window-connections.Tpo -c -o giza_window-giza-window-connections.o `test -f 'giza-window-connections.c' || echo '$(srcdir)/'`giza-window-connections.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/giza_window-giza-window-connections.Tpo $(DEPDIR)/giza_window-giza-window-connections.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_JOBSERVER)$(AM_V_CC)source='giza-window-connections.c' object='giza_window-giza-window-connections.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_JOBSERVER@am__nodep@)$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(giza_window_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -c -o giza_window-giza-window-connections.o `test -f 'giza-window-connections.c' || echo '$(srcdir)/'`giza-window-connections.c
+
+giza_window-giza-window-connections.obj: giza-window-connections.c
+@am__fastdepCC_TRUE@	$(AM_JOBSERVER)$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(giza_window_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -MT giza_window-giza-window-connections.obj -MD -MP -MF $(DEPDIR)/giza_window-giza-window-connections.Tpo -c -o giza_window-giza-window-connections.obj `if test -f 'giza-window-connections.c'; then $(CYGPATH_W) 'giza-window-connections.c'; else $(CYGPATH_W) '$(srcdir)/giza-window-connections.c'; fi`
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/giza_window-giza-window-connections.Tpo $(DEPDIR)/giza_window-giza-window-connections.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_JOBSERVER)$(AM_V_CC)source='giza-window-connections.c' object='giza_window-giza-window-connections.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_JOBSERVER@am__nodep@)$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(giza_window_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -c -o giza_window-giza-window-connections.obj `if test -f 'giza-window-connections.c'; then $(CYGPATH_W) 'giza-window-connections.c'; else $(CYGPATH_W) '$(srcdir)/giza-window-connections.c'; fi`
 
 giza_window-giza-window-macos.o: giza-window-macos.c
 @am__fastdepCC_TRUE@	$(AM_JOBSERVER)$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(giza_window_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -MT giza_window-giza-window-macos.o -MD -MP -MF $(DEPDIR)/giza_window-giza-window-macos.Tpo -c -o giza_window-giza-window-macos.o `test -f 'giza-window-macos.c' || echo '$(srcdir)/'`giza-window-macos.c
@@ -701,6 +720,7 @@ clean-am: clean-binPROGRAMS clean-generic clean-libtool \
 
 distclean: distclean-am
 	-rm -f ./$(DEPDIR)/giza-window-sheet.Plo
+	-rm -f ./$(DEPDIR)/giza_window-giza-window-connections.Po
 	-rm -f ./$(DEPDIR)/giza_window-giza-window-macos.Po
 	-rm -f ./$(DEPDIR)/giza_window-giza-window-server.Po
 	-rm -f ./$(DEPDIR)/giza_window-giza-window.Po
@@ -750,6 +770,7 @@ installcheck-am:
 
 maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/giza-window-sheet.Plo
+	-rm -f ./$(DEPDIR)/giza_window-giza-window-connections.Po
 	-rm -f ./$(DEPDIR)/giza_window-giza-window-macos.Po
 	-rm -f ./$(DEPDIR)/giza_window-giza-window-server.Po
 	-rm -f ./$(DEPDIR)/giza_window-giza-window.Po
