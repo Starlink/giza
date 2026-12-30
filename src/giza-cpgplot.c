@@ -817,8 +817,7 @@ void cpgpap(float width, float aspect)
 void cpgpixl(const int *ia, int idim, int jdim, int i1, int i2, \
  int j1, int j2, float x1, float x2, float y1, float y2)
 {
-  giza_draw_pixels_float(idim,jdim,ia,i1-1,i2-1,j1-1,j2-1,x1,x2,y1,y2,\
-                         GIZA_EXTEND_NONE,GIZA_FILTER_NEAREST);
+  _giza_draw_pgplot_pixels(ia,idim,jdim,i1,i2,j1,j2,x1,x2,y1,y2);
 }
 
 /***************************************************************

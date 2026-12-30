@@ -867,6 +867,31 @@ giza_draw_pixels_float (int sizex, int sizey, const int* idata, int i1, int i2,
 }
 
 /**
+ * PGPIXL. As in grpixl.f the first element is on the left at the bottom of the image, whatever
+ * the order of its corners is and also if an axis is reversed. The ranges count from 1.
+ */
+void
+_giza_draw_pgplot_pixels (const int *ia, int idim, int jdim, int i1, int i2, int j1, int j2,
+                          float x1, float x2, float y1, float y2)
+{
+  int xswap, yswap;
+
+  if (!_giza_check_device_ready ("PGPIXL"))
+    return;
+  if (i1 < 1 || i2 > idim || i1 > i2 || j1 < 1 || j2 > jdim || j1 > j2)
+    {
+      _giza_warning ("PGPIXL", "Invalid index range, no image is drawn");
+      return;
+    }
+
+  xswap = (x1 < x2) != (Dev[id].Win.xmin < Dev[id].Win.xmax);
+  yswap = (y1 < y2) != (Dev[id].Win.ymin < Dev[id].Win.ymax);
+  giza_draw_pixels_float (idim, jdim, ia, i1 - 1, i2 - 1, j1 - 1, j2 - 1,
+                          xswap ? x2 : x1, xswap ? x1 : x2, yswap ? y2 : y1, yswap ? y1 : y2,
+                          GIZA_EXTEND_NONE, GIZA_FILTER_NEAREST);
+}
+
+/**
  * Internal routine to translate giza's integer value of extend to cairo's cairo_extend_t
  */
 void

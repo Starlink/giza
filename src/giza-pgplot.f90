@@ -1162,14 +1162,23 @@ end subroutine PGPAP
 ! Status: IMPLEMENTED
 !------------------------------------------------------------------------
 subroutine PGPIXL (IA, IDIM, JDIM, I1, I2, J1, J2, X1, X2, Y1, Y2)
- use giza, only:giza_draw_pixels,giza_extend_none,giza_filter_nearest
+ use, intrinsic :: iso_c_binding, only:c_int,c_float
  implicit none
  integer, intent(in) :: IDIM, JDIM, I1, I2, J1, J2
  integer, intent(in) :: IA(IDIM,JDIM)
  real,    intent(in) :: X1, X2, Y1, Y2
 
- call giza_draw_pixels(IDIM, JDIM, IA, I1-1, I2-1, J1-1, J2-1, X1, X2, Y1, Y2,&
-                       giza_extend_none,giza_filter_nearest)
+ interface
+    subroutine draw_pixels(ia,idim,jdim,i1,i2,j1,j2,x1,x2,y1,y2) &
+       bind(C, name="_giza_draw_pgplot_pixels")
+      import
+      integer(kind=c_int), intent(in) :: ia(*)
+      integer(kind=c_int), intent(in), value :: idim,jdim,i1,i2,j1,j2
+      real(kind=c_float), intent(in), value :: x1,x2,y1,y2
+    end subroutine draw_pixels
+ end interface
+
+ call draw_pixels(IA, IDIM, JDIM, I1, I2, J1, J2, X1, X2, Y1, Y2)
 
 end subroutine PGPIXL
 
