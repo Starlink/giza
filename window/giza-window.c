@@ -1028,21 +1028,49 @@ serve (void)
  *
  *************************************************************/
 
-/* Writes how to use the program, after what is wrong if there is something */
+/* Whether an argument asks how to use the program */
 static int
-show_usage (const char *format, ...)
+is_help (const char *argument)
 {
-  va_list arguments;
+  return strcmp (argument, "-h") == 0 || strcmp (argument, "--help") == 0;
+}
 
-  if (format)
+/* Whether one of the arguments after a command does so, whatever is wrong with the others. A value of
+ * an option of "make" does not. After "ssh" the arguments are those of ssh. */
+static int
+asks_for_help (const char *command, int n, char **arguments)
+{
+  static const char *const with_value[] = {
+    "--size", "--position", "--title", "--background", "--foreground"
+  };
+  const int is_make = strcmp (command, "make") == 0;
+  size_t option;
+  int i;
+
+  if (!is_make && strcmp (command, "destroy") != 0 && strcmp (command, "list") != 0
+      && strcmp (command, "stop") != 0)
+    return 0;
+  for (i = 0; i < n; i++)
     {
-      fprintf (stderr, PROGRAM ": ");
-      va_start (arguments, format);
-      vfprintf (stderr, format, arguments);
-      va_end (arguments);
-      fprintf (stderr, "\n");
+      if (is_help (arguments[i]))
+        return 1;
+      /* the first argument of "make" is a name */
+      for (option = 0; is_make && i > 0 && option < sizeof (with_value) / sizeof (with_value[0]);
+           option++)
+        if (strcmp (arguments[i], with_value[option]) == 0)
+          {
+            i++;
+            break;
+          }
     }
-  fprintf (format ? stderr : stdout,
+  return 0;
+}
+
+/* Writes how to use the program, and returns a status */
+static int
+write_usage (FILE *file, int status)
+{
+  fprintf (file,
            "Usage: " PROGRAM " make NAME [--size WIDTHxHEIGHT] [--position X,Y]\n"
            "                   [--title TITLE] [--background COLOR] [--foreground COLOR]\n"
            "                   [--iconic]\n"
@@ -1050,16 +1078,31 @@ show_usage (const char *format, ...)
            "       " PROGRAM " list\n"
            "       " PROGRAM " stop\n"
            "       " PROGRAM " ssh [OPTION-OF-SSH]... HOST [COMMAND]\n"
+           "       " PROGRAM " help\n"
            "\n"
            "Sizes and positions are in pixels. A color is a name or #RRGGBB.\n"
            "The list has the name of a window on each line, and after a tab the word closed\n"
            "if the user has closed it.\n"
            "\n"
-           "The last one logs in to another machine with ssh, or runs a command there, and\n"
+           "The one with ssh logs in to another machine, or runs a command there, and\n"
            "programs that use giza there draw in windows on this one.\n"
            "Programs on the other machine can draw in your windows and read your clicks and\n"
            "the keys that you type in them. Use it only with machines that you trust.\n");
-  return format ? 2 : 0;
+  return status;
+}
+
+/* Says what is wrong, and how to use the program. Returns the status for that. */
+static int
+show_usage (const char *format, ...)
+{
+  va_list arguments;
+
+  fprintf (stderr, PROGRAM ": ");
+  va_start (arguments, format);
+  vfprintf (stderr, format, arguments);
+  va_end (arguments);
+  fprintf (stderr, "\n");
+  return write_usage (stderr, 2);
 }
 
 /* Reads a color: its name, as in PGPLOT_BACKGROUND, or # and six digits. Returns nonzero if it
@@ -1247,6 +1290,8 @@ run_ssh (int n, char **arguments)
 {
   const int status = _giza_window_ssh (n, arguments);
 
+  if (status == GIZA_SSH_HELP)
+    return write_usage (stdout, 0);
   return status == GIZA_SSH_NO_HOST ? show_usage ("ssh needs the name of a machine") : status;
 }
 
@@ -1268,8 +1313,11 @@ main (int argc, char **argv)
   if (strcmp (command, GIZA_SCREEN_SERVE) == 0 && argc == 2
       && fstat (GIZA_SCREEN_PIPE, &info) == 0 && S_ISFIFO (info.st_mode))
     return serve ();
-  if (strcmp (command, "--help") == 0)
-    return show_usage (NULL);
+  if (argc < 2)
+    return write_usage (stderr, 2);
+  if (is_help (command) || strcmp (command, "help") == 0
+      || asks_for_help (command, argc - 2, argv + 2))
+    return write_usage (stdout, 0);
   if (strcmp (command, "make") == 0 && argc > 2)
     return make_window (argv[2], argc - 3, argv + 3);
   if (strcmp (command, "destroy") == 0 && argc == 3)

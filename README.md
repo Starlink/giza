@@ -89,6 +89,7 @@ giza-window destroy NAME
 giza-window list
 giza-window stop
 giza-window ssh HOST
+giza-window help
 ```
 The list has the name of a window on each line, and after a tab the word `closed` if the user has closed it.
 `giza-window ssh` is described below.

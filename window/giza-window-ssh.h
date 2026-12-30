@@ -20,9 +20,10 @@
 #define GIZA_WINDOW_SSH_H
 
 /* Runs ssh with some arguments, and returns its status. That is 1 after a message if the windows
- * cannot be used, and 2 after one if there is an option with which that makes no sense. It is
- * GIZA_SSH_NO_HOST, without a message, if the arguments name no machine. */
+ * cannot be used, and 2 after one if there is an option with which that makes no sense. There is no
+ * message if the arguments name no machine, or have -h or --help before its name. */
 int _giza_window_ssh (int argc, char **argv);
 #define GIZA_SSH_NO_HOST -1
+#define GIZA_SSH_HELP -2
 
 #endif

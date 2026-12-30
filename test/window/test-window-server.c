@@ -1234,6 +1234,55 @@ is_near (double a, double b)
   return fabs (a - b) < 1.e-6;
 }
 
+/* Whether a command and its redirections, as sh reads them, only write how the window program is
+ * used. All that is written comes from the standard output of sh. */
+static int
+shows_usage (int status, const char *text)
+{
+  char line[300], name[100], *output;
+  int good;
+
+  snprintf (line, sizeof (line), "'%s' %s", WINDOW_PROGRAM, text);
+  snprintf (name, sizeof (name), "%s/output", directory);
+  good = wait_for (start ("/bin/sh", (const char *const[]) { "-c", line, NULL }, name)) == status;
+  output = slurp (name);
+  good = good && output && strncmp (output, "Usage: ", 7) == 0;
+  if (!good)
+    fprintf (stderr, "%s says: %s\n", line, output ? output : "nothing");
+  free (output);
+  return good;
+}
+
+/* Who asks for help gets it on the standard output, and that is no error */
+static void
+check_help (void)
+{
+  static const char *const requests[] = {
+    "--help", "-h", "help", "help make", "make --help", "make -h", "make a --help",
+    "make a --size 300x200 -h", "make a b --help", "make a --wrong -h", "make --title --help",
+    "destroy --help", "destroy -h", "destroy a --help", "destroy a -h", "destroy a b -h",
+    "list --help", "list -h", "list x -h", "stop --help", "stop -h", "stop x --help",
+    "ssh --help", "ssh -h", "ssh -p 22 -h"
+  };
+  const int before = (stop_program (), count_starts ());
+  char line[100];
+  size_t i;
+
+  for (i = 0; i < sizeof (requests) / sizeof (requests[0]); i++)
+    {
+      snprintf (line, sizeof (line), "%s 2>/dev/null", requests[i]);
+      CHECK (shows_usage (0, line));
+    }
+  CHECK (shows_usage (2, "2>&1 >/dev/null"));
+  CHECK (count_starts () == before);
+
+  /* a value is no option */
+  CHECK (SAYS (2, "cannot be -h", "make", "a", "--size", "-h"));
+  CHECK (SAYS (2, "one of its commands", "wrong", "-h"));
+  CHECK (SAYS (0, "", "make", "a", "--title", "--help"));
+  CHECK (count_starts () == before + 1);
+}
+
 /* The commands that a user can give */
 static void
 check_commands (void)
@@ -1300,7 +1349,7 @@ check_commands (void)
   CHECK (SAYS (2, "Usage", "make", "a", "b"));
   CHECK (SAYS (2, "Usage", "make", "a", "--size"));
   CHECK (SAYS (2, "Usage", "no-command"));
-  CHECK (SAYS (2, "no option --help", "make", "--help"));
+  CHECK (SAYS (2, "no option --size", "make", "--size", "300x200"));
   CHECK (SAYS (2, "no option -x", "make", "-x", "--size", "300x200"));
   CHECK (SAYS (2, "-x is no option", "make", "a", "-x"));
   CHECK (SAYS (2, "Usage", "destroy"));
@@ -1823,6 +1872,7 @@ main (int argc, char *argv[])
   check_no_display ();
   check_no_program ();
   check_no_tests ();
+  check_help ();
   check_commands ();
   check_idle ();
   check_closed ();

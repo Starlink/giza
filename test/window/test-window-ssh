@@ -311,6 +311,9 @@ test "`sed '$d' "$place/arguments" | tail -1`" = host || fail "a command was use
 check_status 2 ssh
 check_status 2 ssh -p 2222
 grep '^Usage: ' "$place/said" >/dev/null || fail "it does not say how it is used"
+# a value is no option
+check_status 2 ssh -l -h
+check_status 2 ssh -p --help
 
 # With these the windows could not be used on the other machine
 check_refused -f -f host true

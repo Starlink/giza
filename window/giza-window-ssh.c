@@ -91,6 +91,7 @@ typedef struct
   int before;                  /* how many there are before the command: the options and the machine */
   int has_host;
   int is_end;                  /* "--" was there, after which there are no options */
+  int is_help;                 /* -h or --help was there in place of an option of ssh */
   char refused;                /* the first option that cannot be used, or 0 */
 } giza_ssh_line_t;
 
@@ -106,6 +107,8 @@ skip_options (giza_ssh_line_t *line, int n, char **arguments)
       const size_t last = strcspn (letters, WITH_VALUE), refused = strcspn (letters, REFUSED);
 
       line->is_end = strcmp (letters, "-") == 0;
+      if (!line->has_host && (strcmp (letters, "h") == 0 || strcmp (letters, "-help") == 0))
+        line->is_help = 1;
       if (!line->refused && refused <= last)
         line->refused = letters[refused];
       if (letters[last] && !letters[last + 1])
@@ -118,7 +121,7 @@ skip_options (giza_ssh_line_t *line, int n, char **arguments)
 static giza_ssh_line_t
 read_line (int n, char **arguments)
 {
-  giza_ssh_line_t line = { 0, 0, 0, 0 };
+  giza_ssh_line_t line = { 0, 0, 0, 0, 0 };
 
   skip_options (&line, n, arguments);
   if (line.before < n)
@@ -380,6 +383,8 @@ _giza_window_ssh (int argc, char **argv)
   char own_path[GIZA_MAX_SOCKET_PATH], far_path[sizeof (FAR_SOCKET) + 2 * RANDOM_BYTES];
   int connection, has_terminal, status = 1;
 
+  if (line.is_help)
+    return GIZA_SSH_HELP;
   if (line.refused)
     return refuse (line.refused);
   if (!line.has_host)
