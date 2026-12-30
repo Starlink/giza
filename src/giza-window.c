@@ -33,7 +33,8 @@
 /**
  * Settings: giza_set_window
  *
- * Synopsis: Sets the limits of the axis.
+ * Synopsis: Sets the limits of the axis. The window stays as it is if both ends of an axis are
+ * equal.
  *
  * Input:
  *  -x1 :- the lowest value of the x axis
@@ -50,11 +51,8 @@ giza_set_window (double x1, double x2, double y1, double y2)
   /* Check the input is valid */
   if (_giza_equal(x2,x1) || _giza_equal(y2,y1))
     {
-      _giza_error ("giza_set_window", "Invalid arguments, reverting to default");
-      x1 = GIZA_DEFAULT_WINDOW_X1;
-      x2 = GIZA_DEFAULT_WINDOW_X2;
-      y1 = GIZA_DEFAULT_WINDOW_Y1;
-      y2 = GIZA_DEFAULT_WINDOW_Y2;
+      _giza_warning ("giza_set_window", "Invalid arguments, the window stays as it is");
+      return;
     }
 
   giza_window_t Win;
@@ -124,7 +122,7 @@ giza_set_window_float (float x1, float x2, float y1, float y2)
  *
  * Synopsis: Sets the window so the x axis ranges from x1 to x2 and y from y1 to y2,
  * then adjusts the view port to the largest possible size that that
- * allows the axis have equal scales.
+ * allows the axis have equal scales. Both stay as they are if both ends of an axis are equal.
  *
  * Input:
  *  -x1 :- the lowest value of the x axis
@@ -141,11 +139,8 @@ giza_set_window_equal_scale (double x1, double x2, double y1, double y2)
   /* Check the input is valid */
   if (_giza_equal(x2,x1) || _giza_equal(y2,y1))
     {
-      _giza_error ("giza_set_window_equal_scale", "Invalid arguments, reverting to default");
-      x1 = GIZA_DEFAULT_WINDOW_X1;
-      x2 = GIZA_DEFAULT_WINDOW_X2;
-      y1 = GIZA_DEFAULT_WINDOW_Y1;
-      y2 = GIZA_DEFAULT_WINDOW_Y2;
+      _giza_warning ("giza_set_window_equal_scale", "Invalid arguments, the window stays as it is");
+      return;
     }
 
   /* set xrange and yrange */

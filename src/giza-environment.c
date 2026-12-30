@@ -73,6 +73,13 @@ _giza_draw_environment (double xmin, double xmax, double ymin, double ymax, int 
   giza_change_page ();
   giza_set_viewport_default ();
 
+  if (_giza_equal (xmin, xmax) || _giza_equal (ymin, ymax))
+    {
+      _giza_warning ("giza_set_environment",
+                     "Invalid arguments, the window stays as it is and there is no box");
+      return;
+    }
+
   char opts[40], yopts[40];
 
   switch(axis)

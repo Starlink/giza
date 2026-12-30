@@ -75,6 +75,73 @@ check_viewport (void)
   cpgclos ();
 }
 
+/* Check that the window is still the one that was set before, after one message */
+static void
+check_window_stays (void (*set) (float, float, float, float), float x1, float x2, float y1,
+                    float y2)
+{
+  float v[4], w[4];
+  char *messages;
+
+  cpgsvp (0.2, 0.8, 0.2, 0.6);
+  cpgswin (3., 4., 6., 5.);
+  catch_messages ();
+  set (x1, x2, y1, y2);
+  messages = caught_messages ();
+  CHECK (count (messages, "\n") == 1 && count (messages, "giza_set_window") == 1);
+  free (messages);
+  cpgqwin (&w[0], &w[1], &w[2], &w[3]);
+  CHECK (are_four (w, 3., 4., 6., 5.));
+  cpgqvp (0, &v[0], &v[1], &v[2], &v[3]);
+  CHECK (are_four (v, 0.2, 0.8, 0.2, 0.6));
+}
+
+/* PGENV takes the standard viewport, but keeps the window and draws no box */
+static void
+check_environment_stays (float x1, float x2, float y1, float y2, int just)
+{
+  float v[4], w[4], standard[4];
+  char *messages, *svg;
+
+  CHECK (cpgopen ("environment.svg/SVG") > 0);
+  cpgvstd ();
+  cpgqvp (0, &standard[0], &standard[1], &standard[2], &standard[3]);
+  cpgsvp (0.2, 0.8, 0.2, 0.6);
+  cpgswin (3., 4., 6., 5.);
+  catch_messages ();
+  cpgenv (x1, x2, y1, y2, just, 0);
+  messages = caught_messages ();
+  CHECK (count (messages, "\n") == 1 && count (messages, "giza_set_environment") == 1);
+  free (messages);
+  cpgqwin (&w[0], &w[1], &w[2], &w[3]);
+  CHECK (are_four (w, 3., 4., 6., 5.));
+  cpgqvp (0, &v[0], &v[1], &v[2], &v[3]);
+  CHECK (are_four (v, standard[0], standard[1], standard[2], standard[3]));
+  /* a page with nothing on it can be left out */
+  cpgmove (3., 5.);
+  cpgdraw (4., 6.);
+  cpgclos ();
+  svg = slurp ("environment.svg");
+  CHECK (svg != NULL && count (svg, "stroke=") == 1);
+  free (svg);
+}
+
+/* Neither axis can have equal ends */
+static void
+check_window (void)
+{
+  CHECK (cpgopen ("window.png/PNG") > 0);
+  check_window_stays (cpgswin, 1., 1., 0., 2.);
+  check_window_stays (cpgswin, 0., 2., 1., 1.);
+  check_window_stays (cpgswin, 0., 0., 0., 0.);
+  check_window_stays (cpgwnad, 1., 1., 0., 2.);
+  check_window_stays (cpgwnad, 0., 2., 1., 1.);
+  cpgclos ();
+
+  check_environment_stays (1., 1., 0., 2., 0);
+  check_environment_stays (0., 2., 1., 1., 1);
+}
+
 int
 main (void)
 {
@@ -95,6 +162,7 @@ main (void)
     {
       CHECK (giza_set_page_style (styles[style]) == 0);
       check_viewport ();
+      check_window ();
     }
   return failures != 0;
 }
