@@ -107,21 +107,32 @@ CONFIG_HEADER = $(top_builddir)/config.h
 CONFIG_CLEAN_FILES =
 CONFIG_CLEAN_VPATH_FILES =
 am__EXEEXT_1 = test-window-sheet$(EXEEXT) test-window-server$(EXEEXT) \
-	test-window-device$(EXEEXT)
-test_window_device_SOURCES = test-window-device.c
-test_window_device_OBJECTS =  \
-	test_window_device-test-window-device.$(OBJEXT)
+	test-window-device$(EXEEXT) test-window-cursor$(EXEEXT) \
+	test-window-minimized$(EXEEXT)
+test_window_cursor_SOURCES = test-window-cursor.c
+test_window_cursor_OBJECTS =  \
+	test_window_cursor-test-window-cursor.$(OBJEXT)
 AM_V_lt = $(am__v_lt_@AM_V@)
 am__v_lt_ = $(am__v_lt_@AM_DEFAULT_V@)
 am__v_lt_0 = --silent
 am__v_lt_1 = 
+test_window_device_SOURCES = test-window-device.c
+test_window_device_OBJECTS =  \
+	test_window_device-test-window-device.$(OBJEXT)
+test_window_minimized_SOURCES = test-window-minimized.c
+test_window_minimized_OBJECTS = test-window-minimized.$(OBJEXT)
 test_window_server_SOURCES = test-window-server.c
 test_window_server_OBJECTS =  \
 	test_window_server-test-window-server.$(OBJEXT)
 test_window_sheet_SOURCES = test-window-sheet.c
 test_window_sheet_OBJECTS = test-window-sheet.$(OBJEXT)
 am__DEPENDENCIES_1 =
+am__DEPENDENCIES_2 = ../../src/libcpgplot.la ../../src/libgiza.la \
+	$(am__DEPENDENCIES_1)
+test_window_cursor_DEPENDENCIES = $(am__DEPENDENCIES_2)
 test_window_device_DEPENDENCIES = ../../src/libcpgplot.la \
+	../../src/libgiza.la $(am__DEPENDENCIES_1)
+test_window_minimized_DEPENDENCIES = ../../window/libsheet.la \
 	../../src/libgiza.la $(am__DEPENDENCIES_1)
 test_window_server_DEPENDENCIES = ../../src/libgiza.la \
 	$(am__DEPENDENCIES_1)
@@ -143,7 +154,9 @@ am__v_at_1 =
 DEFAULT_INCLUDES = -I.@am__isrc@ -I$(top_builddir)
 depcomp = $(SHELL) $(top_srcdir)/build/depcomp
 am__maybe_remake_depfiles = depfiles
-am__depfiles_remade = ./$(DEPDIR)/test-window-sheet.Po \
+am__depfiles_remade = ./$(DEPDIR)/test-window-minimized.Po \
+	./$(DEPDIR)/test-window-sheet.Po \
+	./$(DEPDIR)/test_window_cursor-test-window-cursor.Po \
 	./$(DEPDIR)/test_window_device-test-window-device.Po \
 	./$(DEPDIR)/test_window_server-test-window-server.Po
 am__mv = mv -f
@@ -166,9 +179,11 @@ AM_V_CCLD = $(am__v_CCLD_@AM_V@)
 am__v_CCLD_ = $(am__v_CCLD_@AM_DEFAULT_V@)
 am__v_CCLD_0 = @echo "  CCLD    " $@;
 am__v_CCLD_1 = 
-SOURCES = test-window-device.c test-window-server.c \
+SOURCES = test-window-cursor.c test-window-device.c \
+	test-window-minimized.c test-window-server.c \
 	test-window-sheet.c
-DIST_SOURCES = test-window-device.c test-window-server.c \
+DIST_SOURCES = test-window-cursor.c test-window-device.c \
+	test-window-minimized.c test-window-server.c \
 	test-window-sheet.c
 am__can_run_installinfo = \
   case $$AM_UPDATE_INFO_DIR in \
@@ -569,7 +584,9 @@ AM_CPPFLAGS = -I$(top_srcdir)/src -I$(top_builddir)/src -I$(top_srcdir)/window \
 
 AM_LDFLAGS = -no-install -lm
 CLEANFILES = *.pdf
-window_tests = test-window-sheet test-window-server test-window-device
+window_tests = test-window-sheet test-window-server test-window-device test-window-cursor \
+	test-window-minimized
+
 dist_check_SCRIPTS = test-wrapper
 test_window_sheet_LDADD = ../../window/libsheet.la ../../src/libcpgplot.la \
 	../../src/libgiza.la $(CAIRO_LIBS)
@@ -580,6 +597,9 @@ test_window_server_CPPFLAGS = $(AM_CPPFLAGS) \
 test_window_server_LDADD = ../../src/libgiza.la $(CAIRO_LIBS)
 test_window_device_CPPFLAGS = $(test_window_server_CPPFLAGS) $(X11_CFLAGS)
 test_window_device_LDADD = ../../src/libcpgplot.la ../../src/libgiza.la $(CAIRO_LIBS)
+test_window_cursor_CPPFLAGS = $(test_window_device_CPPFLAGS)
+test_window_cursor_LDADD = $(test_window_device_LDADD)
+test_window_minimized_LDADD = ../../window/libsheet.la ../../src/libgiza.la $(CAIRO_LIBS)
 noinst_HEADERS = window-programs.h
 
 # no test shows a window, or uses the user's window program
@@ -622,9 +642,17 @@ clean-checkPROGRAMS:
 	$(am__rm_f) $(check_PROGRAMS)
 	test -z "$(EXEEXT)" || $(am__rm_f) $(check_PROGRAMS:$(EXEEXT)=)
 
+test-window-cursor$(EXEEXT): $(test_window_cursor_OBJECTS) $(test_window_cursor_DEPENDENCIES) $(EXTRA_test_window_cursor_DEPENDENCIES) 
+	$(AM_JOBSERVER)@rm -f test-window-cursor$(EXEEXT)
+	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_window_cursor_OBJECTS) $(test_window_cursor_LDADD) $(LIBS)
+
 test-window-device$(EXEEXT): $(test_window_device_OBJECTS) $(test_window_device_DEPENDENCIES) $(EXTRA_test_window_device_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-window-device$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_window_device_OBJECTS) $(test_window_device_LDADD) $(LIBS)
+
+test-window-minimized$(EXEEXT): $(test_window_minimized_OBJECTS) $(test_window_minimized_DEPENDENCIES) $(EXTRA_test_window_minimized_DEPENDENCIES) 
+	$(AM_JOBSERVER)@rm -f test-window-minimized$(EXEEXT)
+	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_window_minimized_OBJECTS) $(test_window_minimized_LDADD) $(LIBS)
 
 test-window-server$(EXEEXT): $(test_window_server_OBJECTS) $(test_window_server_DEPENDENCIES) $(EXTRA_test_window_server_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-window-server$(EXEEXT)
@@ -640,7 +668,9 @@ mostlyclean-compile:
 distclean-compile:
 	-rm -f *.tab.c
 
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-window-minimized.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-window-sheet.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test_window_cursor-test-window-cursor.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test_window_device-test-window-device.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test_window_server-test-window-server.Po@am__quote@ # am--include-marker
 
@@ -670,6 +700,20 @@ am--depfiles: $(am__depfiles_remade)
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_JOBSERVER)$(AM_V_CC)source='$<' object='$@' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_JOBSERVER@am__nodep@)$(AM_V_CC@am__nodep@)$(LTCOMPILE) -c -o $@ $<
+
+test_window_cursor-test-window-cursor.o: test-window-cursor.c
+@am__fastdepCC_TRUE@	$(AM_JOBSERVER)$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_window_cursor_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -MT test_window_cursor-test-window-cursor.o -MD -MP -MF $(DEPDIR)/test_window_cursor-test-window-cursor.Tpo -c -o test_window_cursor-test-window-cursor.o `test -f 'test-window-cursor.c' || echo '$(srcdir)/'`test-window-cursor.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/test_window_cursor-test-window-cursor.Tpo $(DEPDIR)/test_window_cursor-test-window-cursor.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_JOBSERVER)$(AM_V_CC)source='test-window-cursor.c' object='test_window_cursor-test-window-cursor.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_JOBSERVER@am__nodep@)$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_window_cursor_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -c -o test_window_cursor-test-window-cursor.o `test -f 'test-window-cursor.c' || echo '$(srcdir)/'`test-window-cursor.c
+
+test_window_cursor-test-window-cursor.obj: test-window-cursor.c
+@am__fastdepCC_TRUE@	$(AM_JOBSERVER)$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_window_cursor_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -MT test_window_cursor-test-window-cursor.obj -MD -MP -MF $(DEPDIR)/test_window_cursor-test-window-cursor.Tpo -c -o test_window_cursor-test-window-cursor.obj `if test -f 'test-window-cursor.c'; then $(CYGPATH_W) 'test-window-cursor.c'; else $(CYGPATH_W) '$(srcdir)/test-window-cursor.c'; fi`
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/test_window_cursor-test-window-cursor.Tpo $(DEPDIR)/test_window_cursor-test-window-cursor.Po
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_JOBSERVER)$(AM_V_CC)source='test-window-cursor.c' object='test_window_cursor-test-window-cursor.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_JOBSERVER@am__nodep@)$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_window_cursor_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -c -o test_window_cursor-test-window-cursor.obj `if test -f 'test-window-cursor.c'; then $(CYGPATH_W) 'test-window-cursor.c'; else $(CYGPATH_W) '$(srcdir)/test-window-cursor.c'; fi`
 
 test_window_device-test-window-device.o: test-window-device.c
 @am__fastdepCC_TRUE@	$(AM_JOBSERVER)$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_window_device_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -MT test_window_device-test-window-device.o -MD -MP -MF $(DEPDIR)/test_window_device-test-window-device.Tpo -c -o test_window_device-test-window-device.o `test -f 'test-window-device.c' || echo '$(srcdir)/'`test-window-device.c
@@ -944,6 +988,20 @@ test-window-device.log: test-window-device$(EXEEXT)
 	--log-file $$b.log --trs-file $$b.trs \
 	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
 	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test-window-cursor.log: test-window-cursor$(EXEEXT)
+	@p='test-window-cursor$(EXEEXT)'; \
+	b='test-window-cursor'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test-window-minimized.log: test-window-minimized$(EXEEXT)
+	@p='test-window-minimized$(EXEEXT)'; \
+	b='test-window-minimized'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
 test-wrapper.log: test-wrapper
 	@p='test-wrapper'; \
 	b='test-wrapper'; \
@@ -1085,7 +1143,9 @@ clean-am: clean-checkPROGRAMS clean-generic clean-libtool \
 	mostlyclean-am
 
 distclean: distclean-am
+	-rm -f ./$(DEPDIR)/test-window-minimized.Po
 	-rm -f ./$(DEPDIR)/test-window-sheet.Po
+	-rm -f ./$(DEPDIR)/test_window_cursor-test-window-cursor.Po
 	-rm -f ./$(DEPDIR)/test_window_device-test-window-device.Po
 	-rm -f ./$(DEPDIR)/test_window_server-test-window-server.Po
 	-rm -f Makefile
@@ -1133,7 +1193,9 @@ install-ps-am:
 installcheck-am:
 
 maintainer-clean: maintainer-clean-am
+	-rm -f ./$(DEPDIR)/test-window-minimized.Po
 	-rm -f ./$(DEPDIR)/test-window-sheet.Po
+	-rm -f ./$(DEPDIR)/test_window_cursor-test-window-cursor.Po
 	-rm -f ./$(DEPDIR)/test_window_device-test-window-device.Po
 	-rm -f ./$(DEPDIR)/test_window_server-test-window-server.Po
 	-rm -f Makefile
