@@ -50,6 +50,8 @@ typedef struct giza_shown {
   int seen_width, seen_height;         /* the size in pixels to which the picture is stretched
                                           until that has been the same for some time */
   double fit_time;                     /* when the picture gets it, or 0 if it has it */
+  int is_closed;                       /* by the user, until it is shown again. One that is not
+                                          can still be hidden, as macOS does it. */
   int is_gone;                         /* it is only there for its connections */
   int nconnections;
   giza_cursor_t cursor;
@@ -61,7 +63,7 @@ typedef struct {
   /* These return NULL, or the reason why there can be no window */
   const char *(*create) (giza_shown_t *window, const giza_screen_make_t *make);
   void (*destroy) (giza_shown_t *window);
-  int  (*is_hidden) (const giza_shown_t *window);   /* as the user has closed it */
+  int  (*is_hidden) (const giza_shown_t *window);   /* now, closed by the user or not */
   void (*show) (giza_shown_t *window);         /* again */
   void (*fit) (giza_shown_t *window);         /* it gets the size of its page */
   void (*measure) (const giza_shown_t *window, int *width, int *height);    /* pixels */

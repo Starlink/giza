@@ -97,7 +97,7 @@ typedef struct {
 typedef struct {
   char name[GIZA_MAX_DEVSTRING];
   int is_private;
-  int is_hidden;                      /* the user has closed it, and it has its drawing */
+  int is_closed;                      /* by the user, and it has its drawing */
   int nwaiting;                       /* the programs that wait for its cursor */
 } giza_screen_name_t;
 
@@ -120,8 +120,9 @@ typedef enum {
   GIZA_EVENT_MOVE,
   GIZA_EVENT_RESIZE,
   GIZA_EVENT_CLOSE,
-  GIZA_EVENT_DRAG                     /* of the edge of the window, which has the user's turn for
+  GIZA_EVENT_DRAG,                    /* of the edge of the window, which has the user's turn for
                                          some milliseconds, and ends with the same size */
+  GIZA_EVENT_HIDE                     /* of all windows at once, as macOS hides a program */
 } giza_screen_event_kind_t;
 
 typedef struct {

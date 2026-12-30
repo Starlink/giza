@@ -235,7 +235,7 @@ _giza_put_screen_name (giza_bytes_t *bytes, const giza_screen_name_t *name)
 {
   _giza_put_text (bytes, name->name);
   _giza_put_byte (bytes, name->is_private != 0);
-  _giza_put_byte (bytes, name->is_hidden != 0);
+  _giza_put_byte (bytes, name->is_closed != 0);
   _giza_put_32 (bytes, (uint32_t) name->nwaiting);
 }
 
@@ -244,7 +244,7 @@ _giza_read_screen_name (giza_reader_t *reader, giza_screen_name_t *name)
 {
   _giza_read_text (reader, name->name, sizeof (name->name));
   name->is_private = _giza_read_byte (reader, 1);
-  name->is_hidden = _giza_read_byte (reader, 1);
+  name->is_closed = _giza_read_byte (reader, 1);
   name->nwaiting = _giza_read_int (reader);
 }
 
@@ -379,7 +379,7 @@ void
 _giza_read_screen_event (giza_reader_t *reader, giza_screen_event_t *event)
 {
   _giza_read_text (reader, event->name, sizeof (event->name));
-  event->kind = (giza_screen_event_kind_t) _giza_read_byte (reader, GIZA_EVENT_DRAG);
+  event->kind = (giza_screen_event_kind_t) _giza_read_byte (reader, GIZA_EVENT_HIDE);
   event->code = _giza_read_int (reader);
   event->modifiers = _giza_read_int (reader);
   _giza_read_text (reader, event->text, sizeof (event->text));

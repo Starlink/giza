@@ -258,7 +258,7 @@ _giza_cursor_ask (giza_server_t *server, giza_connection_t *connection, giza_sho
   giza_wait_t **place = &window->cursor.first, *wait;
 
   /* nobody can click in a window that is closed */
-  if (request->only_clicks && server->display->is_hidden (window))
+  if (request->only_clicks && window->is_closed)
     {
       _giza_give_key (server, connection, 0., 0., 0);
       _giza_free_cursor_request (request);

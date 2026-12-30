@@ -79,7 +79,7 @@ _giza_count_shown (giza_server_t *server)
   int n = 0;
 
   for (window = server->windows; window; window = window->next)
-    n += !server->display->is_hidden (window);
+    n += !window->is_closed;
   pthread_mutex_lock (&server->mutex);
   server->nshown = n;
   pthread_mutex_unlock (&server->mutex);
@@ -135,12 +135,13 @@ _giza_free_window (giza_shown_t *window)
   free (window);
 }
 
-/* Shows a window again that the user has closed */
+/* Shows a window again that the user has closed, or that is hidden */
 static void
 _giza_show_window (giza_server_t *server, giza_shown_t *window)
 {
-  if (!server->display->is_hidden (window))
+  if (!window->is_closed && !server->display->is_hidden (window))
     return;
+  window->is_closed = 0;
   window->is_changed = 1;
   server->display->show (window);
   _giza_fit_at_once (server, window);
@@ -479,7 +480,7 @@ _giza_do_list (giza_server_t *server, giza_connection_t *connection)
     {
       strcpy (name.name, window->name);
       name.is_private = window->is_private;
-      name.is_hidden = server->display->is_hidden (window);
+      name.is_closed = window->is_closed;
       name.nwaiting = _giza_cursor_count (window);
       _giza_put_screen_name (&contents, &name);
     }
@@ -864,6 +865,7 @@ _giza_server_wait (giza_server_t *server, double seconds)
 void
 _giza_server_window_closed (giza_server_t *server, giza_shown_t *window)
 {
+  window->is_closed = 1;
   if (_giza_cursor_close (server, window))
     _giza_leave_cursor (server, NULL);
   _giza_count_shown (server);

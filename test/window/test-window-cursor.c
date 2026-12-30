@@ -385,10 +385,10 @@ type (const char *window, char key)
 static int
 is_closed (void)
 {
-  int private_ones, named, hidden;
+  int private_ones, named, closed;
 
-  count_windows (&private_ones, &named, &hidden);
-  return hidden == 1;
+  count_windows (&private_ones, &named, &closed);
+  return closed == 1;
 }
 
 /*************************************************************
@@ -1734,6 +1734,22 @@ check_click_closed (void)
   CHECK (ends_soon (last_started ()));
 }
 
+/* A window that macOS has hidden with the program can come back, so that a click is waited for */
+static void
+check_click_hidden (void)
+{
+  const program_t program = PROGRAM ("open=hidden/GWM", "page", "pixels", "say=drawn",
+                                     "wait=hidden-1", "click");
+
+  wait_until_said (program.output, "drawn\n");
+  CHECK (act (event_in ("hidden", GIZA_EVENT_HIDE)) == 0);
+  let_go ("hidden-1");
+  CHECK (is_waited_for ("hidden", 1));
+  press_button ("hidden", 1, 10., 10.);
+  CHECK (gets_near (&program, 1, 1, 0, 0., 0., 0.));
+  CHECK (ends_with (&program, 0));
+}
+
 int
 main (int argc, char *argv[])
 {
@@ -1782,6 +1798,7 @@ main (int argc, char *argv[])
   check_click ();
   check_click_and_cursor ();
   check_gone ();
+  check_click_hidden ();
   check_click_closed ();
   clean_up ();
   free (said);

@@ -645,14 +645,14 @@ has_size_soon (const char *window, int width, int height)
 
 /* The number of windows that are private or not, and of those that the user has closed */
 static inline void
-count_windows (int *private_ones, int *named, int *hidden)
+count_windows (int *private_ones, int *named, int *closed)
 {
   const int fd = _giza_screen_connect (NULL, 0);
   giza_message_t answer;
   giza_reader_t reader;
   giza_screen_name_t name;
 
-  *private_ones = *named = *hidden = 0;
+  *private_ones = *named = *closed = 0;
   CHECK (fd >= 0);
   if (fd < 0)
     return;
@@ -662,7 +662,7 @@ count_windows (int *private_ones, int *named, int *hidden)
         {
           _giza_read_screen_name (&reader, &name);
           *(name.is_private ? private_ones : named) += 1;
-          *hidden += name.is_hidden;
+          *closed += name.is_closed;
         }
       CHECK (!reader.error);
       _giza_message_free (&answer);

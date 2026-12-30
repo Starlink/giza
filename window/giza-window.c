@@ -453,6 +453,8 @@ destroy_window (giza_shown_t *window)
   check_windows ();
 }
 
+/* Whether a window is not on the screen, as the user has closed it, or as macOS hides all windows of
+ * this program. That does not count one that is minimized. */
 static int
 is_window_hidden (const giza_shown_t *window)
 {
@@ -612,6 +614,18 @@ leave_window (giza_shown_t *window)
     start_lifts (window ? window->display : NULL);
 }
 
+/* What macOS does with all windows when the user hides the program */
+static void
+hide_all_windows (void)
+{
+  int n = 0, i;
+  SDL_Window **windows = SDL_GetWindows (&n);
+
+  for (i = 0; i < n; i++)
+    SDL_HideWindow (windows[i]);
+  SDL_free (windows);
+}
+
 /* Gives SDL the events that a user would have caused, and does what follows from them unless
  * they are to wait like those of a user */
 static void
@@ -667,6 +681,9 @@ act_in_window (giza_shown_t *window, const giza_screen_event_t *what)
       event.type = DRAG_EVENT;
       event.user.windowID = shown;
       event.user.code = what->code;
+      break;
+    case GIZA_EVENT_HIDE:
+      hide_all_windows ();
       break;
     }
   event.common.timestamp = long_ago;
@@ -898,7 +915,9 @@ show_usage (const char *format, ...)
            "       " PROGRAM " list\n"
            "       " PROGRAM " stop\n"
            "\n"
-           "Sizes and positions are in pixels. A color is a name or #RRGGBB.\n");
+           "Sizes and positions are in pixels. A color is a name or #RRGGBB.\n"
+           "The list has the name of a window on each line, and after a tab the word closed\n"
+           "if the user has closed it.\n");
   return format ? 2 : 0;
 }
 
@@ -1059,7 +1078,8 @@ destroy (const char *name)
   return 1;
 }
 
-/* Writes the names of the windows. Those without one belong to programs that are running. */
+/* Writes the names of the windows, and which of them the user has closed. A name has no tab. Those
+ * without one belong to programs that are running. */
 static int
 list_windows (void)
 {
@@ -1074,7 +1094,7 @@ list_windows (void)
     {
       _giza_read_screen_name (&reader, &name);
       if (!reader.error && !name.is_private)
-        printf ("%s\n", name.name);
+        printf ("%s%s\n", name.name, name.is_closed ? "\tclosed" : "");
     }
   _giza_message_free (&answer);
   return 0;

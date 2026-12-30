@@ -491,9 +491,9 @@ windows_are (const char *names)
 static int
 has_no_window (void)
 {
-  int private_ones, named, hidden;
+  int private_ones, named, closed;
 
-  count_windows (&private_ones, &named, &hidden);
+  count_windows (&private_ones, &named, &closed);
   return private_ones == 0 && named == 0;
 }
 
@@ -583,7 +583,7 @@ check_private (void)
 #else
   static const char *const names[] = { "/XWINDOW", "/xw", "/XWIN", "3/XW", "0@/XWIN" };
   char open[40], output[100];
-  int private_ones, named, hidden, i;
+  int private_ones, named, closed, i;
   pid_t process;
 
   for (i = 0; i < 5; i++)
@@ -605,7 +605,7 @@ check_private (void)
 
     unlink ("go");
     process = start_and_wait (arguments, output, sizeof (output));
-    count_windows (&private_ones, &named, &hidden);
+    count_windows (&private_ones, &named, &closed);
     CHECK (private_ones == 2 && named == 0);
     let_go ("go");
     CHECK (ends_well (process, output));

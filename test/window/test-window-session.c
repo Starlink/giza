@@ -933,16 +933,16 @@ check_dragged (void)
 static void
 check_closed (void)
 {
-  int private_ones, named, hidden;
+  int private_ones, named, closed;
 
   CHECK (RUNS ("open=closed/GWM", "page", "line=1"));
   resize ("closed", 2 * WIDTH, 2 * HEIGHT);
   close_window ("closed");
-  count_windows (&private_ones, &named, &hidden);
-  CHECK (hidden == 1);
+  count_windows (&private_ones, &named, &closed);
+  CHECK (closed == 1);
   CHECK (RUNS ("open=closed/GWM/APPEND", "line=5"));
-  count_windows (&private_ones, &named, &hidden);
-  CHECK (hidden == 0);
+  count_windows (&private_ones, &named, &closed);
+  CHECK (closed == 0);
   CHECK (has_size_soon ("closed", 2 * WIDTH, 2 * HEIGHT));
   resize ("closed", WIDTH, HEIGHT);
   CHECK (has_size_soon ("closed", WIDTH, HEIGHT));

@@ -8,6 +8,8 @@
 #define TEST_NAME "test-window-server"
 #include "window-programs.h"
 
+#include <dirent.h>
+
 #define PROCESSES 8
 #define LINES 20
 
@@ -169,11 +171,11 @@ static int
 private_window_goes (void)
 {
   const double until = _giza_seconds () + SOON;
-  int private_ones, named, hidden;
+  int private_ones, named, closed;
 
   do
     {
-      count_windows (&private_ones, &named, &hidden);
+      count_windows (&private_ones, &named, &closed);
       if (private_ones == 0)
         return 1;
       pause_for (0.01);
@@ -380,19 +382,19 @@ check_private (void)
 {
   giza_screen_t *first = open_window ("", 0), *second = open_window ("", 1);
   char output[100];
-  int private_ones, named, hidden;
+  int private_ones, named, closed;
   pid_t process;
 
   CHECK (first && send_lines (first, 0, 2));
   CHECK (second && send_lines (second, 0, 3));
-  count_windows (&private_ones, &named, &hidden);
+  count_windows (&private_ones, &named, &closed);
   CHECK (private_ones == 2 && named > 0);
   CHECK (_giza_screen_close (first) == 0);
   CHECK (_giza_screen_close (second) == 0);
   CHECK (private_window_goes ());
 
   process = start_other ("hold", "", output, sizeof (output));
-  count_windows (&private_ones, &named, &hidden);
+  count_windows (&private_ones, &named, &closed);
   CHECK (private_ones == 1);
   CHECK (send_signal (process, SIGKILL));
   CHECK (wait_for (process) == -SIGKILL);
@@ -405,7 +407,7 @@ check_events (void)
 {
   giza_screen_event_t event;
   giza_screen_t *screen;
-  int private_ones, named, hidden;
+  int private_ones, named, closed;
 
   CHECK (draw ("events", 1, 0, 9) == 0);
   resize ("events", 1000, 600);
@@ -419,13 +421,13 @@ check_events (void)
   CHECK (act (event) == 0);
   event.kind = GIZA_EVENT_CLOSE;
   CHECK (act (event) == 0);
-  count_windows (&private_ones, &named, &hidden);
-  CHECK (hidden == 1);
+  count_windows (&private_ones, &named, &closed);
+  CHECK (closed == 1);
   CHECK (count_lines ("events") == 9);
   CHECK (SAYS (1, "There is already a window events", "make", "events"));
   CHECK (draw ("events", 1, 9, 2) == 0);
-  count_windows (&private_ones, &named, &hidden);
-  CHECK (hidden == 0);
+  count_windows (&private_ones, &named, &closed);
+  CHECK (closed == 0);
   CHECK (count_lines ("events") == 11);
 
   /* a private one that is closed is there until its program ends */
@@ -547,7 +549,7 @@ check_output (void)
   size_t size;
   FILE *output;
   double end;
-  int private_ones, named, hidden;
+  int private_ones, named, closed;
 
   stop_program ();
   /* also on a descriptor that is not one of the standard ones */
@@ -563,7 +565,7 @@ check_output (void)
   CHECK (_giza_seconds () - end < SOON);
   CHECK (pclose (output) == 0);
   CHECK (count_starts () == before + 1);
-  count_windows (&private_ones, &named, &hidden);
+  count_windows (&private_ones, &named, &closed);
   CHECK (named == 1);
   CHECK (count_lines ("output") == 3);
 }
@@ -917,7 +919,7 @@ check_busy (void)
   pid_t processes[BUSY_PROGRAMS];
   giza_screen_event_t event;
   double until;
-  int i, private_ones, named, hidden, nturns = 0;
+  int i, private_ones, named, closed, nturns = 0;
 
   for (i = 0; i < BUSY_PROGRAMS; i++)
     processes[i] = start_other ("draw on", "busy", name, sizeof (name));
@@ -928,12 +930,12 @@ check_busy (void)
   until = _giza_seconds () + SOON;
   for (i = 0; i < BUSY_TURNS; i++)
     {
-      hidden = 0;
+      closed = 0;
       CHECK (draw ("user", 1, i, 1) == 0);
       CHECK (act (event) == 0);
-      while (hidden == 0 && _giza_seconds () < until)
-        count_windows (&private_ones, &named, &hidden);
-      nturns += hidden;
+      while (closed == 0 && _giza_seconds () < until)
+        count_windows (&private_ones, &named, &closed);
+      nturns += closed;
     }
   CHECK (nturns == BUSY_TURNS);
   /* all of them were drawing until now */
@@ -1183,6 +1185,12 @@ check_commands (void)
   CHECK (COMMAND (output, "list") == 0 && output && strcmp (output, "icon\nmade\n") == 0);
   free (output);
   CHECK (SAYS (1, "There is already a window made", "make", "made"));
+
+  /* one that the user has closed has that after a tab */
+  close_window ("made");
+  CHECK (COMMAND (output, "list") == 0 && output
+         && strcmp (output, "icon\nmade\tclosed\n") == 0);
+  free (output);
   screen = _giza_screen_open (&request, &page);
   CHECK (screen && page.width == 600 && page.height == 450 && page.units_per_inch == 85.);
   CHECK (is_near (page.background[0], 0.2) && is_near (page.background[1], 0.4)
@@ -1234,6 +1242,52 @@ check_commands (void)
   free (output);
 
   stop_program ();
+}
+
+/* The window program of a session of ssh, and when its last window was closed */
+static pid_t remote_program;
+static double remote_time;
+
+/* The seconds after which it ends */
+#define REMOTE_SECONDS 60.
+
+/* Starts one of its own, beside those of the other checks */
+static void
+begin_remote (void)
+{
+  char *usual_starts = strdup (starts_file), path[100];
+
+  snprintf (path, sizeof (path), "%s/remote", directory);
+  CHECK (mkdir (path, 0700) == 0);
+  setenv ("GIZA_WINDOW_DIR", path, 1);
+  setenv ("SSH_CONNECTION", "192.0.2.1 50000 192.0.2.2 22", 1);
+  snprintf (starts_file, sizeof (starts_file), "%s/remote-starts", directory);
+  setenv ("GIZA_TEST_STARTS", starts_file, 1);
+
+  CHECK (draw ("remote", 1, 0, 1) == 0);
+  remote_time = _giza_seconds ();
+  close_window ("remote");
+  remote_program = others[sizeof (others) / sizeof (others[0]) - 1] = last_started ();
+
+  started[0] = 0;
+  nstarted = 0;
+  strcpy (starts_file, usual_starts);
+  free (usual_starts);
+  setenv ("GIZA_TEST_STARTS", starts_file, 1);
+  setenv ("GIZA_WINDOW_DIR", directory, 1);
+  unsetenv ("SSH_CONNECTION");
+}
+
+/* ssh waits for the programs that use its display, so this one does not keep it for long */
+static void
+end_remote (void)
+{
+  const double left = remote_time + REMOTE_SECONDS - _giza_seconds ();
+
+  CHECK (left < 1. || send_signal (remote_program, 0));
+  CHECK (ends_within (remote_program, MAX (left, 0.) + SOON));
+  send_signal (others[sizeof (others) / sizeof (others[0]) - 1], SIGKILL);
+  others[sizeof (others) / sizeof (others[0]) - 1] = 0;
 }
 
 /* The program ends some time after the last window was closed and the last connection ended,
@@ -1303,6 +1357,89 @@ check_closed (void)
   unsetenv ("GIZA_WINDOW_IDLE");
 }
 
+/* The number of pictures that the program has painted in its windows. SDL writes each into a file. */
+static int
+count_frames (const char *path)
+{
+  DIR *frames = opendir (path);
+  const struct dirent *file;
+  int n = 0;
+
+  CHECK (frames != NULL);
+  while (frames && (file = readdir (frames)))
+    n += strstr (file->d_name, ".bmp") != NULL;
+  if (frames)
+    closedir (frames);
+  return n;
+}
+
+/* Whether there are soon more pictures than n */
+static int
+is_painted (const char *path, int n)
+{
+  const double until = _giza_seconds () + SOON;
+
+  while (count_frames (path) <= n && _giza_seconds () < until)
+    pause_for (0.01);
+  return count_frames (path) > n;
+}
+
+/* macOS hides all windows of a program that the user hides. They are not closed: the list says so,
+ * and the program does not end. What draws in one of them shows it again. */
+static void
+check_hidden (void)
+{
+  char *program = strdup (getenv ("GIZA_WINDOW_PROGRAM")), path[100], *output;
+  giza_screen_t *screen;
+  int before, n;
+
+  snprintf (path, sizeof (path), "%s/frames", directory);
+  CHECK (mkdir (path, 0700) == 0);
+  write_file ("in-frames", "#!/bin/sh\ncd \"$GIZA_WINDOW_DIR/frames\" || exit 1\n"
+                "SDL_VIDEO_DUMMY_SAVE_FRAMES=1 exec \"$GIZA_WINDOW_DIR/program\" \"$@\"\n");
+  snprintf (path, sizeof (path), "%s/in-frames", directory);
+  setenv ("GIZA_WINDOW_PROGRAM", path, 1);
+  setenv ("GIZA_WINDOW_IDLE", "1", 1);
+  snprintf (path, sizeof (path), "%s/frames", directory);
+
+  CHECK (draw ("hidden", 1, 0, 1) == 0);
+  CHECK (draw ("other", 1, 0, 1) == 0);
+  before = count_starts ();
+  screen = open_window ("shut", 1);
+  CHECK (is_painted (path, 2));
+  close_window ("shut");
+  CHECK (act (event_in ("hidden", GIZA_EVENT_HIDE)) == 0);
+  CHECK (COMMAND (output, "list") == 0 && output
+         && strcmp (output, "hidden\nother\nshut\tclosed\n") == 0);
+  free (output);
+  CHECK (SAYS (1, "There is already a window hidden", "make", "hidden"));
+  CHECK (SAYS (0, "", "destroy", "other"));
+  n = count_frames (path);
+  CHECK (_giza_screen_close (screen) == 0);
+  pause_for (1.5);
+  CHECK (send_signal (last_started (), 0));
+  CHECK (count_frames (path) == n);
+
+  CHECK (draw ("hidden", 1, 1, 1) == 0);
+  CHECK (is_painted (path, n));
+  CHECK (count_starts () == before);
+  CHECK (count_lines ("hidden") == 2);
+  CHECK (COMMAND (output, "list") == 0 && output && strcmp (output, "hidden\nshut\tclosed\n") == 0);
+  free (output);
+
+  /* the closed one is shown by what draws in it, and the hidden one can be closed */
+  CHECK (act (event_in ("hidden", GIZA_EVENT_HIDE)) == 0);
+  CHECK (draw ("shut", 1, 0, 3) == 0);
+  CHECK (COMMAND (output, "list") == 0 && output && strcmp (output, "hidden\nshut\n") == 0);
+  free (output);
+  close_window ("shut");
+  close_window ("hidden");
+  CHECK (ends_within (last_started (), 10.));
+  unsetenv ("GIZA_WINDOW_IDLE");
+  setenv ("GIZA_WINDOW_PROGRAM", program, 1);
+  free (program);
+}
+
 /*************************************************************
  *
  *  The test
@@ -1323,6 +1460,7 @@ main (int argc, char *argv[])
     return be_another_program (argv + 1, argc - 1);
 
   set_up ();
+  begin_remote ();
   check_first ();
   check_nothing ();
   check_clear ();
@@ -1349,6 +1487,8 @@ main (int argc, char *argv[])
   check_commands ();
   check_idle ();
   check_closed ();
+  check_hidden ();
+  end_remote ();
   clean_up ();
   return failures;
 }
