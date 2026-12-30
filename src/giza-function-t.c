@@ -83,8 +83,9 @@ giza_function_t (double (*funcx)(double *t), double (*funcy)(double *t),
          }
        else
          {
-           xmax += 0.05*(xmax-xmin);
-           xmin -= 0.05*(xmax-xmin);
+           dxlim *= 0.05;
+           xmax += dxlim;
+           xmin -= dxlim;
          }
        double dylim = ymax - ymin;
        if (_giza_equal(dylim,0.))
@@ -94,8 +95,9 @@ giza_function_t (double (*funcx)(double *t), double (*funcy)(double *t),
          }
        else
          {
-           ymax += 0.05*(ymax-ymin);
-           ymin -= 0.05*(ymax-ymin);
+           dylim *= 0.05;
+           ymax += dylim;
+           ymin -= dylim;
          }
        giza_set_environment(xmin,xmax,ymin,ymax,0,0);
      }
@@ -169,8 +171,9 @@ giza_function_t_float (float (*funcx)(float *t), float (*funcy)(float *t),
          }
        else
          {
-           xmax += 0.05f*(xmax-xmin);
-           xmin -= 0.05f*(xmax-xmin);
+           dxlim *= 0.05f;
+           xmax += dxlim;
+           xmin -= dxlim;
          }
        float dylim = ymax - ymin;
        if (_giza_equal(dylim,0.))
@@ -180,8 +183,9 @@ giza_function_t_float (float (*funcx)(float *t), float (*funcy)(float *t),
          }
        else
          {
-           ymax += 0.05f*(ymax-ymin);
-           ymin -= 0.05f*(ymax-ymin);
+           dylim *= 0.05f;
+           ymax += dylim;
+           ymin -= dylim;
          }
        giza_set_environment_float(xmin,xmax,ymin,ymax,0,0);
      }

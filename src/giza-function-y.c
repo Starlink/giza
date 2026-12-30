@@ -67,8 +67,9 @@ giza_function_y (double (*func)(double *y), int n, double ymin, double ymax, int
          }
        else
          {
-           xmax += 0.05*(xmax-xmin);
-           xmax -= 0.05*(xmax-xmin);
+           dxlim *= 0.05;
+           xmax += dxlim;
+           xmin -= dxlim;
          }
        giza_set_environment(xmin,xmax,ymin,ymax,0,0);
      }
@@ -129,8 +130,9 @@ giza_function_y_float (float (*func)(float *y), int n, float ymin, float ymax, i
          }
        else
          {
-           xmax += 0.05f*(xmax-xmin);
-           xmax -= 0.05f*(xmax-xmin);
+           dxlim *= 0.05f;
+           xmax += dxlim;
+           xmin -= dxlim;
          }
        giza_set_environment_float(xmin,xmax,ymin,ymax,0,0);
      }
