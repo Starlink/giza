@@ -145,7 +145,8 @@ am__EXEEXT_2 = test-format-number$(EXEEXT) test-giza-round$(EXEEXT) \
 	test-spare-colours$(EXEEXT) test-gray-text$(EXEEXT) \
 	test-cpgcurs$(EXEEXT) test-pen-position$(EXEEXT) \
 	test-page-panel$(EXEEXT) test-cpgpnts-symbols$(EXEEXT) \
-	test-cpghist-arguments$(EXEEXT) $(am__EXEEXT_1)
+	test-cpghist-arguments$(EXEEXT) test-svg-images$(EXEEXT) \
+	$(am__EXEEXT_1)
 @HAVE_CAIRO_XLIB_TRUE@am__EXEEXT_3 = test-cairo-xw$(EXEEXT)
 @HAVE_X11_TRUE@am__EXEEXT_4 = test-XOpenDisplay$(EXEEXT)
 am__EXEEXT_5 = test-arrow$(EXEEXT) test-box$(EXEEXT) \
@@ -359,6 +360,8 @@ test_streamplot_LDADD = $(LDADD)
 test_svg_SOURCES = test-svg.c
 test_svg_OBJECTS = test-svg.$(OBJEXT)
 test_svg_LDADD = $(LDADD)
+test_svg_images_SOURCES = test-svg-images.c
+test_svg_images_OBJECTS = test-svg-images.$(OBJEXT)
 test_text_pgplot_SOURCES = test-text-pgplot.c
 test_text_pgplot_OBJECTS = test-text-pgplot.$(OBJEXT)
 test_trim_SOURCES = test-trim.c
@@ -476,6 +479,7 @@ test_spare_colours_DEPENDENCIES = $(CPGPLOT_LDADD) \
 	$(am__DEPENDENCIES_1)
 test_streamplot_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_svg_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
+test_svg_images_DEPENDENCIES = $(CPGPLOT_LDADD)
 test_text_pgplot_DEPENDENCIES = $(CPGPLOT_LDADD) $(am__DEPENDENCIES_1)
 test_trim_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
 test_unicode_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
@@ -548,11 +552,11 @@ am__depfiles_remade = ./$(DEPDIR)/test-XOpenDisplay.Po \
 	./$(DEPDIR)/test-set-line-width.Po \
 	./$(DEPDIR)/test-sizes-pgplot.Po \
 	./$(DEPDIR)/test-spare-colours.Po \
-	./$(DEPDIR)/test-streamplot.Po ./$(DEPDIR)/test-svg.Po \
-	./$(DEPDIR)/test-text-pgplot.Po ./$(DEPDIR)/test-trim.Po \
-	./$(DEPDIR)/test-unicode.Po ./$(DEPDIR)/test-vector.Po \
-	./$(DEPDIR)/test-viewport-clip.Po ./$(DEPDIR)/test-window.Po \
-	./$(DEPDIR)/test-write-error.Po \
+	./$(DEPDIR)/test-streamplot.Po ./$(DEPDIR)/test-svg-images.Po \
+	./$(DEPDIR)/test-svg.Po ./$(DEPDIR)/test-text-pgplot.Po \
+	./$(DEPDIR)/test-trim.Po ./$(DEPDIR)/test-unicode.Po \
+	./$(DEPDIR)/test-vector.Po ./$(DEPDIR)/test-viewport-clip.Po \
+	./$(DEPDIR)/test-window.Po ./$(DEPDIR)/test-write-error.Po \
 	./$(DEPDIR)/test-xw-render-shm.Po
 am__mv = mv -f
 AM_JOBSERVER_no =
@@ -600,9 +604,9 @@ SOURCES = test-XOpenDisplay.c test-append.c test-array-places.c \
 	test-rectangle.c test-render.c test-save-devices.c \
 	test-save-full.c test-select-device.c test-set-line-width.c \
 	test-sizes-pgplot.c test-spare-colours.c test-streamplot.c \
-	test-svg.c test-text-pgplot.c test-trim.c test-unicode.c \
-	test-vector.c test-viewport-clip.c test-window.c \
-	test-write-error.c test-xw-render-shm.c
+	test-svg.c test-svg-images.c test-text-pgplot.c test-trim.c \
+	test-unicode.c test-vector.c test-viewport-clip.c \
+	test-window.c test-write-error.c test-xw-render-shm.c
 DIST_SOURCES = test-XOpenDisplay.c test-append.c test-array-places.c \
 	test-arrow.c test-axis-ends.c test-band.c test-box.c \
 	test-box-axes.c test-cairo-device.c test-cairo-xw.c \
@@ -629,9 +633,9 @@ DIST_SOURCES = test-XOpenDisplay.c test-append.c test-array-places.c \
 	test-rectangle.c test-render.c test-save-devices.c \
 	test-save-full.c test-select-device.c test-set-line-width.c \
 	test-sizes-pgplot.c test-spare-colours.c test-streamplot.c \
-	test-svg.c test-text-pgplot.c test-trim.c test-unicode.c \
-	test-vector.c test-viewport-clip.c test-window.c \
-	test-write-error.c test-xw-render-shm.c
+	test-svg.c test-svg-images.c test-text-pgplot.c test-trim.c \
+	test-unicode.c test-vector.c test-viewport-clip.c \
+	test-window.c test-write-error.c test-xw-render-shm.c
 am__can_run_installinfo = \
   case $$AM_UPDATE_INFO_DIR in \
     n|no|NO) false;; \
@@ -1054,7 +1058,8 @@ auto_ctests = test-format-number test-giza-round test-glyph-fallback \
 	test-drawing-file test-cpgwedg test-image-levels \
 	test-array-places test-append test-spare-colours \
 	test-gray-text test-cpgcurs test-pen-position test-page-panel \
-	test-cpgpnts-symbols test-cpghist-arguments $(am__append_4)
+	test-cpgpnts-symbols test-cpghist-arguments test-svg-images \
+	$(am__append_4)
 noinst_HEADERS = check.h every-step.h
 
 # Tests that need an X display (use /xw or "?" which defaults to /xw)
@@ -1067,6 +1072,7 @@ interactive_ctests = test-arrow test-box test-change-page test-circle \
 
 # no test shows a window, or uses the user's window program
 @HAVE_SCREEN_TRUE@LOG_COMPILER = $(SHELL) $(top_srcdir)/test/run-test.sh $(abs_top_builddir)/window/giza-window
+test_svg_images_LDADD = $(CPGPLOT_LDADD)
 test_append_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_spare_colours_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_gray_text_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
@@ -1480,6 +1486,10 @@ test-svg$(EXEEXT): $(test_svg_OBJECTS) $(test_svg_DEPENDENCIES) $(EXTRA_test_svg
 	$(AM_JOBSERVER)@rm -f test-svg$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_svg_OBJECTS) $(test_svg_LDADD) $(LIBS)
 
+test-svg-images$(EXEEXT): $(test_svg_images_OBJECTS) $(test_svg_images_DEPENDENCIES) $(EXTRA_test_svg_images_DEPENDENCIES) 
+	$(AM_JOBSERVER)@rm -f test-svg-images$(EXEEXT)
+	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_svg_images_OBJECTS) $(test_svg_images_LDADD) $(LIBS)
+
 test-text-pgplot$(EXEEXT): $(test_text_pgplot_OBJECTS) $(test_text_pgplot_DEPENDENCIES) $(EXTRA_test_text_pgplot_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-text-pgplot$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_text_pgplot_OBJECTS) $(test_text_pgplot_LDADD) $(LIBS)
@@ -1598,6 +1608,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-sizes-pgplot.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-spare-colours.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-streamplot.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-svg-images.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-svg.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-text-pgplot.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-trim.Po@am__quote@ # am--include-marker
@@ -2321,6 +2332,13 @@ test-cpghist-arguments.log: test-cpghist-arguments$(EXEEXT)
 	--log-file $$b.log --trs-file $$b.trs \
 	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
 	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test-svg-images.log: test-svg-images$(EXEEXT)
+	@p='test-svg-images$(EXEEXT)'; \
+	b='test-svg-images'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
 test-xw-render-shm.log: test-xw-render-shm$(EXEEXT)
 	@p='test-xw-render-shm$(EXEEXT)'; \
 	b='test-xw-render-shm'; \
@@ -2541,6 +2559,7 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/test-sizes-pgplot.Po
 	-rm -f ./$(DEPDIR)/test-spare-colours.Po
 	-rm -f ./$(DEPDIR)/test-streamplot.Po
+	-rm -f ./$(DEPDIR)/test-svg-images.Po
 	-rm -f ./$(DEPDIR)/test-svg.Po
 	-rm -f ./$(DEPDIR)/test-text-pgplot.Po
 	-rm -f ./$(DEPDIR)/test-trim.Po
@@ -2675,6 +2694,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/test-sizes-pgplot.Po
 	-rm -f ./$(DEPDIR)/test-spare-colours.Po
 	-rm -f ./$(DEPDIR)/test-streamplot.Po
+	-rm -f ./$(DEPDIR)/test-svg-images.Po
 	-rm -f ./$(DEPDIR)/test-svg.Po
 	-rm -f ./$(DEPDIR)/test-text-pgplot.Po
 	-rm -f ./$(DEPDIR)/test-trim.Po
@@ -2731,7 +2751,7 @@ clean-local:
 		test-line-pieces.dir test-drawing-holes.dir test-drawing-file.dir \
 		test-cpgwedg.dir test-image-levels.dir test-append.dir \
 		test-spare-colours.dir test-gray-text.dir test-pen-position.dir \
-		test-page-panel.dir
+		test-page-panel.dir test-svg-images.dir
 
 # Tell versions [3.59,3.63) of GNU make to not export all variables.
 # Otherwise a system limit (for SysV at least) may be exceeded.
