@@ -160,5 +160,5 @@ _giza_set_pgplot_environment (float xmin, float xmax, float ymin, float ymax, in
 {
   const char *options = axis >= 0 ? _giza_environment ("PGPLOT_ENVOPT") : NULL;
 
-  _giza_draw_environment (xmin, xmax, ymin, ymax, just, axis, options ? options : "");
+  _giza_draw_environment (xmin, xmax, ymin, ymax, just == 1, axis, options ? options : "");
 }

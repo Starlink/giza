@@ -126,6 +126,23 @@ check_environment_stays (float x1, float x2, float y1, float y2, int just)
   free (svg);
 }
 
+/* PGENV makes the viewport smaller, for scales of the same length, only for JUST = 1 */
+static void
+check_scales (void)
+{
+  float v[4];
+  int just;
+
+  CHECK (cpgopen ("scales.png/PNG") > 0);
+  for (just = -1; just <= 2; just++)
+    {
+      cpgenv (0., 100., 0., 1., just, -2);
+      cpgqvp (1, &v[0], &v[1], &v[2], &v[3]);
+      CHECK ((v[1] - v[0] > 50. * (v[3] - v[2])) == (just == 1));
+    }
+  cpgclos ();
+}
+
 /* Neither axis can have equal ends */
 static void
 check_window (void)
@@ -224,6 +241,7 @@ main (void)
       CHECK (giza_set_page_style (styles[style]) == 0);
       check_viewport ();
       check_window ();
+      check_scales ();
       check_fill ();
       check_color_index ();
     }
