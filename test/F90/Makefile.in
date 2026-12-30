@@ -117,7 +117,8 @@ am__EXEEXT_2 = test-2D$(EXEEXT) test-fortran$(EXEEXT) \
 	test-pgdefaults$(EXEEXT) test-pgqinf$(EXEEXT) \
 	test-pgwedg$(EXEEXT) test-array-places$(EXEEXT) \
 	test-pgcurs$(EXEEXT) test-pgqpos$(EXEEXT) \
-	test-pgpnts-symbols$(EXEEXT) $(am__EXEEXT_1)
+	test-pgpnts-symbols$(EXEEXT) test-pghist-arguments$(EXEEXT) \
+	$(am__EXEEXT_1)
 am__EXEEXT_3 = test-pgaxis$(EXEEXT)
 test_2D_SOURCES = test-2D.f90
 test_2D_OBJECTS = test-2D.$(OBJEXT)
@@ -170,6 +171,9 @@ test_pgdefaults_LDADD = $(LDADD)
 test_pghi2d_SOURCES = test-pghi2d.f90
 test_pghi2d_OBJECTS = test-pghi2d.$(OBJEXT)
 test_pghi2d_LDADD = $(LDADD)
+test_pghist_arguments_SOURCES = test-pghist-arguments.f90
+test_pghist_arguments_OBJECTS = test-pghist-arguments.$(OBJEXT)
+test_pghist_arguments_LDADD = $(LDADD)
 test_pglen_SOURCES = test-pglen.f90
 test_pglen_OBJECTS = test-pglen.$(OBJEXT)
 test_pglen_LDADD = $(LDADD)
@@ -224,6 +228,8 @@ test_pgcurs_DEPENDENCIES = ../../src/libpgplot.la ../../src/libgiza.la
 test_pgdefaults_DEPENDENCIES = ../../src/libpgplot.la \
 	../../src/libgiza.la
 test_pghi2d_DEPENDENCIES = ../../src/libpgplot.la ../../src/libgiza.la
+test_pghist_arguments_DEPENDENCIES = ../../src/libpgplot.la \
+	../../src/libgiza.la
 test_pglen_DEPENDENCIES = ../../src/libpgplot.la ../../src/libgiza.la
 test_pgpnts_DEPENDENCIES = ../../src/libpgplot.la ../../src/libgiza.la
 test_pgpnts_symbols_DEPENDENCIES = ../../src/libpgplot.la \
@@ -272,19 +278,19 @@ SOURCES = test-2D.f90 test-array-places.f90 test-fortran.f90 \
 	test-pgbin.f90 test-pgconb.f90 test-pgconf.f90 test-pgconl.f90 \
 	test-pgcons.f90 test-pgcont-large.f90 test-pgconx.f90 \
 	test-pgcurs.f90 test-pgdefaults.f90 test-pghi2d.f90 \
-	test-pglen.f90 test-pgpnts.f90 test-pgpnts-symbols.f90 \
-	test-pgqinf.f90 test-pgqpos.f90 test-pgqvp.f90 test-pgscrl.f90 \
-	test-pgshls.f90 test-pgwedg.f90 test-pgwindow.f90 \
-	test-unicode.f90
+	test-pghist-arguments.f90 test-pglen.f90 test-pgpnts.f90 \
+	test-pgpnts-symbols.f90 test-pgqinf.f90 test-pgqpos.f90 \
+	test-pgqvp.f90 test-pgscrl.f90 test-pgshls.f90 test-pgwedg.f90 \
+	test-pgwindow.f90 test-unicode.f90
 DIST_SOURCES = test-2D.f90 test-array-places.f90 test-fortran.f90 \
 	test-page-style.f90 test-pgaxis.f90 test-pgbeg.f90 \
 	test-pgbin.f90 test-pgconb.f90 test-pgconf.f90 test-pgconl.f90 \
 	test-pgcons.f90 test-pgcont-large.f90 test-pgconx.f90 \
 	test-pgcurs.f90 test-pgdefaults.f90 test-pghi2d.f90 \
-	test-pglen.f90 test-pgpnts.f90 test-pgpnts-symbols.f90 \
-	test-pgqinf.f90 test-pgqpos.f90 test-pgqvp.f90 test-pgscrl.f90 \
-	test-pgshls.f90 test-pgwedg.f90 test-pgwindow.f90 \
-	test-unicode.f90
+	test-pghist-arguments.f90 test-pglen.f90 test-pgpnts.f90 \
+	test-pgpnts-symbols.f90 test-pgqinf.f90 test-pgqpos.f90 \
+	test-pgqvp.f90 test-pgscrl.f90 test-pgshls.f90 test-pgwedg.f90 \
+	test-pgwindow.f90 test-unicode.f90
 am__can_run_installinfo = \
   case $$AM_UPDATE_INFO_DIR in \
     n|no|NO) false;; \
@@ -688,7 +694,8 @@ auto_ftests = test-2D test-fortran test-unicode test-pgpnts \
 	test-pgscrl test-pglen test-pgqvp test-pgcont-large \
 	test-pgcons test-pgbeg test-page-style test-pgbin test-pgshls \
 	test-pgdefaults test-pgqinf test-pgwedg test-array-places \
-	test-pgcurs test-pgqpos test-pgpnts-symbols $(am__append_1)
+	test-pgcurs test-pgqpos test-pgpnts-symbols \
+	test-pghist-arguments $(am__append_1)
 
 # Tests that need an X display
 interactive_ftests = test-pgaxis
@@ -799,6 +806,10 @@ test-pgdefaults$(EXEEXT): $(test_pgdefaults_OBJECTS) $(test_pgdefaults_DEPENDENC
 test-pghi2d$(EXEEXT): $(test_pghi2d_OBJECTS) $(test_pghi2d_DEPENDENCIES) $(EXTRA_test_pghi2d_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-pghi2d$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_FCLD)$(FCLINK) $(test_pghi2d_OBJECTS) $(test_pghi2d_LDADD) $(LIBS)
+
+test-pghist-arguments$(EXEEXT): $(test_pghist_arguments_OBJECTS) $(test_pghist_arguments_DEPENDENCIES) $(EXTRA_test_pghist_arguments_DEPENDENCIES) 
+	$(AM_JOBSERVER)@rm -f test-pghist-arguments$(EXEEXT)
+	$(AM_JOBSERVER)$(AM_V_FCLD)$(FCLINK) $(test_pghist_arguments_OBJECTS) $(test_pghist_arguments_LDADD) $(LIBS)
 
 test-pglen$(EXEEXT): $(test_pglen_OBJECTS) $(test_pglen_DEPENDENCIES) $(EXTRA_test_pglen_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-pglen$(EXEEXT)
@@ -1254,6 +1265,13 @@ test-pgqpos.log: test-pgqpos$(EXEEXT)
 test-pgpnts-symbols.log: test-pgpnts-symbols$(EXEEXT)
 	@p='test-pgpnts-symbols$(EXEEXT)'; \
 	b='test-pgpnts-symbols'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test-pghist-arguments.log: test-pghist-arguments$(EXEEXT)
+	@p='test-pghist-arguments$(EXEEXT)'; \
+	b='test-pghist-arguments'; \
 	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
 	--log-file $$b.log --trs-file $$b.trs \
 	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \

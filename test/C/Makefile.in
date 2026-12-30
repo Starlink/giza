@@ -145,7 +145,7 @@ am__EXEEXT_2 = test-format-number$(EXEEXT) test-giza-round$(EXEEXT) \
 	test-spare-colours$(EXEEXT) test-gray-text$(EXEEXT) \
 	test-cpgcurs$(EXEEXT) test-pen-position$(EXEEXT) \
 	test-page-panel$(EXEEXT) test-cpgpnts-symbols$(EXEEXT) \
-	$(am__EXEEXT_1)
+	test-cpghist-arguments$(EXEEXT) $(am__EXEEXT_1)
 @HAVE_CAIRO_XLIB_TRUE@am__EXEEXT_3 = test-cairo-xw$(EXEEXT)
 @HAVE_X11_TRUE@am__EXEEXT_4 = test-XOpenDisplay$(EXEEXT)
 am__EXEEXT_5 = test-arrow$(EXEEXT) test-box$(EXEEXT) \
@@ -220,6 +220,8 @@ test_cpgcurs_SOURCES = test-cpgcurs.c
 test_cpgcurs_OBJECTS = test-cpgcurs.$(OBJEXT)
 test_cpghi2d_SOURCES = test-cpghi2d.c
 test_cpghi2d_OBJECTS = test-cpghi2d.$(OBJEXT)
+test_cpghist_arguments_SOURCES = test-cpghist-arguments.c
+test_cpghist_arguments_OBJECTS = test-cpghist-arguments.$(OBJEXT)
 test_cpglen_SOURCES = test-cpglen.c
 test_cpglen_OBJECTS = test-cpglen.$(OBJEXT)
 test_cpgpnts_SOURCES = test-cpgpnts.c
@@ -404,6 +406,7 @@ test_cpgcons_DEPENDENCIES = $(CPGPLOT_LDADD)
 test_cpgconx_DEPENDENCIES = $(CPGPLOT_LDADD)
 test_cpgcurs_DEPENDENCIES = $(CPGPLOT_LDADD)
 test_cpghi2d_DEPENDENCIES = $(CPGPLOT_LDADD)
+test_cpghist_arguments_DEPENDENCIES = $(CPGPLOT_LDADD)
 test_cpglen_DEPENDENCIES = $(CPGPLOT_LDADD)
 test_cpgpnts_DEPENDENCIES = $(CPGPLOT_LDADD)
 test_cpgpnts_symbols_DEPENDENCIES = $(CPGPLOT_LDADD)
@@ -509,6 +512,7 @@ am__depfiles_remade = ./$(DEPDIR)/test-XOpenDisplay.Po \
 	./$(DEPDIR)/test-cpgconf.Po ./$(DEPDIR)/test-cpgconl.Po \
 	./$(DEPDIR)/test-cpgcons.Po ./$(DEPDIR)/test-cpgconx.Po \
 	./$(DEPDIR)/test-cpgcurs.Po ./$(DEPDIR)/test-cpghi2d.Po \
+	./$(DEPDIR)/test-cpghist-arguments.Po \
 	./$(DEPDIR)/test-cpglen.Po ./$(DEPDIR)/test-cpgpnts-symbols.Po \
 	./$(DEPDIR)/test-cpgpnts.Po ./$(DEPDIR)/test-cpgscrl.Po \
 	./$(DEPDIR)/test-cpgshls.Po ./$(DEPDIR)/test-cpgvsiz.Po \
@@ -577,27 +581,28 @@ SOURCES = test-XOpenDisplay.c test-append.c test-array-places.c \
 	test-colour-limits.c test-contour.c test-contour-lines.c \
 	test-cpgbin.c test-cpgconb.c test-cpgconf.c test-cpgconl.c \
 	test-cpgcons.c test-cpgconx.c test-cpgcurs.c test-cpghi2d.c \
-	test-cpglen.c test-cpgpnts.c test-cpgpnts-symbols.c \
-	test-cpgscrl.c test-cpgshls.c test-cpgvsiz.c test-cpgwedg.c \
-	test-device-names.c test-drawing-file.c test-drawing-holes.c \
-	test-drawing-steps.c test-environment.c test-equal-levels.c \
-	test-error-bars.c test-first-text.c test-format-number.c \
-	test-giza-round.c test-giza-xw.c test-glyph-fallback.c \
-	test-gray-text.c test-histogram.c test-image-levels.c \
-	test-line-cap.c test-line-pieces.c test-line-style.c \
-	test-long-prefix.c test-mirrored-window.c \
-	test-no-window-device.c test-openclose.c test-output-files.c \
-	test-page-panel.c test-page-pgplot.c test-page-semantics.c \
-	test-pdf.c test-pen-position.c test-pggray.c \
-	test-pgplot-defaults.c test-png.c test-png-pgplot.c \
-	test-points.c test-print-colours.c test-print-render.c \
-	test-ps-font.c test-qtext.c test-qtext-extent.c \
-	test-query-user.c test-rectangle.c test-render.c \
-	test-save-devices.c test-save-full.c test-select-device.c \
-	test-set-line-width.c test-sizes-pgplot.c test-spare-colours.c \
-	test-streamplot.c test-svg.c test-text-pgplot.c test-trim.c \
-	test-unicode.c test-vector.c test-viewport-clip.c \
-	test-window.c test-write-error.c test-xw-render-shm.c
+	test-cpghist-arguments.c test-cpglen.c test-cpgpnts.c \
+	test-cpgpnts-symbols.c test-cpgscrl.c test-cpgshls.c \
+	test-cpgvsiz.c test-cpgwedg.c test-device-names.c \
+	test-drawing-file.c test-drawing-holes.c test-drawing-steps.c \
+	test-environment.c test-equal-levels.c test-error-bars.c \
+	test-first-text.c test-format-number.c test-giza-round.c \
+	test-giza-xw.c test-glyph-fallback.c test-gray-text.c \
+	test-histogram.c test-image-levels.c test-line-cap.c \
+	test-line-pieces.c test-line-style.c test-long-prefix.c \
+	test-mirrored-window.c test-no-window-device.c \
+	test-openclose.c test-output-files.c test-page-panel.c \
+	test-page-pgplot.c test-page-semantics.c test-pdf.c \
+	test-pen-position.c test-pggray.c test-pgplot-defaults.c \
+	test-png.c test-png-pgplot.c test-points.c \
+	test-print-colours.c test-print-render.c test-ps-font.c \
+	test-qtext.c test-qtext-extent.c test-query-user.c \
+	test-rectangle.c test-render.c test-save-devices.c \
+	test-save-full.c test-select-device.c test-set-line-width.c \
+	test-sizes-pgplot.c test-spare-colours.c test-streamplot.c \
+	test-svg.c test-text-pgplot.c test-trim.c test-unicode.c \
+	test-vector.c test-viewport-clip.c test-window.c \
+	test-write-error.c test-xw-render-shm.c
 DIST_SOURCES = test-XOpenDisplay.c test-append.c test-array-places.c \
 	test-arrow.c test-axis-ends.c test-band.c test-box.c \
 	test-box-axes.c test-cairo-device.c test-cairo-xw.c \
@@ -605,27 +610,28 @@ DIST_SOURCES = test-XOpenDisplay.c test-append.c test-array-places.c \
 	test-colour-limits.c test-contour.c test-contour-lines.c \
 	test-cpgbin.c test-cpgconb.c test-cpgconf.c test-cpgconl.c \
 	test-cpgcons.c test-cpgconx.c test-cpgcurs.c test-cpghi2d.c \
-	test-cpglen.c test-cpgpnts.c test-cpgpnts-symbols.c \
-	test-cpgscrl.c test-cpgshls.c test-cpgvsiz.c test-cpgwedg.c \
-	test-device-names.c test-drawing-file.c test-drawing-holes.c \
-	test-drawing-steps.c test-environment.c test-equal-levels.c \
-	test-error-bars.c test-first-text.c test-format-number.c \
-	test-giza-round.c test-giza-xw.c test-glyph-fallback.c \
-	test-gray-text.c test-histogram.c test-image-levels.c \
-	test-line-cap.c test-line-pieces.c test-line-style.c \
-	test-long-prefix.c test-mirrored-window.c \
-	test-no-window-device.c test-openclose.c test-output-files.c \
-	test-page-panel.c test-page-pgplot.c test-page-semantics.c \
-	test-pdf.c test-pen-position.c test-pggray.c \
-	test-pgplot-defaults.c test-png.c test-png-pgplot.c \
-	test-points.c test-print-colours.c test-print-render.c \
-	test-ps-font.c test-qtext.c test-qtext-extent.c \
-	test-query-user.c test-rectangle.c test-render.c \
-	test-save-devices.c test-save-full.c test-select-device.c \
-	test-set-line-width.c test-sizes-pgplot.c test-spare-colours.c \
-	test-streamplot.c test-svg.c test-text-pgplot.c test-trim.c \
-	test-unicode.c test-vector.c test-viewport-clip.c \
-	test-window.c test-write-error.c test-xw-render-shm.c
+	test-cpghist-arguments.c test-cpglen.c test-cpgpnts.c \
+	test-cpgpnts-symbols.c test-cpgscrl.c test-cpgshls.c \
+	test-cpgvsiz.c test-cpgwedg.c test-device-names.c \
+	test-drawing-file.c test-drawing-holes.c test-drawing-steps.c \
+	test-environment.c test-equal-levels.c test-error-bars.c \
+	test-first-text.c test-format-number.c test-giza-round.c \
+	test-giza-xw.c test-glyph-fallback.c test-gray-text.c \
+	test-histogram.c test-image-levels.c test-line-cap.c \
+	test-line-pieces.c test-line-style.c test-long-prefix.c \
+	test-mirrored-window.c test-no-window-device.c \
+	test-openclose.c test-output-files.c test-page-panel.c \
+	test-page-pgplot.c test-page-semantics.c test-pdf.c \
+	test-pen-position.c test-pggray.c test-pgplot-defaults.c \
+	test-png.c test-png-pgplot.c test-points.c \
+	test-print-colours.c test-print-render.c test-ps-font.c \
+	test-qtext.c test-qtext-extent.c test-query-user.c \
+	test-rectangle.c test-render.c test-save-devices.c \
+	test-save-full.c test-select-device.c test-set-line-width.c \
+	test-sizes-pgplot.c test-spare-colours.c test-streamplot.c \
+	test-svg.c test-text-pgplot.c test-trim.c test-unicode.c \
+	test-vector.c test-viewport-clip.c test-window.c \
+	test-write-error.c test-xw-render-shm.c
 am__can_run_installinfo = \
   case $$AM_UPDATE_INFO_DIR in \
     n|no|NO) false;; \
@@ -1048,7 +1054,7 @@ auto_ctests = test-format-number test-giza-round test-glyph-fallback \
 	test-drawing-file test-cpgwedg test-image-levels \
 	test-array-places test-append test-spare-colours \
 	test-gray-text test-cpgcurs test-pen-position test-page-panel \
-	test-cpgpnts-symbols $(am__append_4)
+	test-cpgpnts-symbols test-cpghist-arguments $(am__append_4)
 noinst_HEADERS = check.h every-step.h
 
 # Tests that need an X display (use /xw or "?" which defaults to /xw)
@@ -1071,6 +1077,7 @@ test_cpgcurs_LDADD = $(CPGPLOT_LDADD)
 test_cpglen_LDADD = $(CPGPLOT_LDADD)
 test_cpgpnts_LDADD = $(CPGPLOT_LDADD)
 test_cpgpnts_symbols_LDADD = $(CPGPLOT_LDADD)
+test_cpghist_arguments_LDADD = $(CPGPLOT_LDADD)
 test_cpgconb_LDADD = $(CPGPLOT_LDADD)
 test_cpgconf_LDADD = $(CPGPLOT_LDADD)
 test_cpgconl_LDADD = $(CPGPLOT_LDADD)
@@ -1244,6 +1251,10 @@ test-cpgcurs$(EXEEXT): $(test_cpgcurs_OBJECTS) $(test_cpgcurs_DEPENDENCIES) $(EX
 test-cpghi2d$(EXEEXT): $(test_cpghi2d_OBJECTS) $(test_cpghi2d_DEPENDENCIES) $(EXTRA_test_cpghi2d_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-cpghi2d$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_cpghi2d_OBJECTS) $(test_cpghi2d_LDADD) $(LIBS)
+
+test-cpghist-arguments$(EXEEXT): $(test_cpghist_arguments_OBJECTS) $(test_cpghist_arguments_DEPENDENCIES) $(EXTRA_test_cpghist_arguments_DEPENDENCIES) 
+	$(AM_JOBSERVER)@rm -f test-cpghist-arguments$(EXEEXT)
+	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_cpghist_arguments_OBJECTS) $(test_cpghist_arguments_LDADD) $(LIBS)
 
 test-cpglen$(EXEEXT): $(test_cpglen_OBJECTS) $(test_cpglen_DEPENDENCIES) $(EXTRA_test_cpglen_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-cpglen$(EXEEXT)
@@ -1531,6 +1542,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-cpgconx.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-cpgcurs.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-cpghi2d.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-cpghist-arguments.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-cpglen.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-cpgpnts-symbols.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-cpgpnts.Po@am__quote@ # am--include-marker
@@ -2302,6 +2314,13 @@ test-cpgpnts-symbols.log: test-cpgpnts-symbols$(EXEEXT)
 	--log-file $$b.log --trs-file $$b.trs \
 	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
 	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test-cpghist-arguments.log: test-cpghist-arguments$(EXEEXT)
+	@p='test-cpghist-arguments$(EXEEXT)'; \
+	b='test-cpghist-arguments'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
 test-xw-render-shm.log: test-xw-render-shm$(EXEEXT)
 	@p='test-xw-render-shm$(EXEEXT)'; \
 	b='test-xw-render-shm'; \
@@ -2466,6 +2485,7 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/test-cpgconx.Po
 	-rm -f ./$(DEPDIR)/test-cpgcurs.Po
 	-rm -f ./$(DEPDIR)/test-cpghi2d.Po
+	-rm -f ./$(DEPDIR)/test-cpghist-arguments.Po
 	-rm -f ./$(DEPDIR)/test-cpglen.Po
 	-rm -f ./$(DEPDIR)/test-cpgpnts-symbols.Po
 	-rm -f ./$(DEPDIR)/test-cpgpnts.Po
@@ -2599,6 +2619,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/test-cpgconx.Po
 	-rm -f ./$(DEPDIR)/test-cpgcurs.Po
 	-rm -f ./$(DEPDIR)/test-cpghi2d.Po
+	-rm -f ./$(DEPDIR)/test-cpghist-arguments.Po
 	-rm -f ./$(DEPDIR)/test-cpglen.Po
 	-rm -f ./$(DEPDIR)/test-cpgpnts-symbols.Po
 	-rm -f ./$(DEPDIR)/test-cpgpnts.Po
