@@ -32,7 +32,6 @@
 #include "giza-window-private.h"
 #include <giza.h>
 #include <stddef.h>
-#include <stdio.h>
 
 /* The viewport of the current panel, in normalised coordinates of the whole
  * surface */
@@ -91,6 +90,9 @@ _giza_apply_viewport (void)
  * normalised device coordinates. The viewport is the region of the
  * device that can be drawn to.
  *
+ * The left edge has to be to the left of the right one, and the bottom edge below the top
+ * one. Otherwise the viewport stays as it is.
+ *
  * Input:
  *  -xleft    :- The x coordinate of the left edge of the viewport
  *  -xright   :- The x coordinate of the right edge of the viewport
@@ -100,51 +102,22 @@ _giza_apply_viewport (void)
 void
 giza_set_viewport (double xleft, double xright, double ybottom, double ytop)
 {
-  double xmin, xmax, ymin, ymax;
   if (!_giza_check_device_open ("giza_set_viewport"))
     return;
+
+  if (xleft >= xright || ybottom >= ytop)
+    {
+      _giza_warning ("giza_set_viewport", "Invalid arguments, the viewport stays as it is");
+      return;
+    }
 
   /* sync interactive window size before viewport math (see giza_get_paper_size) */
   _giza_prepare_interactive_draw ();
 
-  if (_giza_equal(xleft,xright) || _giza_equal(ybottom,ytop))
-    {
-      printf("giza_viewport: xmin %f xmax %f ymin %f ymax %f \n",xleft,xright,ybottom,ytop);
-      _giza_warning ("giza_set_viewport", "Invalid arguments, using default viewport");
-
-      _giza_get_default_viewport(&Dev[id].VP.xmin,&Dev[id].VP.xmax,&Dev[id].VP.ymin,&Dev[id].VP.ymax);
-
-      xmin = Dev[id].VP.xmin;
-      xmax = Dev[id].VP.xmax;
-      ymin = Dev[id].VP.ymin;
-      ymax = Dev[id].VP.ymax;
-
-    } else {
-
-      if (xleft > xright)
-        {
-          xmin = xright;
-          xmax = xleft;
-        } else {
-          xmin = xleft;
-          xmax = xright;
-        }
-
-      if (ybottom > ytop)
-        {
-          ymin = ytop;
-          ymax = ybottom;
-        } else {
-          ymin = ybottom;
-          ymax = ytop;
-        }
-
-      Dev[id].VP.xmin = xmin;
-      Dev[id].VP.xmax = xmax;
-      Dev[id].VP.ymin = ymin;
-      Dev[id].VP.ymax = ymax;
-
-    }
+  Dev[id].VP.xmin = xleft;
+  Dev[id].VP.xmax = xright;
+  Dev[id].VP.ymin = ybottom;
+  Dev[id].VP.ymax = ytop;
 
   _giza_apply_viewport ();
 }

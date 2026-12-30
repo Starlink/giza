@@ -1,0 +1,100 @@
+/* giza - a scientific plotting library built on cairo
+ *
+ * What PGPLOT's routines do with arguments that make no sense: most are ignored, with a
+ * message, so that a program goes on with the viewport or the window that it had before.
+ */
+#include "check.h"
+
+#include <cpgplot.h>
+#include <giza.h>
+#include <math.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+/* The files are written in a directory of their own */
+#define DIR_NAME "test-invalid-arguments.dir"
+
+/* Whether four numbers, in the order in which PGPLOT returns them, are near to those expected */
+static int
+are_four (const float *found, double x1, double x2, double y1, double y2)
+{
+  return fabs (found[0] - x1) < 1.e-5 && fabs (found[1] - x2) < 1.e-5
+    && fabs (found[2] - y1) < 1.e-5 && fabs (found[3] - y2) < 1.e-5;
+}
+
+/* Check that the viewport is still the one that was set before, after one message */
+static void
+check_viewport_stays (int units, void (*set) (float, float, float, float), float left,
+                      float right, float bottom, float top)
+{
+  float v[4];
+  char *messages;
+
+  set (0.5, 2., 1., 3.);
+  catch_messages ();
+  set (left, right, bottom, top);
+  messages = caught_messages ();
+  CHECK (count (messages, "\n") == 1 && count (messages, "giza_set_viewport") == 1);
+  free (messages);
+  cpgqvp (units, &v[0], &v[1], &v[2], &v[3]);
+  CHECK (are_four (v, 0.5, 2., 1., 3.));
+}
+
+/* The left edge has to be to the left of the right one, and the bottom below the top */
+static void
+check_viewport (void)
+{
+  float v[4], w[4];
+
+  CHECK (cpgopen ("viewport.png/PNG") > 0);
+
+  check_viewport_stays (0, cpgsvp, 0.5, 0.5, 0.1, 0.9);
+  check_viewport_stays (0, cpgsvp, 0.1, 0.9, 0.5, 0.5);
+  check_viewport_stays (0, cpgsvp, 0.9, 0.1, 0.1, 0.9);
+  check_viewport_stays (0, cpgsvp, 0.1, 0.9, 0.9, 0.1);
+  check_viewport_stays (1, cpgvsiz, 1., 1., 1., 2.);
+  check_viewport_stays (1, cpgvsiz, 2., 1., 1., 2.);
+  check_viewport_stays (1, cpgvsiz, 1., 2., 2., 1.);
+
+  /* there is no standard viewport if its margins take the whole page */
+  cpgsvp (0.2, 0.4, 0.3, 0.6);
+  cpgsch (10.);
+  catch_messages ();
+  cpgvstd ();
+  free (caught_messages ());
+  cpgqvp (0, &v[0], &v[1], &v[2], &v[3]);
+  CHECK (are_four (v, 0.2, 0.4, 0.3, 0.6));
+
+  /* the window stays as well */
+  cpgswin (3., 4., 6., 5.);
+  catch_messages ();
+  cpgsvp (0.9, 0.1, 0.1, 0.9);
+  free (caught_messages ());
+  cpgqwin (&w[0], &w[1], &w[2], &w[3]);
+  CHECK (are_four (w, 3., 4., 6., 5.));
+  cpgclos ();
+}
+
+int
+main (void)
+{
+  static const int styles[] = { GIZA_PAGE_STYLE_GIZA, GIZA_PAGE_STYLE_PGPLOT };
+  int style;
+
+  unsetenv ("PGPLOT_PNG_WIDTH");
+  unsetenv ("PGPLOT_PNG_HEIGHT");
+
+  mkdir (DIR_NAME, 0777);
+  if (chdir (DIR_NAME) != 0)
+    {
+      perror (DIR_NAME);
+      return 1;
+    }
+
+  for (style = 0; style < 2; style++)
+    {
+      CHECK (giza_set_page_style (styles[style]) == 0);
+      check_viewport ();
+    }
+  return failures != 0;
+}
