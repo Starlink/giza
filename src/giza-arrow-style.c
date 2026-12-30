@@ -24,7 +24,6 @@
 
 #include "giza-private.h"
 #include "giza-arrow-style-private.h"
-#include "giza-io-private.h"
 #include <giza.h>
 
 #define GIZA_DEFAULT_FILL    1
@@ -38,28 +37,16 @@
  *
  * Input:
  *  -fillStyle :- Sets the fill style. See giza_set_fill
- *  -angle     :- Sets the acute angle of the arrow head. Can
- *                range from 0.0 to 90.
+ *  -angle     :- Sets the angle of the point of the arrow head, in degrees.
  *  -cutback   :- The fraction of the back of the arrow head that is cut back.
- *                0.0 gives a triangular arrow head, 1.0 gives >.
+ *                0.0 gives a triangular arrow head, 1.0 gives >, and a negative
+ *                number a head that also has a point at its back.
  */
 void
 giza_set_arrow_style (int fillStyle, double angle, double cutback)
 {
   if (!_giza_check_device_ready ("giza_set_arrow_style"))
      return;
-
-  if (angle < 0. || angle > 90.)
-    {
-      _giza_warning ("giza_set_arrow_style", "Invalid angle, angle set to default");
-      angle = GIZA_DEFAULT_ANGLE;
-    }
-
-  if (cutback < 0. || cutback > 1.)
-    {
-      _giza_warning ("giza_set_arrow_style", "Invalid cutback, cutback set to default");
-      cutback = GIZA_DEFAULT_CUTBACK;
-    }
 
   Dev[id].Arrow.fs = fillStyle;
   Dev[id].Arrow.angle = angle;

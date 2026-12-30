@@ -1752,7 +1752,8 @@ subroutine PGSAH (FS, ANGLE, BARB)
  integer, intent(in) :: FS
  real,    intent(in) :: ANGLE, BARB
 
- call giza_set_arrow_style(FS, ANGLE, BARB)
+ ! the head is solid or an outline
+ call giza_set_arrow_style(merge(1,2,FS == 1), ANGLE, BARB)
 
 end subroutine PGSAH
 

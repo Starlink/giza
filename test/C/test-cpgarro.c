@@ -126,6 +126,37 @@ check_dot (int style)
     fprintf (stderr, "The dot has %d by %d pixels, and the line %d\n", width, height, thickness);
 }
 
+/* PGSAH takes all angles, and all numbers for the part of the head that is cut away: a
+ * negative one gives a head with a tip at both ends. The head is solid or an outline. */
+static void
+check_style (void)
+{
+  static const struct { int fill; float angle, cutback; int result; } styles[] = {
+    { 1, 120., 0.3, 1 }, { 2, -30., 0., 2 }, { 1, 45., -1., 1 }, { 1, 45., 1.5, 1 },
+    { 3, 45., 0.3, 2 }, { 4, 45., 0.3, 2 }, { 0, 45., 0.3, 2 }, { 7, 45., 0.3, 2 },
+  };
+  int i;
+
+  CHECK (cpgopen ("a.png/PNG") > 0);
+  for (i = 0; i < (int) (sizeof (styles) / sizeof (styles[0])); i++)
+    {
+      float angle, cutback;
+      char *messages;
+      int fill;
+
+      catch_messages ();
+      cpgsah (styles[i].fill, styles[i].angle, styles[i].cutback);
+      cpgarro (0.2, 0.2, 0.8, 0.8);
+      messages = caught_messages ();
+      CHECK (count (messages, "\n") == 0);
+      free (messages);
+      cpgqah (&fill, &angle, &cutback);
+      CHECK (fill == styles[i].result);
+      CHECK (angle == styles[i].angle && cutback == styles[i].cutback);
+    }
+  cpgclos ();
+}
+
 int
 main (void)
 {
@@ -145,6 +176,7 @@ main (void)
       check_fill_style ();
       check_steps ();
       check_dot (styles[style]);
+      check_style ();
     }
   return failures != 0;
 }

@@ -1206,7 +1206,8 @@ void cpgrnge(float x1, float x2, float *xlo, float *xhi)
  ***************************************************************/
 void cpgsah(int fs, float angle, float barb)
 {
-  giza_set_arrow_style_float(fs,angle,barb);
+  /* the head is solid or an outline */
+  giza_set_arrow_style_float(fs == 1 ? 1 : 2,angle,barb);
 }
 
 /***************************************************************
