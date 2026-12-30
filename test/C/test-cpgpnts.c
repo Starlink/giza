@@ -65,10 +65,10 @@ int main()
   cpgscrn(1, "nosuchcolor", &ier);
   printf("cpgscrn('nosuchcolor'): ier=%d (expect 1)\n", ier);
 
-  /* Test cpgpnts with ns < n (last symbol repeats) */
+  /* Test cpgpnts with ns < n (first symbol repeats) */
   cpgscrn(1, "black", &ier);
   for (i = 0; i < n; i++) { x[i] = (float)(i + 1); y[i] = 0.5f; }
-  cpgpnts(n, x, y, symbols, 3);  /* only 3 symbols, rest use symbol[2] */
+  cpgpnts(n, x, y, symbols, 3);  /* only 3 symbols, rest use symbols[0] */
 
   cpgend();
   return 0;

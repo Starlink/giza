@@ -831,7 +831,7 @@ void cpgpnts(int n, const float *x, const float *y, \
   int i;
   for (i = 0; i < n; i++)
     {
-      int isym = (i < ns) ? symbol[i] : symbol[ns - 1];
+      int isym = (i < ns) ? symbol[i] : symbol[0]; /* as in pgpnts.f */
       giza_single_point_float(x[i], y[i], isym);
     }
 }

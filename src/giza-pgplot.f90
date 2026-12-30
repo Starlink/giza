@@ -1178,7 +1178,7 @@ subroutine PGPNTS (N, X, Y, SYMBOL, NS)
     if (I <= NS) then
        ISYM = SYMBOL(I)
     else
-       ISYM = SYMBOL(NS)
+       ISYM = SYMBOL(1) ! as in pgpnts.f
     endif
     call giza_single_point(X(I), Y(I), ISYM)
  enddo

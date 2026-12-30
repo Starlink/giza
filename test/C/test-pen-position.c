@@ -335,6 +335,8 @@ no_points (void)
   return start ();
 }
 
+/* pgpnts.f: the last point has the first symbol, as it has none of its own. Where the driver draws
+ * that one, the pen is at the second point. */
 static place_t
 different_points (void)
 {
@@ -342,7 +344,7 @@ different_points (void)
   const int symbols[2] = { 3, 2281 };
 
   cpgpnts (3, x, y, symbols, 2);
-  return place (4., 5.);
+  return draws_symbols () ? place (5., 3.) : place (4., 5.);
 }
 
 /* pgrect.f: the first corner. With hatching it is where the last line of pghtch.f ends:
