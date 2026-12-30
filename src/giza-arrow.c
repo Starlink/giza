@@ -65,6 +65,7 @@ giza_arrow (double x1, double y1, double x2, double y2)
 
   double xpts[4], ypts[4], dx, dy, chx, chy, dxUnit, dyUnit, magnitude;
   double dxPerp, dyPerp, sinangle, cosangle;
+  double xtail = x2, ytail = y2; /* where the tail starts, at the head */
   giza_arrow_t Arrow = Dev[id].Arrow;
 
   /* set dx and dy to the change in the x and y direction respectively */
@@ -155,20 +156,21 @@ giza_arrow (double x1, double y1, double x2, double y2)
          int oldFill;
          double oldMiter = cairo_get_miter_limit (Dev[id].context);
          cairo_set_miter_limit (Dev[id].context, 0.);
-         _giza_ink_stroke (1);
          giza_get_fill (&oldFill);
          giza_set_fill (Arrow.fs);
          _giza_fill_polygon ();
          giza_set_fill (oldFill);
          cairo_set_miter_limit (Dev[id].context, oldMiter);
 
-         /* draw the tail */
-         cairo_move_to (Dev[id].context, x1, y1);
-         cairo_line_to (Dev[id].context, xpts[2], ypts[2]);
-
-         _giza_stroke ();
+         xtail = xpts[2];
+         ytail = ypts[2];
        }
     }
+
+  /* draw the tail, which is a dot if the arrow has no length and lines have round ends */
+  cairo_move_to (Dev[id].context, x1, y1);
+  cairo_line_to (Dev[id].context, xtail, ytail);
+  _giza_stroke ();
 
   /* pgarro.f: also if there is no arrow */
   _giza_put_pen (x2, y2);

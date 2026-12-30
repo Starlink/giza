@@ -29,6 +29,103 @@ check_fill_style (void)
   cpgclos ();
 }
 
+/* The number of lines and of filled shapes that an arrow consists of */
+static void
+count_steps (int head, float x1, float y1, float x2, float y2, int *lines, int *fills)
+{
+  giza_drawing_t *list = NULL;
+  int i, first;
+
+  *lines = *fills = 0;
+  CHECK (cpgopen ("a.svg/SVG") > 0);
+  /* what is drawn is kept in a list. PGPLOT's pages have one, and Giza's own get one. */
+  if (!Dev[id].drawing)
+    list = Dev[id].drawing = _giza_drawing_create (0);
+  CHECK (Dev[id].drawing != NULL);
+  cpgslw (10);
+  cpgsah (head, 45., 0.3);
+  first = Dev[id].drawing->nsteps;
+  cpgarro (x1, y1, x2, y2);
+  for (i = first; i < Dev[id].drawing->nsteps; i++)
+    {
+      *lines += Dev[id].drawing->steps[i].kind == GIZA_STEP_LINE;
+      *fills += Dev[id].drawing->steps[i].kind == GIZA_STEP_FILL;
+    }
+  if (list)
+    {
+      Dev[id].drawing = NULL;
+      _giza_drawing_destroy (list);
+    }
+  cpgclos ();
+}
+
+/* A solid head has no line around it, with which it would grow with the line width. An
+ * arrow without a length is a dot, as wide as a line. */
+static void
+check_steps (void)
+{
+  int lines, fills;
+
+  count_steps (1, 0.2, 0.2, 0.8, 0.8, &lines, &fills);
+  CHECK (lines == 1 && fills == 1);
+  count_steps (2, 0.2, 0.2, 0.8, 0.8, &lines, &fills);
+  CHECK (lines == 2 && fills == 0);
+  count_steps (1, 0.5, 0.5, 0.5, 0.5, &lines, &fills);
+  CHECK (lines == 1 && fills == 0);
+}
+
+/* The size in pixels of what is drawn on a page, whose first pixel has the background */
+static void
+measure_ink (const char *file, int *width, int *height)
+{
+  cairo_surface_t *image = cairo_image_surface_create_from_png (file);
+  const int stride = cairo_image_surface_get_stride (image);
+  const unsigned char *data = cairo_image_surface_get_data (image);
+  int row, column, left = 100000, right = -1, top = 100000, bottom = -1;
+
+  CHECK (cairo_surface_status (image) == CAIRO_STATUS_SUCCESS);
+  for (row = 0; row < cairo_image_surface_get_height (image); row++)
+    for (column = 0; column < cairo_image_surface_get_width (image); column++)
+      if (memcmp (data + row * stride + 4 * column, data, 4) != 0)
+        {
+          left = MIN (left, column);
+          right = MAX (right, column);
+          top = MIN (top, row);
+          bottom = MAX (bottom, row);
+        }
+  cairo_surface_destroy (image);
+  *width = right < 0 ? 0 : right - left + 1;
+  *height = bottom < 0 ? 0 : bottom - top + 1;
+}
+
+/* The dot of an arrow without a length can be seen if lines have round ends, as on PGPLOT's
+ * pages: it is as high and as wide as a line is thick. With the flat ends that Giza's own pages
+ * have no line without a length can be seen. */
+static void
+check_dot (int style)
+{
+  int width, height, length, thickness;
+
+  CHECK (cpgopen ("a.png/PNG") > 0);
+  cpgslw (20);
+  cpgmove (0.2, 0.5);
+  cpgdraw (0.8, 0.5);
+  cpgclos ();
+  measure_ink ("a.png", &length, &thickness);
+  CHECK (thickness > 5 && length > 10 * thickness);
+
+  CHECK (cpgopen ("a.png/PNG") > 0);
+  cpgslw (20);
+  if (style == GIZA_PAGE_STYLE_GIZA)
+    giza_set_line_cap (CAIRO_LINE_CAP_ROUND);
+  cpgarro (0.5, 0.5, 0.5, 0.5);
+  cpgclos ();
+  measure_ink ("a.png", &width, &height);
+  CHECK (abs (width - thickness) <= 1 && abs (height - thickness) <= 1);
+  if (abs (width - thickness) > 1 || abs (height - thickness) > 1)
+    fprintf (stderr, "The dot has %d by %d pixels, and the line %d\n", width, height, thickness);
+}
+
 int
 main (void)
 {
@@ -46,6 +143,8 @@ main (void)
     {
       CHECK (giza_set_page_style (styles[style]) == 0);
       check_fill_style ();
+      check_steps ();
+      check_dot (styles[style]);
     }
   return failures != 0;
 }
