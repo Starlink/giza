@@ -745,6 +745,17 @@ times_are_right (const time_axis_t *axis, int vertical, int upright)
 static void
 check_times (void)
 {
+  /* the unit is above the point of the seconds */
+  static const number_t hundredths[] = {
+    { 0., "00\\uh\\d00\\um\\d00.\\b\\us\\d00" }, { 0.01, "00.\\b\\us\\d01" },
+    { 0.02, "00.\\b\\us\\d02" }, { 0.03, "00.\\b\\us\\d03" }, { 0.04, "00.\\b\\us\\d04" },
+    { 0.05, "00.\\b\\us\\d05" }, { 0., NULL }
+  };
+  static const number_t fifths[] = {
+    { 0., "00\\uh\\d00\\um\\d00.\\b\\us\\d0" }, { 0.2, "00.\\b\\us\\d2" },
+    { 0.4, "00.\\b\\us\\d4" }, { 0.6, "00.\\b\\us\\d6" }, { 0.8, "00.\\b\\us\\d8" },
+    { 1., "01.\\b\\us\\d0" }, { 1.2, "01.\\b\\us\\d2" }, { 0., NULL }
+  };
   /* a field is written if it is not that of the label before it */
   static const number_t from_zero[] = {
     { 0., "00\\uh\\d00\\um\\d" }, { 1200., "20\\um\\d" }, { 2400., "40\\um\\d" },
@@ -757,6 +768,8 @@ check_times (void)
     { -3600., "-01\\uh\\d00\\um\\d" }, { 0., NULL }
   };
   static const time_axis_t axes[] = {
+    { "YH", 0., 0.05, 0.01, hundredths, "00.\\b\\us\\d00", 0. },
+    { "YH", 0., 1.2, 0., fifths, "00.\\b\\us\\d0", 0. },
     { "YH", 0., 7200., 0., from_zero, "00\\um\\d", 0. },
     { "YH", 3600., -3600., 0., around_zero, "00\\um\\d", 0. },
   };

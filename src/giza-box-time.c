@@ -657,7 +657,7 @@ void _giza_tbx4(int doday, char const* suptyp, char axis, int convtl, int first,
 
     tmstamp      timestamps[maxtik], timel;
 
-    double       time, coord, fjust, rval, disp;
+    double       time, coord, fjust, rval, disp, unit;
     int          is, sd, nt, izero, ipos, ineg, it, i, j, k, sprec, jst[2], jend[2], tlen, last;
     int          ival[3], ivalo[3], ivalf[3], ivall[3], npass, inc;
     int          ivalz[3] = {0, 0, 0};  /* the fields of the zero tick */
@@ -681,6 +681,20 @@ void _giza_tbx4(int doday, char const* suptyp, char axis, int convtl, int first,
     if( (sd==1  && (time<tmin || time>tmax)) ||
         (sd==-1 && (time>tmin || time<tmax)) )
         return;
+    /* C  Work out precision with which to write fractional seconds
+       C  labels into the SS.S field. A tick of 0.01 in single precision is
+       a little less than 0.01. */
+    sprec = 0;
+    if( tscale==1 ) {
+        if( (float)tick < 0.01f )
+            sprec = 3;
+        else if( tick < 0.1 )
+            sprec = 2;
+        else if( tick < 1.0 )
+            sprec = 1;
+    }
+    unit = pow(10.0, sprec);
+
     /*
     C  Now step through time range in TICK increments and convert
     C  times in seconds at each tick to  +/- (DD) HH MM SS.S
@@ -697,9 +711,10 @@ void _giza_tbx4(int doday, char const* suptyp, char axis, int convtl, int first,
         }
         /*
         C  Convert to (DD) HH MM SS.S and find fraction of window that this
-        C  tick falls at
+        C  tick falls at. The seconds are rounded as the label has them, so
+        that 59.99 is not 60 of them but the next minute.
         */
-        _giza_tbx5(doday, time, &timestamps[it]);
+        _giza_tbx5(doday, round(time * unit) / unit, &timestamps[it]);
         timestamps[it].tfrac = (time - tmin) / (tmax - tmin);
 
         /* note zero time */
@@ -709,15 +724,6 @@ void _giza_tbx4(int doday, char const* suptyp, char axis, int convtl, int first,
         nt   = nt + sd;
         time = nt * tick;
         it   = it + 1;
-    }
-    sprec = 0;
-    if( tscale==1 ) {
-        if( tick < 0.01 )
-            sprec = 3;
-        else if( tick < 0.1 )
-            sprec = 2;
-        else if( tick < 1.0 )
-            sprec = 1;
     }
     /* C  Label special case of first tick.  Prepare fields and label */
     _giza_tbx6(doday, mod24, tscale, &timestamps[0], ivalf, &rval, writ);
@@ -1147,15 +1153,13 @@ void _giza_tbx7(char const* suptyp, char signf, char asign, int ival[3], double 
             /* C   Fractional label.  Upto 3 places after the decimal point allowed
                C   Muck around to get the superscript on top of the decimal point */
             double  isec, ifrac;
-            /* split the number into integer and fractional part */
-            (void)modf(rval, &isec);
-            /* multiply the fractional part by 10^precision and take the
-             * integer part of /that/ */
-            (void)modf((rval - (int)isec)*pow(10.0, sprec), &ifrac);
+            /* split the number into integer and fractional part. _giza_tbx4 has
+             * rounded it, so that the fractional part does not round up to 1 */
+            ifrac = round(modf(rval, &isec)*pow(10.0, sprec));
             /* Now we can nicely format the before the decimal point, after
              * the decimal point /and/ (attempt to) make the superscript on
              * top of the decimal point */
-            snprintf(tmp, sizeof(tmp), do2 ? "%02d.\\b%s%d" : "%d.\\b%s%d", (int)isec, suppnt[3], (int)ifrac);
+            snprintf(tmp, sizeof(tmp), do2 ? "%02d.\\b%s%0*d" : "%d.\\b%s%0*d", (int)isec, suppnt[3], sprec, (int)ifrac);
         } else {
             /* integer label */
             snprintf(tmp, sizeof(tmp), do2 ? "%02d%s" : "%d%s", (int)rint(rval), suppnt[3]);
