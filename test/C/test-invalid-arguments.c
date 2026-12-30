@@ -183,6 +183,26 @@ check_fill (void)
   cpgclos ();
 }
 
+/* A color index that does not exist is the foreground, and not the color set before */
+static void
+check_color_index (void)
+{
+  static const int no_colors[] = { -1, 336, 500 };
+  int i, color;
+
+  CHECK (cpgopen ("color.png/PNG") > 0);
+  for (i = 0; i < (int) (sizeof (no_colors) / sizeof (no_colors[0])); i++)
+    {
+      cpgsci (3);
+      catch_messages ();
+      cpgsci (no_colors[i]);
+      free (caught_messages ());
+      cpgqci (&color);
+      CHECK (color == 1);
+    }
+  cpgclos ();
+}
+
 int
 main (void)
 {
@@ -205,6 +225,7 @@ main (void)
       check_viewport ();
       check_window ();
       check_fill ();
+      check_color_index ();
     }
   return failures != 0;
 }

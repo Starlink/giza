@@ -146,7 +146,7 @@ _giza_set_source (int ci)
  * Represented colours can be changed via giza_set_colour_representation.
  *
  * Input:
- *   -ci :- The new colour index, from 0 to GIZA_COLOUR_INDEX_LAST.
+ *   -ci :- The new colour index, from 0 to GIZA_COLOUR_INDEX_LAST. Any other is taken as 1.
  */
 void
 giza_set_colour_index (int ci)
@@ -157,8 +157,8 @@ giza_set_colour_index (int ci)
   if (ci < GIZA_COLOUR_INDEX_MIN || ci > GIZA_COLOUR_INDEX_LAST)
     {
       _giza_warning ("giza_set_colour_index",
-                   "Invalid colour index, colour index not set");
-      return;
+                   "Invalid colour index, using the foreground colour");
+      ci = GIZA_FOREGROUND_COLOUR;
     }
 
   Dev[id].ci = ci;

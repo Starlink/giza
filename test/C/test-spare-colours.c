@@ -150,7 +150,7 @@ check_numbers (void)
   CHECK (count (messages, "Invalid colour index") == 2);
   free (messages);
   cpgqci (&ci);
-  CHECK (ci == LAST);
+  CHECK (ci == 1);
   CHECK (is_spare ("272 272 335"));
   cpgclos ();
   cpgslct (first);
