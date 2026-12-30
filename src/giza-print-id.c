@@ -23,19 +23,20 @@
  */
 
 #include "giza-private.h"
+#include "giza-set-font-private.h"
 #include "giza-window-private.h"
 #include "giza-transforms-private.h"
 #include <giza.h>
 #include <string.h>
 #include <unistd.h>
-#include <time.h>
 #include <stdio.h>
 #include <stdlib.h>
 
 /**
  * Text: giza_print_id
  *
- * Synopsis: Prints user ID, date and time on the plot
+ * Synopsis: Prints user ID, date and time on the plot, with GIZA_PAGE_STYLE_PGPLOT in color 1
+ * and PGPLOT's font 1
  *
  */
 void
@@ -49,51 +50,53 @@ giza_print_id (void)
   char *userid = getlogin();
   if (userid == NULL) userid = "";
 
-  /* get current date and time */
-  struct tm *current;
-  time_t now;
-  time(&now);
-  current = localtime(&now);
-
-  /* format the date and time into a string */
-  char date[20];
-  strftime(date,sizeof(date)," %e-%h-%Y %H:%M",current);
-  char *string = malloc(strlen(userid) + strlen(date) + 1);
+  char date[40];
+  _giza_format_time (date, sizeof (date));
+  char *string = malloc(strlen(userid) + strlen(date) + 2);
   if (string) {
-    snprintf(string, strlen(userid) + strlen(date) + 1, "%s%s", userid, date);
+    snprintf(string, strlen(userid) + strlen(date) + 2, "%s %s", userid, date);
   }
 
-  double ch,xch,ych;
-  giza_get_character_height(&ch);
-  giza_set_character_height(0.6);
-  giza_get_character_size(GIZA_UNITS_DEVICE,&xch,&ych);
+  const int is_pgplot = Dev[id].page.units_per_inch > 0.;
+  int background, ci;
+  double ch, xch, ych, width, height, x, y;
+  giza_saved_font_t font;
 
-  /* query dimensions of the surface and size of string */
-  double width,height;
-  giza_get_paper_size(GIZA_UNITS_DEVICE,&width,&height);
+  giza_get_character_height (&ch);
+  giza_get_text_background (&background);
+  giza_get_colour_index (&ci);
+  _giza_save_font (&font);
 
-  /* place text at bottom right corner of surface */
-  double x,y;
-  x = width - xch;
-  y = height - ych;
+  giza_set_character_height (0.6);
+  giza_get_paper_size (GIZA_UNITS_DEVICE, &width, &height);
+  if (is_pgplot)
+    {
+      /* as pgiden.f, which does not fill the background of the text */
+      giza_set_text_background (-1);
+      giza_set_colour_index (1);
+      _giza_set_pgplot_font (1);
+      x = width - 2.;
+      y = height - 2. - height / 130.;
+    }
+  else
+    {
+      giza_get_character_size (GIZA_UNITS_DEVICE, &xch, &ych);
+      x = width - xch;
+      y = height - ych;
+    }
 
-  /* convert this to world coordinates */
-  int oldtrans = _giza_get_trans();
-  _giza_set_trans(GIZA_TRANS_WORLD);
+  /* the text ends at the bottom right corner of the page */
+  int oldtrans = _giza_get_trans ();
+  _giza_set_trans (GIZA_TRANS_WORLD);
   cairo_device_to_user (Dev[id].context, &x, &y);
-
-  /* pgiden.f does not fill the background of the text */
-  int background;
-  giza_get_text_background(&background);
-  if (Dev[id].page.units_per_inch > 0.)
-    giza_set_text_background(-1);
-
-  /* print text at location */
-  giza_ptext(x,y,0.,1.,string);
-  free(string);
+  if (string)
+    giza_ptext (x, y, 0., 1., string);
+  free (string);
 
   /* reset settings */
-  giza_set_text_background(background);
-  _giza_set_trans(oldtrans);
-  giza_set_character_height(ch);
+  _giza_restore_font (&font);
+  giza_set_colour_index (ci);
+  giza_set_text_background (background);
+  _giza_set_trans (oldtrans);
+  giza_set_character_height (ch);
 }

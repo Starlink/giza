@@ -20,7 +20,7 @@ clean-local:
 		test-page-panel.dir test-svg-images.dir test-invalid-arguments.dir \
 		test-cpgarro.dir test-hatching.dir test-cpgpixl.dir \
 		test-cpgqinf.dir test-cpghist.dir \
-		test-cpghi2d-lines.dir test-small-numbers.dir
+		test-cpghi2d-lines.dir test-small-numbers.dir test-cpgiden.dir
 
 if HAVE_OSXCOCOA
 LDADD += ../../src/libgiza-osxcocoa-main.la
@@ -42,7 +42,7 @@ auto_ctests = test-format-number test-giza-round test-glyph-fallback test-pdf te
 	test-gray-text test-cpgcurs test-pen-position test-page-panel test-cpgpnts-symbols \
 	test-cpghist-arguments test-svg-images test-invalid-arguments \
 	test-cpgarro test-hatching test-cpgpixl test-cpgqinf \
-	test-cpghist test-cpghi2d-lines test-small-numbers
+	test-cpghist test-cpghi2d-lines test-small-numbers test-cpgiden
 
 noinst_HEADERS = check.h drawn-lines.h every-step.h
 
@@ -80,6 +80,7 @@ check_PROGRAMS = $(auto_ctests) $(interactive_ctests)
 test_svg_images_LDADD = $(CPGPLOT_LDADD)
 test_append_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_small_numbers_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
+test_cpgiden_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_spare_colours_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_gray_text_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_array_places_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)

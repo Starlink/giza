@@ -1085,9 +1085,11 @@ giza_query_device (const char *querytype, char *returnval, int* rlen)
   return ierr;
 }
 
-/* The time in the form of PGPLOT's grdate.c, as in 17-Feb-1986 10:04 */
-static void
-_giza_format_time (char *text, size_t size)
+/**
+ * The time in the form of PGPLOT's grdate.c, as in 17-Feb-1986 10:04, in all languages
+ */
+void
+_giza_format_time (char *text, int size)
 {
   static const char *const months[] = {
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
@@ -1097,7 +1099,7 @@ _giza_format_time (char *text, size_t size)
 
   text[0] = '\0';
   if (local)
-    snprintf (text, size, "%2d-%s-%04d %02d:%02d", local->tm_mday, months[local->tm_mon],
+    snprintf (text, (size_t) size, "%2d-%s-%04d %02d:%02d", local->tm_mday, months[local->tm_mon],
               local->tm_year + 1900, local->tm_hour, local->tm_min);
 }
 
