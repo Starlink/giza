@@ -1,6 +1,7 @@
 /* giza - a scientific plotting library built on cairo
  *
- * The numbers, ticks and grid lines of PGBOX: which there are, and where they are.
+ * The numbers, ticks and grid lines of PGBOX: which there are, and where they are, and the
+ * labels of PGTBOX.
  *
  * For the numbers the text of an axis is kept in a list, and compared with that of the
  * same numbers when PGMTXT writes them one by one. Ticks and grid lines are found by the
@@ -672,6 +673,98 @@ check_automatic_interval (void)
       }
 }
 
+/* An axis of time, in seconds, with the labels that pgtbox.f writes */
+typedef struct
+{
+  const char *options; /* in addition to N and Z */
+  double first, last;  /* the window */
+  double interval;
+  const number_t *labels; /* the last has no text */
+  const char *field;      /* the last field of the first label */
+  double fit;             /* how many fields of minutes fill an interval of 10 minutes, or 0
+                             for characters of size 1 */
+} time_axis_t;
+
+/* Whether an axis of time has its labels, and nothing else. All are centered on their ticks,
+ * and of the first one, which has all the fields, the last field. */
+static int
+times_are_right (const time_axis_t *axis, int vertical, int upright)
+{
+  const char *side = upright ? "LV" : vertical ? "L" : "B";
+  const double disp = vertical ? 0.7 : strpbrk (axis->options, "DH") ? 1.4 : 1.2;
+  const number_t *label;
+  giza_drawing_t *lists[2];
+  char options[20];
+  float length[2], size = 1.;
+  int i, good;
+
+  snprintf (options, sizeof (options), "NZ%s%s", axis->options, upright ? "V" : "");
+  for (i = 0; i < 2; i++)
+    {
+      CHECK (cpgopen ("a.png/PNG") > 0);
+      cpgsvp (0.2, 0.8, 0.2, 0.8);
+      cpgswin (vertical ? 0. : axis->first, vertical ? 1. : axis->last,
+               vertical ? axis->first : 0., vertical ? axis->last : 1.);
+      if (axis->fit > 0.)
+        {
+          cpglen (4, "42m", &length[0], &length[1]);
+          size = 600. / axis->fit / length[vertical];
+        }
+      cpgsch (size);
+
+      start_list ();
+      if (i == 0)
+        cpgtbox (vertical ? "" : options, axis->interval, 0,
+                 vertical ? options : "", axis->interval, 0);
+      else
+        for (label = axis->labels; label->text; label++)
+          {
+            const double place = (label->value - axis->first) / (axis->last - axis->first);
+
+            cpglen (5, axis->field, &length[0], &length[1]);
+            if (upright)
+              cpgmtxt (side, disp, place, 1., label->text);
+            else if (label == axis->labels)
+              cpgmtxt (side, disp, place + 0.5 * length[vertical], 1., label->text);
+            else
+              cpgmtxt (side, disp, place, 0.5, label->text);
+          }
+      lists[i] = close_page ();
+    }
+
+  good = same_texts (lists[0], lists[1]);
+  if (!good)
+    fprintf (stderr, "%s axis from %g to %g, options %s: %d pieces of text and not %d,"
+             " or others\n", vertical ? "y" : "x", axis->first, axis->last, options,
+             count_pieces (lists[0]), count_pieces (lists[1]));
+  _giza_drawing_destroy (lists[0]);
+  _giza_drawing_destroy (lists[1]);
+  return good;
+}
+
+static void
+check_times (void)
+{
+  static const number_t around_zero[] = {
+    { 3600., "01\\uh\\d00\\um\\d" }, { 2400., "40\\um\\d" }, { 1200., "20\\um\\d" },
+    { 0., "-00\\uh\\d00\\um\\d" }, { -1200., "20\\um\\d" }, { -2400., "40\\um\\d" },
+    { -3600., "-01\\uh\\d00\\um\\d" }, { 0., NULL }
+  };
+  static const time_axis_t axes[] = {
+    { "YH", 3600., -3600., 0., around_zero, "00\\um\\d", 0. },
+  };
+  int style, i, direction;
+
+  for (style = 0; style < 2; style++)
+    {
+      CHECK (giza_set_page_style (styles[style]) == 0);
+      for (i = 0; i < (int) (sizeof (axes) / sizeof (axes[0])); i++)
+        /* upright labels are never too long for the space between two ticks */
+        for (direction = 0; direction < (axes[i].fit > 0. ? 2 : 3); direction++)
+          CHECK (times_are_right (&axes[i], direction > 0, direction == 2));
+    }
+}
+
 int
 main (void)
 {
@@ -693,5 +786,6 @@ main (void)
   check_lines ();
   check_narrow_windows ();
   check_automatic_interval ();
+  check_times ();
   return failures != 0;
 }

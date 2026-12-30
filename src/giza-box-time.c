@@ -774,9 +774,12 @@ void _giza_tbx4(int doday, char const* suptyp, char axis, int convtl, int first,
     }
 
     if( first ) {
-        float xlen, ylen;
+        double xlen, ylen;
 
-        giza_qtextlen_float(GIZA_UNITS_NORMALIZED, &text[last], &xlen, &ylen);
+        /* as fractions of the viewport, which is a part of the panel */
+        giza_qtextlen(GIZA_UNITS_NORMALIZED, &text[last], &xlen, &ylen);
+        xlen /= Dev[id].VP.xmax - Dev[id].VP.xmin;
+        ylen /= Dev[id].VP.ymax - Dev[id].VP.ymin;
         fjust = 1.0;
         if( axis=='X' ) {
             coord = timestamps[0].tfrac + xlen/2;
