@@ -1,0 +1,412 @@
+#!/bin/sh
+# Whether "giza-window ssh" lets programs on another machine draw in the windows of this one. There is
+# no network: a script takes the place of ssh, links the socket of the other machine to the one here,
+# and gives the command to a login shell, as sshd does. All of this is done with each login shell that
+# is installed.
+
+# A terminal here must not change what is tested. Which ssh is told of one has a test of its own.
+exec </dev/null
+# A shell that writes without an end is stopped after 10 or 20 megabytes: some count in kilobytes, and
+# some in halves of them
+ulimit -f 20000
+# The seconds after which everything is ended
+most_seconds=300
+
+program=`cd ../../window && pwd`/giza-window
+place=`mktemp -d /tmp/giza-ssh-XXXXXX` || exit 99
+# run-test.sh writes the number of each window program that is started into this file
+numbers=$GIZA_WINDOW_DIR/numbers.txt
+failures=0
+
+fail ()
+{
+  echo "$login_shell: $1"
+  failures=`expr $failures + 1`
+}
+
+mkdir "$place/bin" "$place/waits" "$place/keeps" "$place/home" "$place/there"
+cat >"$place/bin/ssh" <<'END'
+#!/bin/sh
+# The arguments are kept, one on each line, and the number of the process of giza-window
+printf '%s\n' "$@" >"$PLACE/arguments"
+echo $PPID >"$PLACE/giza-window"
+letters=1246ab:c:e:fgi:kl:m:no:p:qstvxAB:CD:E:F:GI:J:KL:MNO:P:Q:R:S:TVw:W:XYy
+forward=
+while getopts $letters option; do
+  test $option != R || forward=$OPTARG
+done
+shift $OPTIND
+# there can be more options after the host
+OPTIND=1
+while getopts $letters option; do
+  :
+done
+shift `expr $OPTIND - 1`
+if test -n "$forward"; then
+  remote=${forward%%:*}
+  echo "$remote" >>"$PLACE/remotes"
+  # as in ssh a backslash takes the meaning from what follows it
+  ln -s "`printf '%s\n' "${forward#*:}" | sed 's/\\\\\(.\)/\1/g'`" "$remote" || exit 255
+fi
+
+# The other machine has a directory for windows of its own, and a window program that must not start
+HOME=$PLACE/home
+SHELL=$LOGIN_SHELL
+GIZA_WINDOW_DIR=$PLACE/there
+GIZA_WINDOW_PROGRAM=$PLACE/bin/wrong
+export HOME SHELL GIZA_WINDOW_DIR GIZA_WINDOW_PROGRAM
+exec "$SHELL" -c "$*"
+END
+cat >"$place/keeps/ssh" <<'END'
+#!/bin/sh
+# One that only keeps the arguments
+printf '%s\n' "$@" >"$PLACE/arguments"
+END
+cat >"$place/waits/ssh" <<'END'
+#!/bin/sh
+# One that goes on until a signal ends it
+trap 'exit 255' 1 15
+echo $PPID >"$PLACE/giza-window"
+echo $$ >"$PLACE/ssh"
+while :; do
+  sleep 0.1
+done
+END
+cat >"$place/bin/wrong" <<'END'
+#!/bin/sh
+echo "a window program was started on the other machine" >>"$PLACE/wrong"
+END
+cat >"$place/bin/end-all" <<'END'
+#!/bin/sh
+# end-all PROCESS [SECONDS]: ends all that a script has started, and that this has started. With SECONDS
+# it waits so long before that, unless the script ends, and ends the script too.
+left=${2:-0}
+while test $left -gt 0; do
+  sleep 1
+  kill -0 $1 2>/dev/null || exit 0
+  left=`expr $left - 1`
+done
+if test -n "$2"; then
+  echo "This has not finished after $2 seconds"
+  kill -TERM $1
+fi
+ps -A -o pid= -o ppid= | awk -v script=$1 -v own=$$ '
+  { parent[$1] = $2 }
+  END {
+    for (process in parent) {
+      p = process
+      while (p != script && p != own && p in parent && p + 0 > 1)
+        p = parent[p]
+      if (p == script && process != script)
+        print process
+    }
+  }' | while read process; do
+  kill -KILL $process 2>/dev/null
+done
+END
+chmod 700 "$place"/*/ssh "$place/bin/wrong" "$place/bin/end-all" "$place/there"
+PLACE=$place
+PATH=$place/bin:`dirname "$program"`:$PATH
+export PLACE PATH LOGIN_SHELL
+
+# Removes the sockets of the other machine that are left, which are links here
+remove_remotes ()
+{
+  test -f "$place/remotes" || return
+  while read remote; do
+    test ! -h "$remote" || rm -f "$remote"
+  done <"$place/remotes"
+  rm -f "$place/remotes"
+}
+
+finish ()
+{
+  "$place/bin/end-all" $$
+  test ! -d "$place/w:1" || GIZA_WINDOW_DIR=$place/w:1 "$program" stop
+  remove_remotes
+  rm -rf "$place"
+}
+trap 'trap "" 1 2 15; finish; exit 1' 1 2 15
+"$place/bin/end-all" $$ $most_seconds &
+
+# Whether this script was started with a signal ignored, such as SIGINT in the background of another
+# one. Then so has all that it starts, and no shell can change that.
+is_ignored ()
+{
+  sh -c 'kill -'$1' $$; echo ignored' >"$place/ignored" 2>/dev/null
+  test -s "$place/ignored"
+}
+
+# within SECONDS COMMAND...: whether a command succeeds in this time
+within ()
+{
+  tries=`expr $1 \* 10`
+  shift
+  until "$@"; do
+    test $tries -gt 0 || return 1
+    sleep 0.1
+    tries=`expr $tries - 1`
+  done
+}
+
+is_gone ()
+{
+  ! kill -0 $1 2>/dev/null
+}
+
+# check_status EXPECTED ARGUMENT...: what giza-window returns with these arguments
+check_status ()
+{
+  expected=$1
+  shift
+  "$program" "$@" >"$place/said" 2>&1
+  status=$?
+  test $status -eq $expected \
+    || fail "giza-window $*: the status is $status, and not $expected: `cat "$place/said"`"
+}
+
+# The windows that there are here
+check_windows ()
+{
+  windows=`"$program" list | tr '\n' ' '`
+  test "$windows" = "$1" || fail "the windows are \"$windows\", and not \"$1\""
+}
+
+# What the other machine leaves
+check_remotes ()
+{
+  while read remote; do
+    case $remote in
+      /tmp/giza-*[!0-9a-f]*|/tmp/giza-) fail "the other socket is $remote" ;;
+      /tmp/giza-????????????????????????????????) ;;
+      *) fail "the other socket is $remote" ;;
+    esac
+    test ! -h "$remote" || fail "$remote was left"
+  done <"$place/remotes"
+  test -z "`sort "$place/remotes" | uniq -d`" || fail "two sockets have the same name"
+  test ! -f "$place/wrong" || fail "`sort -u "$place/wrong"`"
+  rm -f "$place/wrong"
+  remove_remotes
+}
+
+# compare ARGUMENT...: whether a command does the same as with ssh alone
+compare ()
+{
+  ssh host "$@" >"$place/expected" 2>&1
+  expected=$?
+  "$program" ssh host "$@" >"$place/found" 2>&1
+  status=$?
+  test $status -eq $expected || fail "$*: the status is $status, and not $expected"
+  cmp "$place/expected" "$place/found" >/dev/null \
+    || fail "$*: \"`cat "$place/found"`\" is not \"`cat "$place/expected"`\""
+}
+
+# check_options OPTION... with the host, and without a command: whether they reach ssh as they are,
+# after those of giza-window, of which the last is the forwarding, and before the command, which is one
+# line
+check_options ()
+{
+  check_status 0 ssh "$@" true
+  printf '%s\n' "$@" >"$place/expected"
+  sed -e '1,/^\/tmp\/giza-/d' -e '$d' "$place/arguments" >"$place/found"
+  cmp "$place/expected" "$place/found" >/dev/null \
+    || fail "ssh got `cat "$place/arguments"`, and not $*"
+}
+
+# check_refused OPTION ARGUMENT...: whether an option is not possible, and it says which one that is
+check_refused ()
+{
+  option=$1
+  shift
+  rm -f "$place/arguments"
+  check_status 2 ssh "$@"
+  grep "^giza-window: ssh cannot have the option $option here, as " "$place/said" >/dev/null \
+    || fail "giza-window ssh $*: it says: `cat "$place/said"`"
+  test ! -f "$place/arguments" || fail "giza-window ssh $*: ssh was started"
+}
+
+# check_terminal INPUT OUTPUT [COMMAND]: whether the other machine makes a terminal if the input and the
+# output are a terminal or something else. Python makes one here.
+check_terminal ()
+{
+  input=$1
+  output=$2
+  shift 2
+  case $input/$output/$* in
+    terminal/*/|terminal/terminal/*) expected=1 ;;
+    *) expected=0 ;;
+  esac
+  redirections=
+  test $input = terminal || redirections='</dev/null'
+  test $output = terminal || redirections="$redirections >/dev/null"
+  rm -f "$place/arguments"
+  python3 -c 'import pty, sys; sys.exit(pty.spawn(["/bin/sh", "-c"] + sys.argv[1:]) != 0)' \
+    "'$program' ssh host $* $redirections" >"$place/said" 2>&1 \
+    || fail "with a terminal it says: `cat "$place/said"`"
+  found=`grep -c -x -e -t "$place/arguments"`
+  test "$found" = $expected \
+    || fail "the input is $input, the output $output, and the command \"$*\": -t is there $found times"
+}
+
+for name in sh bash zsh tcsh fish; do
+  LOGIN_SHELL=`command -v $name` || continue
+  login_shell=$name
+  echo "with $name"
+
+  # one that is started for this, and then one that runs
+  check_status 0 ssh host giza-window make there
+  check_status 0 ssh host giza-window make another
+  check_windows "another there "
+  check_status 0 ssh host 'giza-window destroy another; giza-window destroy there'
+  check_windows ""
+  check_status 7 ssh host exit 7
+
+  # the socket of the other machine is that of a third one
+  check_status 0 ssh host giza-window ssh other giza-window make chained
+  check_windows "chained "
+  check_status 0 destroy chained
+
+  # what the last of these prints does not depend on the shell
+  compare echo 'a   b' c '"d   e"'
+  compare 'echo "it'\''s" '\''a  "b"'\'' $HOME "$HOME" `echo c` ~ \$HOME; false'
+  # If SIGINT is ignored tcsh writes for ever that it cannot read a command, as with a "!" in it
+  if test $name = tcsh && is_ignored INT; then
+    echo "without commands that it cannot read, as SIGINT is ignored"
+  else
+    compare ''\''unmatched'
+    compare 'echo one!two'
+    compare 'echo one\!two \\ a\\\\b '\''c\d'\'' '\''e\\f'\'' \'\'' "g\h"'
+  fi
+  compare 'echo end\'
+  compare 'echo one
+echo two   three
+
+echo "four # five" # six
+'
+  compare 'echo "é ü"; exit 3'
+  compare 'echo a{b,c} /tm[p] %d 100%; echo d >&2'
+  compare "printf '%s|' \"it's\" 'a  b'"
+  test "`cat "$place/found"`" = "it's|a  b|" || fail "ssh prints \"`cat "$place/found"`\""
+
+  # a login shell reads the input, and so can a command
+  echo 'exit 3' >"$place/input"
+  check_status 3 ssh host <"$place/input"
+  test "`echo typed | "$program" ssh host cat`" = typed || fail "the input does not arrive"
+  check_remotes
+done
+
+login_shell=sh
+LOGIN_SHELL=/bin/sh
+check_options -p 2222 -o X=Y host
+check_options -p2222 -vo X=Y -A user@host
+check_options host -p 2222
+check_options -v -- host
+sed 8q "$place/arguments" | sed '8s/:.*//' >"$place/found"
+printf '%s\n' -o ExitOnForwardFailure=yes -o ClearAllForwardings=no -o ServerAliveInterval=15 \
+  -R "`tail -1 "$place/remotes"`" \
+  | cmp - "$place/found" || fail "the first options of ssh are `cat "$place/found"`"
+# the options end before the host, so this is a command
+"$program" ssh -- host -v true 2>/dev/null
+test "`sed '$d' "$place/arguments" | tail -1`" = host || fail "a command was used as an option"
+check_status 2 ssh
+check_status 2 ssh -p 2222
+grep '^Usage: ' "$place/said" >/dev/null || fail "it does not say how it is used"
+
+# With these the windows could not be used on the other machine
+check_refused -f -f host true
+check_refused -f -vfp 22 host true
+check_refused -f host -f true
+check_refused -N -N host
+check_refused -N -Nv host
+check_refused -f -fN host
+check_refused -N -p 22 host -vN
+check_refused -W -W other:22 host
+check_refused -O -O check host
+check_refused -O -Oexit host
+check_refused -Q host -Q cipher
+check_refused -s -s host sftp
+# here these letters belong to a value, or to the command
+check_options -lf -oUser=N -p 22 -F f host
+check_status 0 ssh -- host true -f -N
+
+if python3 -c 'import pty' 2>/dev/null; then
+  usual_path=$PATH
+  PATH=$place/keeps:$PATH
+  for input in terminal other; do
+    for output in terminal other; do
+      check_terminal $input $output
+      check_terminal $input $output true
+    done
+  done
+  PATH=$usual_path
+else
+  echo "without a terminal, as there is no Python"
+fi
+
+# The window program has nothing to do for longer than it stays without a connection. A colon in the
+# path is not the one after which the path starts.
+mkdir -m 700 "$place/w:1"
+before=`wc -l <"$numbers"`
+GIZA_WINDOW_IDLE=1
+GIZA_WINDOW_DIR=$place/w:1
+export GIZA_WINDOW_IDLE GIZA_WINDOW_DIR
+check_status 0 ssh host 'sleep 3; giza-window make late && giza-window destroy late'
+test `wc -l <"$numbers"` -eq `expr $before + 1` || fail "it is not one window program that was started"
+within 5 is_gone `tail -1 "$numbers"` || fail "the window program did not end after ssh"
+
+# One that has ended cannot be reached, and the other machine starts none
+check_status 1 ssh host "GIZA_WINDOW_DIR=$place/w:1 GIZA_WINDOW_SOCKET= '$program' stop; "\
+'giza-window make lost'
+sentence='The windows of the machine that you logged in from cannot be reached: '\
+'the session to which GIZA_WINDOW_SOCKET belongs may have ended'
+test "`cat "$place/said"`" = "giza-window: $sentence" || fail "it says: `cat "$place/said"`"
+unset GIZA_WINDOW_IDLE
+GIZA_WINDOW_DIR=`dirname "$numbers"`
+before=`wc -l <"$numbers"`
+GIZA_WINDOW_SOCKET=$place/none
+export GIZA_WINDOW_SOCKET
+check_status 1 make none
+test "`cat "$place/said"`" = "giza-window: $sentence" || fail "it says: `cat "$place/said"`"
+check_status 1 ssh host true
+unset GIZA_WINDOW_SOCKET
+test `wc -l <"$numbers"` -eq $before || fail "a window program was started for another socket"
+
+# Paths in which ssh would put something else. No window program is started for them.
+GIZA_WINDOW_DIR=$place/w%h
+check_status 1 ssh host true
+GIZA_WINDOW_DIR=$place/'w${HOME}'
+check_status 1 ssh host true
+grep 'ssh cannot use the path' "$place/said" >/dev/null || fail "it says: `cat "$place/said"`"
+GIZA_WINDOW_DIR=`dirname "$numbers"`
+test `wc -l <"$numbers"` -eq $before || fail "a window program was started for a wrong path"
+
+# Control-C goes to ssh too, which decides what follows from it
+for signal in INT QUIT; do
+  check_status 5 ssh host "kill -$signal \`cat '$place/giza-window'\`; sleep 0.5; exit 5"
+done
+check_remotes
+
+# check_end SIGNAL PROGRAM STATUS: whether giza-window and ssh both end, and with which status, if one
+# of the two gets a signal
+check_end ()
+{
+  rm -f "$place/ssh" "$place/giza-window" "$place/status"
+  { "$program" ssh host; echo $? >"$place/status"; } &
+  within 10 test -s "$place/ssh" || fail "ssh was not started"
+  kill -$1 `cat "$place/$2"`
+  within 10 test -s "$place/status" || fail "giza-window is left after the signal $1 to $2"
+  is_gone `cat "$place/ssh"` || fail "ssh is left after the signal $1 to $2"
+  status=`cat "$place/status"`
+  test "$status" = $3 || fail "the status after the signal $1 to $2 is $status, and not $3"
+}
+
+# A signal that is to end giza-window is passed on. ssh ends then, and giza-window with it. If a signal
+# has ended ssh the status is that of a shell.
+PATH=$place/waits:$PATH
+check_end TERM giza-window 255
+is_ignored HUP || check_end HUP giza-window 255
+check_end KILL ssh 137
+
+trap '' 1 2 15
+finish
+exit $failures

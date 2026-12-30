@@ -25,6 +25,7 @@
 #include "giza-private.h"
 #include "giza-window-cursor.h"
 #include "giza-window-macos.h"
+#include "giza-window-ssh.h"
 #include "giza-colour-private.h"
 #include "giza-screen-connect-private.h"
 #include "giza-version.h"
@@ -1048,10 +1049,16 @@ show_usage (const char *format, ...)
            "       " PROGRAM " destroy NAME\n"
            "       " PROGRAM " list\n"
            "       " PROGRAM " stop\n"
+           "       " PROGRAM " ssh [OPTION-OF-SSH]... HOST [COMMAND]\n"
            "\n"
            "Sizes and positions are in pixels. A color is a name or #RRGGBB.\n"
            "The list has the name of a window on each line, and after a tab the word closed\n"
-           "if the user has closed it.\n");
+           "if the user has closed it.\n"
+           "\n"
+           "The last one logs in to another machine with ssh, or runs a command there, and\n"
+           "programs that use giza there draw in windows on this one.\n"
+           "Programs on the other machine can draw in your windows and read your clicks and\n"
+           "the keys that you type in them. Use it only with machines that you trust.\n");
   return format ? 2 : 0;
 }
 
@@ -1234,6 +1241,15 @@ list_windows (void)
   return 0;
 }
 
+/* Logs in to another machine, or runs a command there */
+static int
+run_ssh (int n, char **arguments)
+{
+  const int status = _giza_window_ssh (n, arguments);
+
+  return status == GIZA_SSH_NO_HOST ? show_usage ("ssh needs the name of a machine") : status;
+}
+
 static int
 stop (void)
 {
@@ -1262,5 +1278,7 @@ main (int argc, char **argv)
     return list_windows ();
   if (strcmp (command, "stop") == 0 && argc == 2)
     return stop ();
+  if (strcmp (command, "ssh") == 0)
+    return run_ssh (argc - 2, argv + 2);
   return show_usage ("This is not one of its commands");
 }

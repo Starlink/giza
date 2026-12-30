@@ -829,6 +829,80 @@ check_version (void)
   free (output);
 }
 
+/* Whether no window can be opened, for some reason */
+static int
+is_refused_because (const char *reason)
+{
+  const giza_screen_request_t request = request_for ("far", 1);
+  giza_screen_page_t page;
+
+  if (!_giza_screen_open (&request, &page) && strcmp (_giza_screen_error (), reason) == 0)
+    return 1;
+  fprintf (stderr, "It is not refused, or because: %s\n", _giza_screen_error ());
+  return 0;
+}
+
+/* GIZA_WINDOW_SOCKET names the only socket that is used, which is one on another machine. The
+ * window program of this one is running, and so is a program with the window. */
+static void
+check_other_machine (void)
+{
+  static const char unreachable[]
+    = "The windows of the machine that you logged in from cannot be reached: "
+      "the session to which GIZA_WINDOW_SOCKET belongs may have ended";
+  char path[GIZA_MAX_SOCKET_PATH + 20], name[100];
+  const pid_t owner = start_other ("own", "far", name, sizeof (name));
+  pid_t process;
+  int before;
+
+  CHECK (draw ("near", 1, 0, 1) == 0);
+  before = count_starts ();
+  snprintf (path, sizeof (path), "%s/none", directory);
+  setenv ("GIZA_WINDOW_SOCKET", path, 1);
+  CHECK (is_refused_because (unreachable));
+  CHECK (SAYS (1, unreachable, "make", "far"));
+  CHECK (SAYS (1, unreachable, "list"));
+  CHECK (SAYS (1, unreachable, "destroy", "far"));
+  CHECK (SAYS (1, unreachable, "stop"));
+
+  setenv ("GIZA_WINDOW_SOCKET", "none", 1);
+  CHECK (is_refused_because ("GIZA_WINDOW_SOCKET has to be a path that starts with /"));
+  memset (path, 'x', sizeof (path) - 1);
+  path[0] = '/';
+  path[GIZA_MAX_SOCKET_PATH] = '\0';
+  setenv ("GIZA_WINDOW_SOCKET", path, 1);
+  CHECK (_giza_screen_connect (NULL, 0) == -1);
+  CHECK (strstr (_giza_screen_error (), "is too long") != NULL);
+
+  /* it counts more than the program that has the window */
+  CHECK (_giza_screen_socket (NULL, path, sizeof (path)) == 0);
+  setenv ("GIZA_WINDOW_SOCKET", path, 1);
+  CHECK (draw ("far", 1, 0, 2) == 0);
+  CHECK (count_lines ("far") == 2);
+  CHECK (count_starts () == before);
+  unsetenv ("GIZA_WINDOW_SOCKET");
+  CHECK (draw ("far", 1, 0, 1) == 0);
+  CHECK (wait_for (owner) == 0);
+
+  /* which of the two has to be replaced */
+  stop_program ();
+  setenv ("GIZA_WINDOW_SOCKET", path, 1);
+  snprintf (name, sizeof (name), "%d", GIZA_SCREEN_PROTOCOL - 1);
+  process = start_other ("pretend", name, path, sizeof (path));
+  CHECK (is_refused_because ("giza-window on the machine that you logged in from is older than "
+                             "this giza"));
+  CHECK (SAYS (0, "", "stop"));
+  CHECK (wait_for (process) == 0);
+  snprintf (name, sizeof (name), "%d", GIZA_SCREEN_PROTOCOL + 1);
+  process = start_other ("pretend", name, path, sizeof (path));
+  CHECK (is_refused_because ("giza-window on the machine that you logged in from is newer than "
+                             "this giza"));
+  CHECK (SAYS (0, "", "stop"));
+  CHECK (wait_for (process) == 0);
+  unsetenv ("GIZA_WINDOW_SOCKET");
+  CHECK (count_starts () == before);
+}
+
 /* Where there is no display, the reason is that of SDL, and nothing is left */
 static void
 check_no_display (void)
@@ -1745,6 +1819,7 @@ main (int argc, char *argv[])
   check_connections ();
   check_owner ();
   check_version ();
+  check_other_machine ();
   check_no_display ();
   check_no_program ();
   check_no_tests ();

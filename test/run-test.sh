@@ -3,8 +3,9 @@
 #
 # No window is shown, whatever device the test opens: SDL has its dummy driver, and there is no
 # X display, without which test-xw-render-shm skips itself. The window program is that of the
-# build and has a directory of its own, so that the user's one is not asked. It is stopped when
-# the test has ended. The test fails if that needs force.
+# build and has a directory of its own, so that the user's one is not asked, on this machine or on
+# the one that the user has logged in from. It is stopped when the test has ended. The test fails
+# if that needs force.
 
 program=$1
 shift
@@ -22,7 +23,7 @@ SDL_VIDEO_DRIVER=dummy
 GIZA_WINDOW_DIR=$directory
 GIZA_WINDOW_PROGRAM=$directory/program.sh
 export SDL_VIDEO_DRIVER GIZA_WINDOW_DIR GIZA_WINDOW_PROGRAM
-unset DISPLAY WAYLAND_DISPLAY
+unset DISPLAY WAYLAND_DISPLAY GIZA_WINDOW_SOCKET
 
 # Writes the numbers of the window programs of the test that are there. The number of one that has
 # ended can be that of another process now, and 0 and negative ones stand for many processes.

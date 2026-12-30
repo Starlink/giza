@@ -27,6 +27,10 @@
  * The window program can end at any time. A program that has just connected to one that is
  * about to end sees the end of the connection before the answer to its first message, and
  * goes on as if nobody had been there.
+ *
+ * GIZA_WINDOW_SOCKET is set in a session of "giza-window ssh". It names a socket which leads to the
+ * window program of the machine that the user has logged in from, and then there is no other place
+ * where a window can be: nothing else is looked for, and nothing is started.
  */
 
 /* for dladdr and close_range */
@@ -89,6 +93,10 @@ struct giza_screen
 
 /* Why the last function failed. Its address is also one that is inside of this library. */
 static char reason[MAX_REASON];
+
+/* How _giza_greet looks for a window program, besides the GIZA_SCREEN_ values that
+ * _giza_screen_connect can have: it is that of another machine */
+#define IS_FAR 4
 
 /* What the functions return that send a message, besides 0 */
 #define REFUSED 1              /* the connection is as before */
@@ -678,7 +686,9 @@ _giza_connect_socket (const char *path, double until)
     }
 }
 
-/* Connects to a program and learns its version. The result is that of _giza_screen_connect. */
+/* Connects to a program and learns its version. The result is that of _giza_screen_connect. If ssh
+ * cannot reach the window program of another machine it closes the connection, and if it has lost
+ * that machine there is no answer, so that both are the same as if nobody was there. */
 static int
 _giza_greet (const char *path, int how)
 {
@@ -687,7 +697,8 @@ _giza_greet (const char *path, int how)
   giza_message_t answer;
   giza_socket_status_t status;
   const int fd = _giza_connect_socket (path, until);
-  int is_same_user, other;
+  int is_same_user, is_welcome;
+  uint32_t other;
 
   if (fd < 0)
     return fd;
@@ -707,16 +718,17 @@ _giza_greet (const char *path, int how)
   free (version.data);
   if (status == GIZA_SOCKET_FINE)
     status = _giza_message_receive (fd, &answer, until);
-  if (status == GIZA_SOCKET_ENDED)
+  if (status == GIZA_SOCKET_ENDED || (status == GIZA_SOCKET_SLOW && (how & IS_FAR)))
     {
       close (fd);
       return GIZA_SCREEN_NOBODY;
     }
 
-  other = status == GIZA_SOCKET_FINE && answer.type == GIZA_MESSAGE_WELCOME
-    && answer.length >= 4 ? (int) _giza_get_32 (answer.contents.data) : 0;
+  is_welcome = status == GIZA_SOCKET_FINE && answer.type == GIZA_MESSAGE_WELCOME
+    && answer.length >= 4;
+  other = is_welcome ? _giza_get_32 (answer.contents.data) : 0;
   _giza_message_free (&answer);
-  if (other == GIZA_SCREEN_PROTOCOL || (other != 0 && (how & GIZA_SCREEN_ANY_VERSION)))
+  if (is_welcome && (other == GIZA_SCREEN_PROTOCOL || (how & GIZA_SCREEN_ANY_VERSION)))
     return fd;
 
   close (fd);
@@ -724,6 +736,9 @@ _giza_greet (const char *path, int how)
     _giza_fail_with ("The window program does not answer");
   else if (status == GIZA_SOCKET_NO_MEMORY)
     _giza_fail_with ("There is not enough memory to draw in a window");
+  else if (is_welcome && (how & IS_FAR))
+    _giza_fail_with ("giza-window on the machine that you logged in from is %s than this giza",
+                     other < GIZA_SCREEN_PROTOCOL ? "older" : "newer");
   else
     _giza_fail_with (GIZA_OTHER_VERSION);
   return -1;
@@ -760,16 +775,48 @@ _giza_start_and_greet (const char *path)
   return fd;
 }
 
+/* Connects to the window program of the machine that the user has logged in from. Returns -1 also
+ * if nobody is there. */
+static int
+_giza_greet_far (const char *path, int how)
+{
+  int fd;
+
+  if (path[0] != '/')
+    {
+      _giza_fail_with ("GIZA_WINDOW_SOCKET has to be a path that starts with /");
+      return -1;
+    }
+  if (strlen (path) >= GIZA_MAX_SOCKET_PATH)
+    {
+      _giza_fail_with ("The path %s in GIZA_WINDOW_SOCKET is too long", path);
+      return -1;
+    }
+  fd = _giza_greet (path, how | IS_FAR);
+  if (fd == GIZA_SCREEN_NOBODY)
+    {
+      _giza_fail_with ("The windows of the machine that you logged in from cannot be reached: "
+                       "the session to which GIZA_WINDOW_SOCKET belongs may have ended");
+      fd = -1;
+    }
+  return fd;
+}
+
 /**
  * Connects to the program that shows a window: one that has only this window, or else the
- * window program, which can be started. Returns the descriptor of the socket, -1, or
+ * window program, which can be started. With GIZA_WINDOW_SOCKET it is the window program of
+ * another machine, and no other one. Returns the descriptor of the socket, -1, or
  * GIZA_SCREEN_NOBODY.
  */
 int
 _giza_screen_connect (const char *window, int how)
 {
+  const char *far = _giza_environment ("GIZA_WINDOW_SOCKET");
   char path[GIZA_MAX_SOCKET_PATH];
   int fd = GIZA_SCREEN_NOBODY;
+
+  if (far)
+    return _giza_greet_far (far, how);
 
   if (window)
     {

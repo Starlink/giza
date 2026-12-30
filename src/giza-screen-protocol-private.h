@@ -13,7 +13,7 @@
  * See the LGPL for specific language governing rights and limitations.
  *
  * Messages between a program that draws in a window and the one that shows it, giza-window.
- * They are on the same machine, and belong to the same user.
+ * They are on the same machine, or ssh connects their two machines, and belong to the same user.
  */
 #ifndef GIZA_SCREEN_PROTOCOL_PRIVATE_H
 #define GIZA_SCREEN_PROTOCOL_PRIVATE_H

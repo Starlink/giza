@@ -789,6 +789,7 @@ set_up (void)
   setenv ("GIZA_WINDOW_TEST", "1", 1);
   setenv ("SDL_VIDEO_DRIVER", "dummy", 1);
   unsetenv ("GIZA_WINDOW_IDLE");
+  unsetenv ("GIZA_WINDOW_SOCKET");
   unsetenv ("SSH_CONNECTION");
   setenv ("DISPLAY", ":91", 1);
   unsetenv ("WAYLAND_DISPLAY");

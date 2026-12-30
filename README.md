@@ -88,8 +88,10 @@ giza-window make NAME --size 780x512 --position 100,100 --title TITLE --backgrou
 giza-window destroy NAME
 giza-window list
 giza-window stop
+giza-window ssh HOST
 ```
 The list has the name of a window on each line, and after a tab the word `closed` if the user has closed it.
+`giza-window ssh` is described below.
 On macOS Command-W closes a window, Command-M minimizes it, and Command-Q ends `giza-window` and all windows.
 Programs find it through a socket, in a directory that only its user can look into.
 These environment variables change how it is found and when it ends:
@@ -99,6 +101,30 @@ These environment variables change how it is found and when it ends:
 - `GIZA_WINDOW_IDLE` is the number of seconds after which it ends, in place of an hour, or of a minute in a session of `ssh`.
 - `GIZA_WINDOW_MEMORY` is the number of megabytes that the drawing of one window can take, in place of 500.
   There is no limit for all windows together.
+
+Windows for programs on another machine
+---------------------------------------
+`giza-window ssh HOST` logs in to another machine with `ssh`, and programs there draw in windows on this one.
+Only what they draw goes over the network, and no X server is needed on either side.
+`giza-window ssh HOST COMMAND` runs a command there and returns its status, and before `HOST` there can be options of `ssh`.
+It needs OpenSSH 6.7 or later on both machines, and a giza with `giza-window` of the same protocol there.
+`giza-window` runs the `ssh` that is found on `PATH`, with the terminal as it is, so that passwords and keys are only seen by `ssh`.
+`giza-window ssh -v HOST` shows what `ssh` is told to run there, after `Sending command:`.
+A login has a terminal there if the input here is one, and a command if the output is one too, unless `-T` or `-t` before `HOST` says something else.
+The options `-f`, `-N`, `-O`, `-Q`, `-s` and `-W` are not possible, as `ssh` would go on in the background or run no command with them.
+
+`ssh` ends at once if a forwarding is not possible, which includes those that `~/.ssh/config` has for the machine.
+If there is a `LocalForward` or `RemoteForward`, its port is in use when a second session begins: another `Host` entry with the same `HostName`, and without these lines, is the remedy.
+The other machine has to allow the forwarding of a socket, which it does unless `AllowStreamLocalForwarding` in its `sshd_config` says no.
+
+`GIZA_WINDOW_SOCKET` is set in such a session, and names a socket that `ssh` connects with `giza-window` here.
+Programs that have it use no other windows, and start no window program.
+If the session or `giza-window` here has ended, they say that the windows cannot be reached.
+A shell that outlives its session, as in `tmux` or `screen`, still has the name of the old socket.
+After the next login its `GIZA_WINDOW_SOCKET` has to be set to the value that this variable has in the new session, or be unset to use windows on that machine again.
+
+Programs on the other machine can draw in your windows and read your clicks and the keys that you type in them.
+Use it only with machines that you trust.
 
 Basic usage (using giza directly, not via pgplot interface)
 -----------

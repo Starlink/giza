@@ -243,6 +243,45 @@ do_action (const char *argument)
   return 0;
 }
 
+/* Passes on what a program says to the window program, and the answers, as ssh does it between two
+ * machines. Ends with the first of the two connections. */
+static int
+relay (const char *path)
+{
+  struct sockaddr_un here, there;
+  struct pollfd ends[2];
+  const int listener = socket (AF_UNIX, SOCK_STREAM, 0);
+  char part[4096];
+  int i;
+
+  memset (&here, 0, sizeof (here));
+  here.sun_family = AF_UNIX;
+  there = here;
+  snprintf (here.sun_path, sizeof (here.sun_path), "%s", path);
+  if (_giza_screen_socket (NULL, there.sun_path, sizeof (there.sun_path)) != 0
+      || bind (listener, (const struct sockaddr *) &here, sizeof (here)) != 0
+      || listen (listener, 1) != 0)
+    return 1;
+  printf ("ready\n");
+  fflush (stdout);
+
+  ends[0].fd = accept (listener, NULL, NULL);
+  ends[1].fd = socket (AF_UNIX, SOCK_STREAM, 0);
+  ends[0].events = ends[1].events = POLLIN;
+  if (connect (ends[1].fd, (const struct sockaddr *) &there, sizeof (there)) != 0)
+    return 1;
+  while (poll (ends, 2, -1) > 0)
+    for (i = 0; i < 2; i++)
+      if (ends[i].revents)
+        {
+          const ssize_t n = read (ends[i].fd, part, sizeof (part));
+
+          if (n <= 0 || write (ends[1 - i].fd, part, (size_t) n) != n)
+            return 0;
+        }
+  return 1;
+}
+
 static int
 be_program (char **arguments, int n)
 {
@@ -251,6 +290,8 @@ be_program (char **arguments, int n)
   if (pipe (alarm_pipe) != 0)
     return 1;
   signal (SIGUSR1, ring_alarm);
+  if (n == 2 && strcmp (arguments[0], "relay") == 0)
+    return relay (arguments[1]);
   for (i = 0; i < n && status == 0; i++)
     status = do_action (arguments[i]);
   if (status == 0)
@@ -895,6 +936,44 @@ check_killed (void)
   CHECK (GETS (first, 1, 'o', 30., 40.));
   CHECK (ends_with (&first, 0));
   cairo_surface_destroy (before);
+}
+
+/* The connection to a program on another machine is lost while it waits for the cursor. It goes on
+ * after an error, and the next program gets the cursor of the same window. */
+static void
+test_lost_connection (void)
+{
+  program_t program = PROGRAM ("open=lost/GWM", "page", "pixels", "plot"), connection, next;
+  cairo_surface_t *before, *after;
+  char path[100];
+
+  CHECK (ends_with (&program, 0));
+  before = get_picture ("lost");
+  snprintf (path, sizeof (path), "%s/relay", directory);
+  connection = PROGRAM ("relay", path);
+  wait_until_said (connection.output, "ready\n");
+  setenv ("GIZA_WINDOW_SOCKET", path, 1);
+  program = PROGRAM ("open=lost/GWM/APPEND", "pixels", "ask=2,1,50,50,400,300", "ask=30,40");
+  unsetenv ("GIZA_WINDOW_SOCKET");
+  CHECK (is_waited_for ("lost", 1));
+  next = PROGRAM ("open=lost/GWM/APPEND", "pixels", "ask=60,70");
+  CHECK (is_waited_for ("lost", 2));
+
+  CHECK (send_signal (connection.process, SIGKILL));
+  CHECK (ends_with (&connection, -SIGKILL));
+  CHECK (GETS_NOTHING (program, 1, 400., 300.));
+  CHECK (GETS_NOTHING (program, 2, 30., 40.));
+  CHECK (ends_with (&program, 0));
+  CHECK (count (said, "The window program has stopped") == 1);
+
+  CHECK (is_waited_for ("lost", 1));
+  after = get_picture ("lost");
+  CHECK (count_different (before, after) == 0);
+  cairo_surface_destroy (after);
+  cairo_surface_destroy (before);
+  type ("lost", 'n');
+  CHECK (GETS (next, 1, 'n', 60., 70.));
+  CHECK (ends_with (&next, 0));
 }
 
 /* Two programs get the cursor in the order in which they ask, and each has its band */
@@ -1778,6 +1857,7 @@ main (int argc, char *argv[])
   check_place ();
   check_closed ();
   check_killed ();
+  test_lost_connection ();
   check_two ();
   check_changes ();
   check_buffered ();

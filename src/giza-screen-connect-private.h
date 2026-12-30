@@ -60,13 +60,15 @@ size_t _giza_display_length (const char *display);
  * EAGAIN, or if the file cannot be locked. */
 int  _giza_screen_lock (const char *socket_path, const char *name, double seconds);
 
-/* How _giza_screen_connect looks for a window program */
+/* How _giza_screen_connect looks for a window program. giza-screen-connect.c has a value of its own
+ * besides these: IS_FAR is 4. */
 #define GIZA_SCREEN_MAY_START 1       /* starts it if it does not run */
 #define GIZA_SCREEN_ANY_VERSION 2     /* one of another version will do: to stop it */
 
 /* A connection to the program that shows the window of a name, or for NULL to the window
  * program, after HELLO. The result is a socket, or -1 if that fails, or without
- * GIZA_SCREEN_MAY_START, GIZA_SCREEN_NOBODY if there is no such program. */
+ * GIZA_SCREEN_MAY_START, GIZA_SCREEN_NOBODY if there is no such program. If GIZA_WINDOW_SOCKET is
+ * set it is the window program that this socket leads to, or -1. */
 #define GIZA_SCREEN_NOBODY -2
 int  _giza_screen_connect (const char *window, int how);
 
