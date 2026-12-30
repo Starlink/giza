@@ -143,8 +143,8 @@ int _giza_npl(int nmax, int n) {
 
   /* X-axis */
   if( strchr(xopt_cp, 'Z') ) {
-      /* possible request time axis - check if OK, not < 1ms */
-      if( fabs(Dev[id].Win.xmax - Dev[id].Win.xmin)<0.001 )
+      /* possible request time axis - check if OK, not < 1ms in single precision */
+      if( (float) fabs(Dev[id].Win.xmax - Dev[id].Win.xmin)<0.001f )
           _giza_error("giza_box_time", "X-axis time interval too small (< 1 ms) for time labels");
       else {
           xtime  = 1;
@@ -158,8 +158,8 @@ int _giza_npl(int nmax, int n) {
 
   /* Repeat for Y-axis */
   if( strchr(yopt_cp, 'Z') ) {
-      /* possible request time axis - check if OK, not < 1ms */
-      if( fabs(Dev[id].Win.ymax - Dev[id].Win.ymin)<0.001 )
+      /* possible request time axis - check if OK, not < 1ms in single precision */
+      if( (float) fabs(Dev[id].Win.ymax - Dev[id].Win.ymin)<0.001f )
           _giza_error("giza_box_time", "Y-axis time interval too small (< 1 ms) for time labels");
       else {
           ytime  = 1;
@@ -354,15 +354,17 @@ void _giza_tbx1( char axis, int* doday, int dopara, double tmin, double tmax, do
     if( fabs(tmin)<secday && fabs(tmax)<secday )
         *doday = 0;
 
-    tint  = fabs(tmax - tmin);
+    /* the limits are numbers in single precision, and so is the length of the axis: from 0.1
+       to 1.1 it is 1, and not a little more */
+    tint  = (float) fabs(tmax - tmin);
     *tick = fabs(*tick);
 
     if( !_giza_equal(*tick, 0.) ) {
-        if( *tick >= tint ) {
-            _giza_error("_giza_tbx1", "user given tick bigger than time interval; will auto-tick");
+        if( (float)*tick >= (float)tint ) {
+            _giza_warning("PGTBOX", "The interval is not shorter than the axis, choosing another one");
             *tick = 0.0;
         } else if( *tick<0.001 ) {
-            _giza_error("_giza_tbx1", "user given tick too small (< 1ms); will auto-tick");
+            _giza_warning("PGTBOX", "The interval is less than a millisecond, choosing another one");
             *tick = 0.0;
         } else {
             if( !_giza_equal(fmod(*tick, 60.), 0) ) {
@@ -376,24 +378,24 @@ void _giza_tbx1( char axis, int* doday, int dopara, double tmin, double tmax, do
             } else {
                 *tscale = secday;
             }
+            if( *nsub==0 )
+                *nsub = 2;
+            return;
         }
-        if( *nsub==0 )
-            *nsub = 2;
-        return;
     }
     /*
        C  Work out label units depending on time interval if user
        C  wants auto-ticking
        */
-    if( tint<(5*60) )
+    if( tint<=(5*60) )
         *tscale = 1;
-    else if( tint<(5*3600) )
+    else if( tint<=(5*3600) )
         *tscale = 60;
     else {
         if( !*doday )
             *tscale = 3600;
         else {
-            if( tint<(5*secday) )
+            if( tint<=(5*secday) )
                 *tscale = 3600;
             else
                 *tscale = secday;
@@ -411,12 +413,14 @@ void _giza_tbx1( char axis, int* doday, int dopara, double tmin, double tmax, do
         C  label with up to 3 decimal places.  Have less ticks to help prevent
         C  label overwrite. STR is a dummy tick label to assess label
         C  overwrite potential
+        The interval is compared in single precision, where 0.1 is a little
+        more than 0.1.
         */
         if( dopara ) {
-            if( tints<=0.01 ) {
+            if( (float)tints<=0.01f ) {
                 ntick = 4;
                 strcpy(str,"60.423");
-            } else if( tints<0.1 ) {
+            } else if( (float)tints<=0.1f ) {
                 ntick = 5;
                 strcpy(str,"60.42");
             } else if( tints<=1 ) {
@@ -474,8 +478,8 @@ void _giza_tbx1( char axis, int* doday, int dopara, double tmin, double tmax, do
                else
                    ntick = 4;
                strcpy(str,"345678912");
-               str[npl-1] = 'd';
-               str[npl  ] = '\0';
+               str[npl  ] = 'd';
+               str[npl+1] = '\0';
            } else {
                str[0] = '\0';
                ntick  = 6;
@@ -485,7 +489,7 @@ void _giza_tbx1( char axis, int* doday, int dopara, double tmin, double tmax, do
            tock2   = tock / pow(10, npl-1);
            tickptr = _giza_tbx2(tock2, ticks4, tick, nsub);
            *tick   = *tick * pow(10, npl-1);
-            _giza_tbx3(*doday, 0, *tscale, tints, nticmx, &tickptr, ticks4, axis, dopara, str, tick, nsub);
+           _giza_tbx3(*doday, npl, *tscale, tints, nticmx, &tickptr, ticks4, axis, dopara, str, tick, nsub);
         }
     }
     /*
@@ -573,15 +577,13 @@ void _giza_tbx3( int doday, int npl, double tscale, double tints, int nticmx, ti
     double       lens, lenx, leny;
     int const    ntick = (int)(tints / *tick);
 
-    /* test for overflow in normalized device coordinates;
-       if the total length of the tick strings becomes a significant
-       fraction of the viewport it's time to find a better scale */
-    giza_qtextlen(GIZA_UNITS_NORMALIZED, str, &lenx, &leny);
+    /* a label does not fit if it is longer than most of the space between two ticks */
+    giza_qtextlen(GIZA_UNITS_WORLD, str, &lenx, &leny);
 
     lens = lenx;
     if( (dopara && axis=='Y') || (!dopara && axis=='X') )
         lens = leny;
-    int const overflow = dopara && ((ntick * lens) > 0.85);
+    int const overflow = dopara && (lens/tscale) > 0.9*(*tick);
 
     /* No action req'd if neither overflow detected nor the amount of ticks
        larger than what's deemed a useful maximum */
@@ -600,11 +602,13 @@ void _giza_tbx3( int doday, int npl, double tscale, double tints, int nticmx, ti
         }
     } else {
         /*C  Time in hours and no day field or time in days */
-        /* Check IF there is a next one */
+        /* Check IF there is a next one and it still fits */
         if( ((*tickptrptr)+1)->nsubs ) {
-            *tickptrptr = (*tickptrptr)+1;
-            *tick       = (*tickptrptr)->ticks * pow(10, npl-1);
-            *nsub       = (*tickptrptr)->nsubs;
+            if( ((*tickptrptr)+1)->ticks * pow(10, npl-1) < tints ) {
+                *tickptrptr = (*tickptrptr)+1;
+                *tick       = (*tickptrptr)->ticks * pow(10, npl-1);
+                *nsub       = (*tickptrptr)->nsubs;
+            }
         } else {
             /* Otherwise fall back to smallest scaled up by 10** something */
             if( (ticks->ticks * pow(10, npl)) < tints ) {

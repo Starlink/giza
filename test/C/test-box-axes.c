@@ -745,6 +745,11 @@ times_are_right (const time_axis_t *axis, int vertical, int upright)
 static void
 check_times (void)
 {
+  /* 90 hours */
+  static const number_t degrees[] = {
+    { 0., "00\\u\\(2729)\\d" }, { 72000., "20\\u\\(2729)\\d" }, { 144000., "40\\u\\(2729)\\d" },
+    { 216000., "60\\u\\(2729)\\d" }, { 288000., "80\\u\\(2729)\\d" }, { 0., NULL }
+  };
   /* the unit is above the point of the seconds */
   static const number_t hundredths[] = {
     { 0., "00\\uh\\d00\\um\\d00.\\b\\us\\d00" }, { 0.01, "00.\\b\\us\\d01" },
@@ -767,11 +772,36 @@ check_times (void)
     { 0., "-00\\uh\\d00\\um\\d" }, { -1200., "20\\um\\d" }, { -2400., "40\\um\\d" },
     { -3600., "-01\\uh\\d00\\um\\d" }, { 0., NULL }
   };
+  /* up to five minutes there are seconds in the labels */
+  static const number_t seconds[] = {
+    { 0., "00\\uh\\d00\\um\\d00\\us\\d" }, { 30., "30\\us\\d" }, { 60., "01\\um\\d00\\us\\d" },
+    { 90., "30\\us\\d" }, { 120., "02\\um\\d00\\us\\d" }, { 150., "30\\us\\d" },
+    { 180., "03\\um\\d00\\us\\d" }, { 210., "30\\us\\d" }, { 240., "04\\um\\d00\\us\\d" },
+    { 270., "30\\us\\d" }, { 300., "05\\um\\d00\\us\\d" }, { 0., NULL }
+  };
+  /* labels of every ten minutes with little space between them, and with too little */
+  static const number_t ten_minutes[] = {
+    { 0., "00\\uh\\d00\\um\\d" }, { 600., "10\\um\\d" }, { 1200., "20\\um\\d" },
+    { 1800., "30\\um\\d" }, { 2400., "40\\um\\d" }, { 3000., "50\\um\\d" },
+    { 3600., "01\\uh\\d00\\um\\d" }, { 0., NULL }
+  };
+  static const number_t quarters[] = {
+    { 0., "00\\uh\\d00\\um\\d" }, { 900., "15\\um\\d" }, { 1800., "30\\um\\d" },
+    { 2700., "45\\um\\d" }, { 3600., "01\\uh\\d00\\um\\d" }, { 0., NULL }
+  };
   static const time_axis_t axes[] = {
+    { "YD", 0., 324000., 0., degrees, "00\\u\\(2729)\\d", 0. },
+    { "YH", 0., 0.05, 0., hundredths, "00.\\b\\us\\d00", 0. },
     { "YH", 0., 0.05, 0.01, hundredths, "00.\\b\\us\\d00", 0. },
     { "YH", 0., 1.2, 0., fifths, "00.\\b\\us\\d0", 0. },
     { "YH", 0., 7200., 0., from_zero, "00\\um\\d", 0. },
     { "YH", 3600., -3600., 0., around_zero, "00\\um\\d", 0. },
+    { "H", 0., 300., 0., seconds, "00\\us\\d", 0. },
+    { "H", 0., 3600., 0., ten_minutes, "00\\um\\d", 1.25 },
+    { "H", 0., 3600., 0., quarters, "00\\um\\d", 1. },
+    /* an interval that is as long as the axis, or less than a millisecond */
+    { "YH", 0., 7200., 7200., from_zero, "00\\um\\d", 0. },
+    { "YH", 0., 0.05, 0.0005, hundredths, "00.\\b\\us\\d00", 0. },
   };
   int style, i, direction;
 
@@ -782,6 +812,71 @@ check_times (void)
         /* upright labels are never too long for the space between two ticks */
         for (direction = 0; direction < (axes[i].fit > 0. ? 2 : 3); direction++)
           CHECK (times_are_right (&axes[i], direction > 0, direction == 2));
+    }
+}
+
+/* The list of a box of PGTBOX with an interval and a number of parts of it on both axes, of
+ * which one goes from first to last and the other back */
+static giza_drawing_t *
+draw_time_box (double first, double last, double interval, int nsub)
+{
+  CHECK (cpgopen ("a.png/PNG") > 0);
+  cpgsvp (0.2, 0.8, 0.2, 0.8);
+  cpgswin (first, last, last, first);
+  start_list ();
+  cpgtbox ("BCTSNZYH", interval, nsub, "BCTSNZYDV", interval, nsub);
+  return close_page ();
+}
+
+/* Whether the box with an interval and a number of parts of it is the one with 0 and another
+ * number, for which PGTBOX chooses the interval */
+static int
+is_chosen (double first, double last, double interval, int nsub, int other_nsub)
+{
+  giza_drawing_t *list = draw_time_box (first, last, interval, nsub);
+  giza_drawing_t *chosen = draw_time_box (first, last, 0., other_nsub);
+  int step, same = chosen->nsteps > 10 && list->nsteps == chosen->nsteps;
+
+  for (step = 0; same && step < list->nsteps; step++)
+    same = _giza_same_step (&list->steps[step], &chosen->steps[step]);
+  if (!same)
+    fprintf (stderr, "%g to %g is not the same with an interval of %g\n", first, last, interval);
+  _giza_drawing_destroy (list);
+  _giza_drawing_destroy (chosen);
+  return same;
+}
+
+/* If an interval is not shorter than the axis, or shorter than a millisecond, PGTBOX chooses
+ * one, and the number of its parts if that is 0. The numbers are compared in single precision,
+ * in which 1.1 - 0.1 is 1, and an axis from 0.1 to 300.1 has 5 minutes. */
+static void
+check_choice (void)
+{
+  static const struct { double first, last, interval; } wrong[] = {
+    { -4., 20., 24. }, { -4., 20., -24. }, { -4., 20., 30. }, { -4., 20., 1.e6 },
+    { -4., 20., 0.0005 }, { -4., 20., -0.0005 },
+    { 0.1, 1.1, 1. }, { 0.7, 2.7, 2. }, { 1.1, 0.1, 1. }
+  };
+  giza_drawing_t *list;
+  int style, i;
+
+  for (style = 0; style < 2; style++)
+    {
+      CHECK (giza_set_page_style (styles[style]) == 0);
+      for (i = 0; i < (int) (sizeof (wrong) / sizeof (wrong[0])); i++)
+        {
+          CHECK (is_chosen (wrong[i].first, wrong[i].last, wrong[i].interval, 0, 0));
+          CHECK (is_chosen (wrong[i].first, wrong[i].last, wrong[i].interval, 3, 3));
+        }
+      CHECK (is_chosen (0.1, 300.1, 30., 3, 0));
+      CHECK (is_chosen (0.3, 18000.3, 1800., 3, 0));
+
+      /* an axis of a millisecond is long enough for labels */
+      list = draw_time_box (0.0001, 0.0011, 0., 0);
+      for (i = 0; i < list->nsteps && list->steps[i].kind != GIZA_STEP_TEXT; i++)
+        ;
+      CHECK (i < list->nsteps);
+      _giza_drawing_destroy (list);
     }
 }
 
@@ -807,5 +902,6 @@ main (void)
   check_narrow_windows ();
   check_automatic_interval ();
   check_times ();
+  check_choice ();
   return failures != 0;
 }
