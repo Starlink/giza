@@ -441,7 +441,7 @@ check_events (void)
   CHECK (act (event) != 0 && strcmp (_giza_screen_error (), "There is no window no such") == 0);
 }
 
-/* Whether a request for the cursor is refused, which ends the connection */
+/* Whether a request for the cursor is refused. The connection is closed. */
 static int
 is_cursor_refused (int fd, const giza_bytes_t *contents, const char *reason)
 {
@@ -1357,31 +1357,303 @@ check_closed (void)
   unsetenv ("GIZA_WINDOW_IDLE");
 }
 
-/* The number of pictures that the program has painted in its windows. SDL writes each into a file. */
-static int
-count_frames (const char *path)
-{
-  DIR *frames = opendir (path);
-  const struct dirent *file;
-  int n = 0;
+/*************************************************************
+ *
+ *  What SDL gets for the windows
+ *
+ *************************************************************/
 
-  CHECK (frames != NULL);
-  while (frames && (file = readdir (frames)))
-    n += strstr (file->d_name, ".bmp") != NULL;
-  if (frames)
-    closedir (frames);
+/* The directory where SDL writes each picture that it gets into a file */
+static char frames[80];
+
+/* The name of the window program, while there is another one for that */
+static char *usual_program;
+
+/* The window programs that are started from now on let SDL write its pictures */
+static void
+begin_frames (void)
+{
+  const char *const arguments[] = { "-rf", frames, NULL };
+  char path[100];
+
+  snprintf (frames, sizeof (frames), "%s/frames", directory);
+  CHECK (wait_for (start ("/bin/rm", arguments, NULL)) == 0);
+  CHECK (mkdir (frames, 0700) == 0);
+  write_file ("in-frames", "#!/bin/sh\ncd \"$GIZA_WINDOW_DIR/frames\" || exit 1\n"
+                "SDL_VIDEO_DUMMY_SAVE_FRAMES=1 exec \"$GIZA_WINDOW_DIR/program\" \"$@\"\n");
+  snprintf (path, sizeof (path), "%s/in-frames", directory);
+  usual_program = strdup (getenv ("GIZA_WINDOW_PROGRAM"));
+  setenv ("GIZA_WINDOW_PROGRAM", path, 1);
+}
+
+static void
+end_frames (void)
+{
+  setenv ("GIZA_WINDOW_PROGRAM", usual_program, 1);
+  free (usual_program);
+}
+
+/* The number of pictures that SDL has got, and with a name that of the last one. The files have
+ * these numbers at the end of their names. */
+static int
+count_frames (char *last, size_t size)
+{
+  DIR *all = opendir (frames);
+  const struct dirent *file;
+  int n = 0, highest = 0;
+
+  CHECK (all != NULL);
+  while (all && (file = readdir (all)))
+    {
+      const char *end = strrchr (file->d_name, '-');
+      const int number = end && strstr (end, ".bmp") ? atoi (end + 1) : 0;
+
+      n += number > 0;
+      if (last && number > highest)
+        {
+          highest = number;
+          snprintf (last, size, "%s/%s", frames, file->d_name);
+        }
+    }
+  if (all)
+    closedir (all);
   return n;
 }
 
 /* Whether there are soon more pictures than n */
 static int
-is_painted (const char *path, int n)
+is_painted (int n)
 {
   const double until = _giza_seconds () + SOON;
 
-  while (count_frames (path) <= n && _giza_seconds () < until)
+  while (count_frames (NULL, 0) <= n && _giza_seconds () < until)
     pause_for (0.01);
-  return count_frames (path) > n;
+  return count_frames (NULL, 0) > n;
+}
+
+/* A number of some bytes, of which the lowest is the first */
+static int
+number_at (const unsigned char *bytes, int nbytes)
+{
+  uint32_t value = 0;
+
+  while (nbytes-- > 0)
+    value = 256 * value + bytes[nbytes];
+  return (int) value;
+}
+
+/* The last picture that SDL has got, which the caller destroys, or NULL. The rows of the file are
+ * from the bottom to the top, with three bytes for a pixel, and a multiple of four in each. */
+static cairo_surface_t *
+read_last_frame (void)
+{
+  char name[400] = "";
+  cairo_surface_t *picture = NULL;
+  const int n = count_frames (name, sizeof (name));
+  FILE *file = n > 0 ? fopen (name, "rb") : NULL;
+  unsigned char header[54], *row;
+  int width = 0, height = 0, x, y;
+
+  if (file && fread (header, sizeof (header), 1, file) == 1)
+    {
+      width = number_at (header + 18, 4);
+      height = number_at (header + 22, 4);
+      CHECK (header[0] == 'B' && header[1] == 'M' && number_at (header + 28, 2) == 24);
+      CHECK (fseek (file, number_at (header + 10, 4), SEEK_SET) == 0);
+    }
+  row = calloc (1, (size_t) (3 * width + 4));
+  if (_giza_is_screen_size (width, height))
+    picture = cairo_image_surface_create (CAIRO_FORMAT_RGB24, width, height);
+  for (y = height - 1; picture && y >= 0; y--)
+    {
+      uint32_t *pixels = (uint32_t *) (void *) (cairo_image_surface_get_data (picture)
+                                                + y * cairo_image_surface_get_stride (picture));
+
+      CHECK (fread (row, (size_t) ((3 * width + 3) / 4 * 4), 1, file) == 1);
+      for (x = 0; x < width; x++)
+        pixels[x] = (uint32_t) number_at (row + 3 * x, 3);
+    }
+  free (row);
+  if (file)
+    fclose (file);
+  return picture;
+}
+
+/* Whether SDL has last got what the window program says that is in a window */
+static int
+is_shown (const char *window)
+{
+  cairo_surface_t *picture = get_picture (window), *frame = read_last_frame ();
+  const int n = count_different (picture, frame);
+
+  if (n != 0)
+    fprintf (stderr, "SDL has got %d by %d pixels for %s, and %d of them are others\n",
+             frame ? cairo_image_surface_get_width (frame) : 0,
+             frame ? cairo_image_surface_get_height (frame) : 0, window, n);
+  cairo_surface_destroy (picture);
+  cairo_surface_destroy (frame);
+  return n == 0;
+}
+
+/* Whether two colors are about the same */
+static int
+is_like (uint32_t a, uint32_t b)
+{
+  int shift, is_good = 1;
+
+  for (shift = 0; shift < 24; shift += 8)
+    is_good &= abs ((int) (a >> shift & 0xff) - (int) (b >> shift & 0xff)) < 8;
+  return is_good;
+}
+
+/* SDL gets the picture of a window as it is, and stretched until it is painted at a new size */
+static void
+check_surface (void)
+{
+  const uint32_t paper = 0x336699;
+  cairo_surface_t *frame;
+  int n;
+
+  begin_frames ();
+  CHECK (SAYS (0, "", "make", "surface", "--size", "700x500", "--background", "#336699"));
+  CHECK (draw ("surface", 1, 0, 6) == 0);
+  CHECK (is_shown ("surface"));
+  frame = read_last_frame ();
+  CHECK (frame && pixel (frame, 350, FIRST_ROW) == 0xffffff && pixel (frame, 350, 450) == paper);
+  cairo_surface_destroy (frame);
+
+  n = count_frames (NULL, 0);
+  resize ("surface", 1050, 1000);
+  frame = read_last_frame ();
+  CHECK (count_frames (NULL, 0) > n && has_size (frame, 1050, 1000));
+  if (has_size (frame, 1050, 1000))
+    {
+      /* the row that is painted is two rows now */
+      CHECK (is_like (pixel (frame, 1040, 2 * (FIRST_ROW + 30 * ROWS_PER_LINE)), paper));
+      CHECK (!is_like (pixel (frame, 1040, 2 * FIRST_ROW + 1), paper));
+    }
+  cairo_surface_destroy (frame);
+  CHECK (has_size_soon ("surface", 1050, 1000));
+  CHECK (is_shown ("surface"));
+  resize ("surface", 350, 250);
+  CHECK (has_size_soon ("surface", 350, 250));
+  CHECK (is_shown ("surface"));
+  stop_program ();
+  end_frames ();
+}
+
+/* What the screen refuses for a moment, as while it changes, is painted later, and no program
+ * hears of it. If that lasts, a program that draws gets the reason. */
+static void
+check_refused (void)
+{
+  static const char reason[] = "There is no surface in this test";
+  giza_screen_event_t refuse = event_in ("", GIZA_EVENT_REFUSE);
+  giza_screen_event_t drag = event_in ("refused", GIZA_EVENT_DRAG);
+  giza_bytes_t contents = { NULL, 0, 0, 0 };
+  giza_cursor_request_t request;
+  giza_screen_t *screen;
+  double work;
+  char *output;
+  int fd, n;
+
+  /* a display that shows nothing at all has no use, and the next window can have another one */
+  begin_frames ();
+  close (_giza_screen_connect (NULL, GIZA_SCREEN_MAY_START));
+  refuse.code = INT_MAX;
+  CHECK (act (refuse) == 0);
+  CHECK (try_window ("refused", 1) == NULL);
+  CHECK (strstr (_giza_screen_error (), "The window cannot be opened: ") != NULL
+         && strstr (_giza_screen_error (), reason) != NULL);
+  CHECK (ends_soon (last_started ()));
+  n = count_starts ();
+  CHECK (draw ("refused", 1, 0, 1) == 0);
+  CHECK (count_starts () == n + 1);
+  CHECK (is_shown ("refused"));
+
+  refuse.code = 4;
+  CHECK (act (refuse) == 0);
+  CHECK (draw ("refused", 1, 1, 1) == 0);
+  CHECK (is_shown ("refused"));
+  CHECK (act (refuse) == 0);
+  CHECK (draw ("another", 1, 0, 3) == 0);
+  CHECK (is_shown ("another"));
+  CHECK (SAYS (0, "", "destroy", "another"));
+
+  /* while the user drags the edge of a window it changes all the time */
+  screen = open_window ("refused", 1);
+  refuse.code = INT_MAX;
+  drag.code = 3000;
+  CHECK (act (refuse) == 0);
+  CHECK (act (drag) == 0);
+  CHECK (send_lines (screen, 2, 1));
+  CHECK (_giza_screen_close (screen) == 0);
+  refuse.code = 0;
+  CHECK (act (refuse) == 0);
+  CHECK (is_shown ("refused"));
+
+  screen = open_window ("refused", 1);
+  fd = connect_with_window ("refused");
+  refuse.code = INT_MAX;
+  CHECK (act (refuse) == 0);
+  CHECK (send_lines (screen, 3, 1));
+  CHECK (_giza_screen_close (screen) != 0);
+  CHECK (strstr (_giza_screen_error (), reason) != NULL);
+  CHECK (try_window ("another", 1) == NULL);
+  CHECK (strstr (_giza_screen_error (), reason) != NULL);
+  CHECK (SAYS (1, reason, "make", "another"));
+  memset (&request, 0, sizeof (request));
+  _giza_put_cursor_request (&contents, &request);
+  CHECK (is_cursor_refused (fd, &contents, reason));
+  free (contents.data);
+  CHECK (COMMAND (output, "list") == 0 && output && strcmp (output, "refused\n") == 0);
+  free (output);
+
+  /* nobody has to hear of it if the user changes the window, and that is not tried without end */
+  resize ("refused", 900, 600);
+  pause_for (3.);
+  work = work_seconds (last_started ());
+  pause_for (1.);
+  CHECK (work_seconds (last_started ()) - work < 0.05);
+  refuse.code = 4;
+  CHECK (act (refuse) == 0);
+  n = count_frames (NULL, 0);
+  resize ("refused", 800, 500);
+  CHECK (is_painted (n));
+  CHECK (count_starts () > 0 && send_signal (last_started (), 0));
+  CHECK (has_size_soon ("refused", 800, 500));
+  CHECK (is_shown ("refused"));
+  stop_program ();
+  end_frames ();
+}
+
+/* A window that takes the whole screen gives it back when it is closed, and has its size from
+ * before when it is shown again */
+static void
+check_full_screen (void)
+{
+  char *output;
+
+  begin_frames ();
+  CHECK (draw ("full", 1, 0, 1) == 0);
+  CHECK (act (event_in ("full", GIZA_EVENT_FULL_SCREEN)) == 0);
+  /* the screen of the dummy driver */
+  CHECK (has_size_soon ("full", 1024, 768));
+  CHECK (draw ("full", 1, 1, 1) == 0);
+  CHECK (is_shown ("full"));
+  close_window ("full");
+  CHECK (COMMAND (output, "list") == 0 && output && strcmp (output, "full\tclosed\n") == 0);
+  free (output);
+  CHECK (draw ("full", 1, 2, 1) == 0);
+  CHECK (has_size_soon ("full", WIDTH, HEIGHT));
+  CHECK (count_lines ("full") == 3);
+  CHECK (is_shown ("full"));
+  CHECK (act (event_in ("full", GIZA_EVENT_FULL_SCREEN)) == 0);
+  CHECK (SAYS (0, "", "destroy", "full"));
+  CHECK (draw ("full", 1, 0, 1) == 0);
+  CHECK (act (event_in ("full", GIZA_EVENT_FULL_SCREEN)) == 0);
+  stop_program ();
+  end_frames ();
 }
 
 /* macOS hides all windows of a program that the user hides. They are not closed: the list says so,
@@ -1389,24 +1661,17 @@ is_painted (const char *path, int n)
 static void
 check_hidden (void)
 {
-  char *program = strdup (getenv ("GIZA_WINDOW_PROGRAM")), path[100], *output;
+  char *output;
   giza_screen_t *screen;
   int before, n;
 
-  snprintf (path, sizeof (path), "%s/frames", directory);
-  CHECK (mkdir (path, 0700) == 0);
-  write_file ("in-frames", "#!/bin/sh\ncd \"$GIZA_WINDOW_DIR/frames\" || exit 1\n"
-                "SDL_VIDEO_DUMMY_SAVE_FRAMES=1 exec \"$GIZA_WINDOW_DIR/program\" \"$@\"\n");
-  snprintf (path, sizeof (path), "%s/in-frames", directory);
-  setenv ("GIZA_WINDOW_PROGRAM", path, 1);
+  begin_frames ();
   setenv ("GIZA_WINDOW_IDLE", "1", 1);
-  snprintf (path, sizeof (path), "%s/frames", directory);
-
   CHECK (draw ("hidden", 1, 0, 1) == 0);
   CHECK (draw ("other", 1, 0, 1) == 0);
   before = count_starts ();
   screen = open_window ("shut", 1);
-  CHECK (is_painted (path, 2));
+  CHECK (is_painted (2));
   close_window ("shut");
   CHECK (act (event_in ("hidden", GIZA_EVENT_HIDE)) == 0);
   CHECK (COMMAND (output, "list") == 0 && output
@@ -1414,14 +1679,14 @@ check_hidden (void)
   free (output);
   CHECK (SAYS (1, "There is already a window hidden", "make", "hidden"));
   CHECK (SAYS (0, "", "destroy", "other"));
-  n = count_frames (path);
+  n = count_frames (NULL, 0);
   CHECK (_giza_screen_close (screen) == 0);
   pause_for (1.5);
   CHECK (send_signal (last_started (), 0));
-  CHECK (count_frames (path) == n);
+  CHECK (count_frames (NULL, 0) == n);
 
   CHECK (draw ("hidden", 1, 1, 1) == 0);
-  CHECK (is_painted (path, n));
+  CHECK (is_painted (n));
   CHECK (count_starts () == before);
   CHECK (count_lines ("hidden") == 2);
   CHECK (COMMAND (output, "list") == 0 && output && strcmp (output, "hidden\nshut\tclosed\n") == 0);
@@ -1436,8 +1701,7 @@ check_hidden (void)
   close_window ("hidden");
   CHECK (ends_within (last_started (), 10.));
   unsetenv ("GIZA_WINDOW_IDLE");
-  setenv ("GIZA_WINDOW_PROGRAM", program, 1);
-  free (program);
+  end_frames ();
 }
 
 /*************************************************************
@@ -1487,6 +1751,9 @@ main (int argc, char *argv[])
   check_commands ();
   check_idle ();
   check_closed ();
+  check_surface ();
+  check_refused ();
+  check_full_screen ();
   check_hidden ();
   end_remote ();
   clean_up ();

@@ -47,6 +47,13 @@
  * time to the next size. */
 #define STEADY_SECONDS 0.1
 
+/* A screen can refuse the picture of a window for a moment, as while it or the window changes. The
+ * window tries it again after some seconds, but not without end if nothing changes. If the screen
+ * refuses it for the longer time, the program that draws is told. */
+#define RETRY_SECONDS 0.1
+#define MOST_RETRIES 20
+#define REFUSED_SECONDS 2.
+
 /* Seconds that another window program has to end, after it has given up its socket */
 #define LOCK_SECONDS 5.
 
@@ -250,19 +257,51 @@ _giza_fit_picture (const giza_server_t *server, giza_shown_t *window)
     _giza_fit_at_once (server, window);
 }
 
+/* Whether the screen gets a picture again that it has refused */
+static int
+_giza_is_retry_due (const giza_shown_t *window)
+{
+  return window->retry_time > 0. && _giza_seconds () >= window->retry_time;
+}
+
 /* Paints a window if it is changed, and returns what it shows */
 static cairo_surface_t *
 _giza_paint_window (giza_server_t *server, giza_shown_t *window)
 {
   cairo_surface_t *picture;
+  int is_shown = 0;
 
-  if (!window->is_changed)
+  if (!window->is_changed && !_giza_is_retry_due (window))
     return window->cursor.picture ? window->cursor.picture : _giza_sheet_picture (window->sheet);
+  window->nretries = window->is_changed ? 0 : window->nretries + 1;
   _giza_fit_picture (server, window);
   window->is_changed = 0;
   picture = _giza_cursor_picture (server, window);
-  server->display->paint (window, picture);
+  window->refusal = server->display->paint (window, picture, &is_shown);
+  window->retry_time = window->refusal && window->nretries < MOST_RETRIES
+    ? _giza_seconds () + RETRY_SECONDS : 0.;
+  server->has_shown |= is_shown;
   return picture;
+}
+
+/* Paints a window. Returns NULL, or the reason if the screen goes on to refuse the picture. A
+ * window that the user drags changes all the time, so that this says nothing about the screen. */
+static const char *
+_giza_show_picture (giza_server_t *server, giza_shown_t *window)
+{
+  const double until = _giza_seconds () + REFUSED_SECONDS;
+
+  window->is_changed |= window->refusal != NULL;
+  _giza_paint_window (server, window);
+  while (window->refusal && !server->is_dragged)
+    {
+      if (_giza_seconds () >= until)
+        return window->refusal;
+      server->display->settle (window);
+      window->is_changed = 1;
+      _giza_paint_window (server, window);
+    }
+  return NULL;
 }
 
 /*************************************************************
@@ -307,6 +346,51 @@ _giza_named_window (giza_server_t *server, giza_connection_t *connection, const 
   return NULL;
 }
 
+/* Ends the server, and says so to the program that has a connection when another one can start */
+static void
+_giza_stop_for (giza_server_t *server, giza_connection_t *connection)
+{
+  pthread_mutex_lock (&server->mutex);
+  server->stopper = connection;
+  server->is_ending = 1;
+  pthread_mutex_unlock (&server->mutex);
+  _giza_ring (server);
+}
+
+/* Tells a program why nobody sees its window. If the screen has never had a picture this program
+ * is of no use, and ends, as the next one can find another screen. */
+static void
+_giza_refuse_picture (giza_server_t *server, giza_connection_t *connection, const char *what,
+                      const char *reason)
+{
+  if (server->has_shown)
+    _giza_refuse (server, connection, 0, "The window cannot be %s: %s", what, reason);
+  else
+    {
+      END_WITH (server, connection, "The window cannot be %s: %s", what, reason);
+      _giza_stop_for (server, connection);
+    }
+}
+
+/* Creates a window that the user sees. Returns NULL if that fails, which is answered. */
+static giza_shown_t *
+_giza_make_window (giza_server_t *server, giza_connection_t *connection,
+                   const giza_screen_make_t *make, const char *what)
+{
+  const char *reason;
+  giza_shown_t *window = _giza_create_window (server, make, &reason);
+
+  if (!window)
+    _giza_refuse (server, connection, 0, "The window cannot be %s: %s", what, reason);
+  else if ((reason = _giza_show_picture (server, window)))
+    {
+      _giza_destroy_window (server, window);
+      _giza_refuse_picture (server, connection, what, reason);
+      window = NULL;
+    }
+  return window;
+}
+
 static void
 _giza_do_open (giza_server_t *server, giza_connection_t *connection, giza_reader_t *reader)
 {
@@ -314,7 +398,7 @@ _giza_do_open (giza_server_t *server, giza_connection_t *connection, giza_reader
   giza_screen_make_t make;
   giza_screen_request_t *request = &make.window;
   giza_shown_t *window = NULL;
-  const char *reason;
+  const char *reason = NULL;
 
   memset (&make, 0, sizeof (make));
   _giza_read_screen_request (reader, request);
@@ -338,12 +422,16 @@ _giza_do_open (giza_server_t *server, giza_connection_t *connection, giza_reader
       window->is_changed = 1;
     }
   if (window)
-    _giza_show_window (server, window);
-  if (!window && !(window = _giza_create_window (server, &make, &reason)))
     {
-      _giza_refuse (server, connection, 0, "The window cannot be opened: %s", reason);
-      return;
+      _giza_show_window (server, window);
+      reason = _giza_show_picture (server, window);
+      if (reason)
+        _giza_refuse_picture (server, connection, "opened", reason);
     }
+  else
+    window = _giza_make_window (server, connection, &make, "opened");
+  if (!window || reason)
+    return;
 
   window->nconnections++;
   connection->window = window;
@@ -416,6 +504,7 @@ _giza_do_cursor (giza_server_t *server, giza_connection_t *connection, giza_read
 {
   giza_shown_t *window = _giza_window_of (server, connection);
   giza_cursor_request_t request;
+  const char *reason;
 
   if (!window)
     return;
@@ -428,14 +517,21 @@ _giza_do_cursor (giza_server_t *server, giza_connection_t *connection, giza_read
     }
   if (!request.only_clicks)
     _giza_show_window (server, window);
-  _giza_cursor_ask (server, connection, window, &request);
+  /* the user does not use a window without a picture */
+  reason = window->refusal ? _giza_show_picture (server, window) : NULL;
+  if (!reason)
+    {
+      _giza_cursor_ask (server, connection, window, &request);
+      return;
+    }
+  _giza_refuse_picture (server, connection, "shown", reason);
+  _giza_free_cursor_request (&request);
 }
 
 static void
 _giza_do_make (giza_server_t *server, giza_connection_t *connection, giza_reader_t *reader)
 {
   giza_screen_make_t make;
-  const char *reason;
 
   memset (&make, 0, sizeof (make));
   _giza_read_screen_make (reader, &make);
@@ -446,9 +542,7 @@ _giza_do_make (giza_server_t *server, giza_connection_t *connection, giza_reader
                   make.window.name);
   else if (_giza_find_window (server, make.window.name))
     _giza_refuse (server, connection, 0, "There is already a window %s", make.window.name);
-  else if (!_giza_create_window (server, &make, &reason))
-    _giza_refuse (server, connection, 0, "The window cannot be made: %s", reason);
-  else
+  else if (_giza_make_window (server, connection, &make, "made"))
     _giza_answer (server, connection, GIZA_MESSAGE_DONE, NULL, 0);
 }
 
@@ -529,11 +623,13 @@ _giza_do_event (giza_server_t *server, giza_connection_t *connection, giza_reade
       END_WITH (server, connection, "The window program cannot read what the user is to do");
       return;
     }
-  window = _giza_named_window (server, connection, event.name);
-  if (!window)
+  window = event.kind == GIZA_EVENT_REFUSE ? NULL
+    : _giza_named_window (server, connection, event.name);
+  if (!window && event.kind != GIZA_EVENT_REFUSE)
     return;
   server->display->act (window, &event);
-  _giza_paint_window (server, window);
+  if (window)
+    _giza_paint_window (server, window);
   _giza_answer (server, connection, GIZA_MESSAGE_DONE, NULL, 0);
 }
 
@@ -564,16 +660,6 @@ _giza_do_end (giza_server_t *server, giza_connection_t *connection)
   _giza_ring (server);
 }
 
-static void
-_giza_do_stop (giza_server_t *server, giza_connection_t *connection)
-{
-  pthread_mutex_lock (&server->mutex);
-  server->stopper = connection;
-  server->is_ending = 1;
-  pthread_mutex_unlock (&server->mutex);
-  _giza_ring (server);
-}
-
 /* Does what a message says, and answers it. The end of the connection comes only after that,
  * so it is still there. */
 static void
@@ -582,6 +668,7 @@ _giza_do_message (giza_server_t *server, giza_connection_t *connection,
 {
   giza_reader_t reader = _giza_message_contents (message);
   giza_shown_t *window;
+  const char *reason;
 
   switch (message->type)
     {
@@ -604,8 +691,11 @@ _giza_do_message (giza_server_t *server, giza_connection_t *connection,
       window = _giza_window_of (server, connection);
       if (window)
         {
-          _giza_paint_window (server, window);
-          _giza_answer (server, connection, GIZA_MESSAGE_DONE, NULL, 0);
+          reason = _giza_show_picture (server, window);
+          if (reason)
+            _giza_refuse_picture (server, connection, "shown", reason);
+          else
+            _giza_answer (server, connection, GIZA_MESSAGE_DONE, NULL, 0);
           /* the program does not wait for this */
           _giza_sheet_tidy (window->sheet);
         }
@@ -620,7 +710,7 @@ _giza_do_message (giza_server_t *server, giza_connection_t *connection,
       _giza_do_list (server, connection);
       break;
     case GIZA_MESSAGE_STOP:
-      _giza_do_stop (server, connection);
+      _giza_stop_for (server, connection);
       break;
     case GIZA_MESSAGE_PICTURE:
     case GIZA_MESSAGE_EVENT:
@@ -768,6 +858,7 @@ _giza_server_work (giza_server_t *server, int is_dragged)
   giza_shown_t *window;
   int has_more, has_to_wait;
 
+  server->is_dragged = is_dragged;
   /* nobody has to wake this thread while it looks for tasks by itself */
   pthread_mutex_lock (&server->mutex);
   server->is_woken = 1;
@@ -823,7 +914,8 @@ _giza_server_is_used (const giza_server_t *server)
 }
 
 /**
- * The time until the first picture gets the size of its window, if that does not change again
+ * The time until the first picture gets the size of its window, if that does not change again, or
+ * until the screen gets one that it has refused
  */
 int
 _giza_server_pause (const giza_server_t *server)
@@ -833,8 +925,12 @@ _giza_server_pause (const giza_server_t *server)
   double pause = HUGE_VAL;
 
   for (window = server->windows; window; window = window->next)
-    if (window->fit_time > 0.)
-      pause = MIN (pause, window->fit_time - now);
+    {
+      if (window->fit_time > 0.)
+        pause = MIN (pause, window->fit_time - now);
+      if (window->retry_time > 0.)
+        pause = MIN (pause, window->retry_time - now);
+    }
   return pause == HUGE_VAL ? -1 : (int) ceil (1000. * MAX (pause, 0.));
 }
 

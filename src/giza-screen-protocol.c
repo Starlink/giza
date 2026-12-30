@@ -379,7 +379,7 @@ void
 _giza_read_screen_event (giza_reader_t *reader, giza_screen_event_t *event)
 {
   _giza_read_text (reader, event->name, sizeof (event->name));
-  event->kind = (giza_screen_event_kind_t) _giza_read_byte (reader, GIZA_EVENT_HIDE);
+  event->kind = (giza_screen_event_kind_t) _giza_read_byte (reader, GIZA_EVENT_REFUSE);
   event->code = _giza_read_int (reader);
   event->modifiers = _giza_read_int (reader);
   _giza_read_text (reader, event->text, sizeof (event->text));

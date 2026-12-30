@@ -122,14 +122,17 @@ typedef enum {
   GIZA_EVENT_CLOSE,
   GIZA_EVENT_DRAG,                    /* of the edge of the window, which has the user's turn for
                                          some milliseconds, and ends with the same size */
-  GIZA_EVENT_HIDE                     /* of all windows at once, as macOS hides a program */
+  GIZA_EVENT_HIDE,                    /* of all windows at once, as macOS hides a program */
+  GIZA_EVENT_FULL_SCREEN,             /* the window takes the whole screen */
+  GIZA_EVENT_REFUSE                   /* the screen refuses the next pictures of all windows, a
+                                         number of them */
 } giza_screen_event_kind_t;
 
 typedef struct {
   char name[GIZA_MAX_DEVSTRING];      /* of the window, or "" for that of the connection */
   giza_screen_event_kind_t kind;
-  int code;                           /* SDL's of the key, the number of the button, or the
-                                         milliseconds */
+  int code;                           /* SDL's of the key, the number of the button, the
+                                         milliseconds, or the number of pictures */
   int modifiers;                      /* SDL's of the keys that are held */
   char text[8];                       /* what the key writes, or "" */
   double x, y;                        /* where the pointer is in the window */

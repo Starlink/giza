@@ -50,6 +50,9 @@ typedef struct giza_shown {
   int seen_width, seen_height;         /* the size in pixels to which the picture is stretched
                                           until that has been the same for some time */
   double fit_time;                     /* when the picture gets it, or 0 if it has it */
+  const char *refusal;                 /* why the screen has refused its picture, or NULL */
+  int nretries;                        /* how often it got the same picture again */
+  double retry_time;                   /* when it gets that again, or 0 */
   int is_closed;                       /* by the user, until it is shown again. One that is not
                                           can still be hidden, as macOS does it. */
   int is_gone;                         /* it is only there for its connections */
@@ -67,7 +70,11 @@ typedef struct {
   void (*show) (giza_shown_t *window);         /* again */
   void (*fit) (giza_shown_t *window);         /* it gets the size of its page */
   void (*measure) (const giza_shown_t *window, int *width, int *height);    /* pixels */
-  void (*paint) (giza_shown_t *window, cairo_surface_t *picture);    /* if it can be seen */
+  /* Shows a picture if the window can be seen, and sets whether it was. Returns NULL, or the
+   * reason why the screen refuses it, which can be for a moment only. */
+  const char *(*paint) (giza_shown_t *window, cairo_surface_t *picture, int *is_shown);
+  /* Waits a moment in which the window system goes on with what it does with a window */
+  void (*settle) (giza_shown_t *window);
   /* The keys and buttons that are pressed from now on are for a program. Those from before are
    * dropped, but the cursor follows the pointer to where it is. A window that waits only for a
    * click stays as it is. Another one comes to the front and gets the keyboard, until the end. */
@@ -78,7 +85,8 @@ typedef struct {
   int  (*place) (giza_shown_t *window, double x, double y);
   /* Nobody needs the keyboard any more. The window, which can be NULL, stays in front. */
   void (*leave) (giza_shown_t *window);
-  /* Does something as if the user had, and all that follows from it */
+  /* Does something as if the user had, and all that follows from it. The window is NULL if it is
+   * the screen that does it. */
   void (*act) (giza_shown_t *window, const giza_screen_event_t *event);
   /* Ends the wait for the user in the main thread. Returns nonzero if it cannot. */
   int  (*wake) (void);

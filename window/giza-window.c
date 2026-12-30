@@ -50,6 +50,13 @@
 /* A property of a window of SDL: the window that it belongs to */
 #define WINDOW_PROPERTY "giza.window"
 
+/* The same: what the events up to now have said of a window that SDL says is minimized. SDL says
+ * so when it reads the events, and those from before it was minimized can still come after that. */
+#define MINIMIZED_PROPERTY "giza.minimized"
+#define IS_NOT_YET_MINIMIZED 0
+#define IS_MINIMIZED 1
+#define IS_BACK 2                /* on the screen, though SDL still says that it is minimized */
+
 /* An event of this program: the user drags the edge of a window for some milliseconds. Only tests
  * have it. */
 #define DRAG_EVENT (SDL_EVENT_USER + 1)
@@ -78,6 +85,12 @@ static SDL_WindowID left_window;
 static Uint64 left_time;
 static size_t nlifts = SDL_arraysize (lift_times);
 
+/* SDL has shown a picture */
+static int has_shown;
+
+/* The pictures that are refused next, for a test */
+static int nrefused;
+
 /*************************************************************
  *
  *  Windows on the screen
@@ -92,11 +105,34 @@ window_of (SDL_Window *shown)
     : NULL;
 }
 
+/* What the events have said, which is one of the three above */
+static Sint64
+minimized_state_of (SDL_Window *shown)
+{
+  return SDL_GetNumberProperty (SDL_GetWindowProperties (shown), MINIMIZED_PROPERTY,
+                                IS_NOT_YET_MINIMIZED);
+}
+
+static void
+set_minimized_state (SDL_Window *shown, Sint64 state)
+{
+  SDL_SetNumberProperty (SDL_GetWindowProperties (shown), MINIMIZED_PROPERTY, state);
+}
+
+/* Whether a window is minimized. Before version 3.4.22 SDL goes on to say so of one that is back
+ * on the screen, if a window manager of X11 has no _NET_WM_STATE. */
+static int
+is_minimized (SDL_Window *shown)
+{
+  return (SDL_GetWindowFlags (shown) & SDL_WINDOW_MINIMIZED)
+    && minimized_state_of (shown) != IS_BACK;
+}
+
 /* Whether the user sees a window, which can be NULL, if no other one is before it */
 static int
 is_on_screen (SDL_Window *shown)
 {
-  return shown && !(SDL_GetWindowFlags (shown) & (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED));
+  return shown && !(SDL_GetWindowFlags (shown) & SDL_WINDOW_HIDDEN) && !is_minimized (shown);
 }
 
 /* What macOS has for a window, or NULL */
@@ -231,10 +267,25 @@ key_character (const SDL_KeyboardEvent *key)
     }
 }
 
+/* A window that takes the whole screen gives it back, and gets its size from before. On macOS it
+ * has a desktop of its own, which would stay and be empty if the window were hidden there. Both
+ * ways take some time, and SDL says only at the end of the first that the window has the screen. */
+static void
+leave_full_screen (SDL_Window *shown)
+{
+  SDL_SyncWindow (shown);
+  if (SDL_GetWindowFlags (shown) & SDL_WINDOW_FULLSCREEN)
+    {
+      SDL_SetWindowFullscreen (shown, false);
+      SDL_SyncWindow (shown);
+    }
+}
+
 /* The user closes a window, which keeps its drawing */
 static void
 close_window (giza_shown_t *window)
 {
+  leave_full_screen (window->display);
   _giza_macos_do_not_fade (macos_window_of (window->display));
   SDL_HideWindow (window->display);
   check_windows ();
@@ -334,6 +385,17 @@ handle_input (giza_shown_t *window, const SDL_Event *event)
     }
 }
 
+/* A window that was minimized is on the screen again */
+static void
+welcome_window (giza_shown_t *window, Sint64 state)
+{
+  set_minimized_state (window->display, state);
+  if (_giza_cursor_is_wanted (window))
+    SDL_RaiseWindow (window->display);
+  _giza_cursor_returned (server, window);
+  window->is_changed = 1;
+}
+
 /* What SDL does while the user drags the edge of a window on macOS: it does not return, and says
  * many times that the window is to be painted */
 static void
@@ -374,14 +436,27 @@ handle_event (const SDL_Event *event)
 
   switch (event->type)
     {
+    case SDL_EVENT_WINDOW_MINIMIZED:
+      set_minimized_state (shown, IS_MINIMIZED);
+      break;
+    case SDL_EVENT_WINDOW_OCCLUDED:
+      /* if it is minimized once more SDL says only that nothing is seen of the window */
+      if (minimized_state_of (shown) == IS_BACK)
+        set_minimized_state (shown, IS_MINIMIZED);
+      break;
     case SDL_EVENT_WINDOW_RESTORED:
-      if (_giza_cursor_is_wanted (window))
-        SDL_RaiseWindow (shown);
-      _giza_cursor_returned (server, window);
+      welcome_window (window, IS_NOT_YET_MINIMIZED);
+      break;
+    case SDL_EVENT_WINDOW_EXPOSED:
+      /* X11 says this only of windows that are on the screen */
+      if (!(SDL_GetWindowFlags (shown) & SDL_WINDOW_MINIMIZED))
+        set_minimized_state (shown, IS_NOT_YET_MINIMIZED);
+      else if (minimized_state_of (shown) == IS_MINIMIZED
+               && strcmp (SDL_GetCurrentVideoDriver (), "x11") == 0)
+        welcome_window (window, IS_BACK);
       window->is_changed = 1;
       break;
     case SDL_EVENT_WINDOW_SHOWN:
-    case SDL_EVENT_WINDOW_EXPOSED:
     case SDL_EVENT_WINDOW_RESIZED:
     case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
       window->is_changed = 1;
@@ -408,7 +483,7 @@ show_window (giza_shown_t *window)
 {
   _giza_macos_unhide ();
   /* one that was minimized when the user closed it would be that again */
-  if (SDL_GetWindowFlags (window->display) & SDL_WINDOW_MINIMIZED)
+  if (is_minimized (window->display))
     SDL_RestoreWindow (window->display);
   SDL_ShowWindow (window->display);
   put_in_front (window->display);
@@ -446,6 +521,9 @@ create_window (giza_shown_t *window, const giza_screen_make_t *make)
 static void
 destroy_window (giza_shown_t *window)
 {
+  /* the desktop of a window goes with the program too */
+  if (_giza_server_is_running (server))
+    leave_full_screen (window->display);
   _giza_macos_do_not_fade (macos_window_of (window->display));
   SDL_DestroyWindow (window->display);
   window->display = NULL;
@@ -479,33 +557,71 @@ measure_window (const giza_shown_t *window, int *width, int *height)
     }
 }
 
+/* What SDL has for the picture of a window, or NULL */
+static SDL_Surface *
+surface_of (SDL_Window *shown)
+{
+  if (nrefused == 0)
+    return SDL_GetWindowSurface (shown);
+  nrefused--;
+  SDL_SetError ("There is no surface in this test");
+  return NULL;
+}
+
+/* Why SDL cannot show a picture, which is the same text until the next time. Its driver for Wayland
+ * needs OpenGL or Vulkan for all windows, and that for X11 does not. Only another window program can
+ * have that driver, and this one ends only if it has never shown a picture. */
+static const char *
+find_refusal (void)
+{
+  static char reason[600];
+  const char *driver = SDL_GetCurrentVideoDriver ();
+
+  snprintf (reason, sizeof (reason), "%s%s", SDL_GetError (),
+            !has_shown && driver && strcmp (driver, "wayland") == 0
+            && _giza_environment ("DISPLAY")
+            ? ". It may work with SDL_VIDEO_DRIVER=x11 in the environment" : "");
+  return reason;
+}
+
 /* Shows a picture in a window. One that cannot be seen gets an event when that changes. */
-static void
-paint_window (giza_shown_t *window, cairo_surface_t *picture)
+static const char *
+paint_window (giza_shown_t *window, cairo_surface_t *picture, int *is_shown)
 {
   const int width = cairo_image_surface_get_width (picture);
   const int height = cairo_image_surface_get_height (picture);
   SDL_Surface *source, *target;
+  int is_blitted;
 
-  if (SDL_GetWindowFlags (window->display)
-      & (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED))
-    return;
+  if (!is_on_screen (window->display)
+      || (SDL_GetWindowFlags (window->display) & SDL_WINDOW_OCCLUDED))
+    return NULL;
 
   /* both formats are 32 bits in the order of the machine, with blue in the lowest ones */
   cairo_surface_flush (picture);
   source = SDL_CreateSurfaceFrom (width, height, SDL_PIXELFORMAT_XRGB8888,
                                   cairo_image_surface_get_data (picture),
                                   cairo_image_surface_get_stride (picture));
-  target = SDL_GetWindowSurface (window->display);
-  if (source && target)
-    {
-      if (target->w == width && target->h == height)
-        SDL_BlitSurface (source, NULL, target, NULL);
-      else
-        SDL_BlitSurfaceScaled (source, NULL, target, NULL, SDL_SCALEMODE_LINEAR);
-      SDL_UpdateWindowSurface (window->display);
-    }
+  target = surface_of (window->display);
+  if (!source || !target)
+    is_blitted = 0;
+  else if (target->w == width && target->h == height)
+    is_blitted = SDL_BlitSurface (source, NULL, target, NULL);
+  else
+    is_blitted = SDL_BlitSurfaceScaled (source, NULL, target, NULL, SDL_SCALEMODE_LINEAR);
+  *is_shown = is_blitted && SDL_UpdateWindowSurface (window->display);
+  has_shown |= *is_shown;
   SDL_DestroySurface (source);
+  return *is_shown ? NULL : find_refusal ();
+}
+
+/* Waits until SDL knows more of what the window system does with a window */
+static void
+settle_window (giza_shown_t *window)
+{
+  (void) window;
+  SDL_PumpEvents ();
+  SDL_Delay (50);
 }
 
 /* What the user did in a window that SDL has not been asked for yet, and which is dropped */
@@ -574,7 +690,7 @@ begin_input (giza_shown_t *window, int only_clicks)
   nlifts = SDL_arraysize (lift_times);
   _giza_macos_remember_front ();
   _giza_macos_unhide ();
-  if (SDL_GetWindowFlags (shown) & SDL_WINDOW_MINIMIZED)
+  if (is_minimized (shown))
     SDL_RestoreWindow (shown);
   SDL_RaiseWindow (shown);
   SDL_StartTextInput (shown);
@@ -589,18 +705,23 @@ end_input (giza_shown_t *window)
   choose_pointer ();
 }
 
-/* Moves the pointer to a place in a window, in pixels, where the window system allows that. SDL
- * does nothing if the window is minimized, which one that is restored still is until SDL says
- * that it is not. */
+/* Moves the pointer to a place in a window, in pixels, where the window system allows that. A
+ * window that is restored is still minimized until SDL says that it is not. */
 static int
 place_pointer (giza_shown_t *window, double x, double y)
 {
   const double density = SDL_GetWindowPixelDensity (window->display);
+  int left = 0, top = 0;
 
   drop_old_input (window, 1);
-  if (SDL_GetWindowFlags (window->display) & SDL_WINDOW_MINIMIZED)
+  if (is_minimized (window->display))
     return 1;
-  SDL_WarpMouseInWindow (window->display, (float) (x / density), (float) (y / density));
+  /* SDL_WarpMouseInWindow does nothing in a window that is minimized for SDL */
+  if ((SDL_GetWindowFlags (window->display) & SDL_WINDOW_MINIMIZED)
+      && SDL_GetWindowPosition (window->display, &left, &top))
+    SDL_WarpMouseGlobal ((float) (left + x / density), (float) (top + y / density));
+  else
+    SDL_WarpMouseInWindow (window->display, (float) (x / density), (float) (y / density));
   return 0;
 }
 
@@ -633,7 +754,7 @@ act_in_window (giza_shown_t *window, const giza_screen_event_t *what)
 {
   static char text[sizeof (what->text)];        /* until SDL is done with the event */
   const Uint64 long_ago = 1;                    /* window systems can have another clock */
-  const SDL_WindowID shown = SDL_GetWindowID (window->display);
+  const SDL_WindowID shown = window ? SDL_GetWindowID (window->display) : 0;
   SDL_Event event;
 
   SDL_zero (event);
@@ -685,6 +806,14 @@ act_in_window (giza_shown_t *window, const giza_screen_event_t *what)
     case GIZA_EVENT_HIDE:
       hide_all_windows ();
       break;
+    case GIZA_EVENT_FULL_SCREEN:
+      SDL_SetWindowFullscreen (window->display, true);
+      if (!what->is_queued)
+        SDL_SyncWindow (window->display);
+      break;
+    case GIZA_EVENT_REFUSE:
+      nrefused = MAX (what->code, 0);
+      break;
     }
   event.common.timestamp = long_ago;
   if (event.type != 0)
@@ -710,7 +839,8 @@ wake_up (void)
 
 static const giza_display_t display = {
   create_window, destroy_window, is_window_hidden, show_window, fit_window, measure_window,
-  paint_window, begin_input, end_input, place_pointer, leave_window, act_in_window, wake_up
+  paint_window, settle_window, begin_input, end_input, place_pointer, leave_window, act_in_window,
+  wake_up
 };
 
 /* While the user drags the edge of a window on macOS, SDL does not return from the look for events.

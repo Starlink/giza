@@ -78,6 +78,8 @@ struct giza_server {
 
   /* for the main thread */
   giza_shown_t *windows;
+  int is_dragged;                      /* the user drags the edge of a window */
+  int has_shown;                       /* the screen has had a picture */
 
   /* for the thread that has the mutex */
   pthread_mutex_t mutex;
