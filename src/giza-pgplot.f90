@@ -580,11 +580,18 @@ end function PGCURS
 ! Status: IMPLEMENTED
 !------------------------------------------------------------------------
 subroutine PGDRAW (X, Y)
- use giza, only:giza_draw
+ use, intrinsic :: iso_c_binding, only:c_float
  implicit none
  real, intent(in) :: X, Y
 
- call giza_draw(X, Y)
+ interface
+    subroutine draw_from_pen(x, y) bind(C, name="_giza_draw_from_pen")
+      import :: c_float
+      real(kind=c_float), intent(in), value :: x, y
+    end subroutine draw_from_pen
+ end interface
+
+ call draw_from_pen(X, Y)
 
 end subroutine PGDRAW
 
@@ -644,10 +651,14 @@ end subroutine PGENV
 ! Status: IMPLEMENTED
 !------------------------------------------------------------------------
 subroutine PGERAS
- use giza, only:giza_draw_background
  implicit none
 
- call giza_draw_background()
+ interface
+    subroutine erase_page() bind(C, name="_giza_erase_page")
+    end subroutine erase_page
+ end interface
+
+ call erase_page()
 
 end subroutine PGERAS
 
@@ -1576,11 +1587,18 @@ end subroutine PGQNDT
 ! Status: IMPLEMENTED
 !------------------------------------------------------------------------
 subroutine PGQPOS (X, Y)
- use giza, only:giza_get_current_point
+ use, intrinsic :: iso_c_binding, only:c_float
  implicit none
  real, intent(out) :: X, Y
 
- call giza_get_current_point(X, Y)
+ interface
+    subroutine get_pen(x, y) bind(C, name="_giza_get_pen")
+      import :: c_float
+      real(kind=c_float), intent(out) :: x, y
+    end subroutine get_pen
+ end interface
+
+ call get_pen(X, Y)
 
 end subroutine PGQPOS
 

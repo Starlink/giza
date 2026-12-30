@@ -25,6 +25,7 @@
 #include "giza-private.h"
 #include "giza-transforms-private.h"
 #include "giza-stroke-private.h"
+#include "giza-pen-private.h"
 #include "giza-window-private.h"
 #include "giza-viewport-private.h"
 #include "giza-drivers-private.h"
@@ -170,6 +171,8 @@ _giza_draw_tick_mark (double x1, double y1, double x2, double y2,
       _giza_stroke ();
       giza_set_line_cap (old_line_cap);
     }
+  /* pgtick.f: also if the tick has no length */
+  _giza_put_pen (x + tickl * tick_perp_x, y + tickl * tick_perp_y);
 
   if (label && label[0] != '\0')
     {

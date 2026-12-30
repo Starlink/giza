@@ -25,6 +25,7 @@
 #include "giza-private.h"
 #include "giza-drawing-private.h"
 #include "giza-fill-private.h"
+#include "giza-pen-private.h"
 #include "giza-stroke-private.h"
 #include "giza-arrow-style-private.h"
 #include "giza-transforms-private.h"
@@ -165,6 +166,9 @@ giza_arrow (double x1, double y1, double x2, double y2)
          _giza_stroke ();
        }
     }
+
+  /* pgarro.f: also if there is no arrow */
+  _giza_put_pen (x2, y2);
   _giza_set_trans (oldTrans);
 
   giza_flush_device ();

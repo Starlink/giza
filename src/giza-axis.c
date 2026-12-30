@@ -32,9 +32,30 @@
 #include "giza-axis-private.h"
 #include "giza-tick-private.h"
 #include "giza-pgplot-text-private.h"
+#include "giza-pen-private.h"
 #include <giza.h>
 #include <math.h>
 #include <stdio.h>
+
+/* The tick, with its number, that pgaxis.f and pgaxlg.f draw last: the one with the highest value.
+ * But the ticks between two powers of ten come after those at the powers of ten. */
+typedef struct {
+  int between;
+  double value;
+  giza_pen_t pen;  /* where it leaves the pen */
+} last_tick_t;
+
+/* Call this after each tick and after each number */
+static void
+_giza_keep_last_tick (last_tick_t *last, int between, double value, double tolerance)
+{
+  if (between < last->between
+      || (between == last->between && value < last->value - tolerance))
+    return;
+  last->between = between;
+  last->value = value;
+  last->pen = Dev[id].pen;
+}
 
 /**
  * Draw major and minor tick marks along an axis segment.
@@ -45,7 +66,8 @@ _giza_axis_draw_ticks (double x1, double y1, double x2, double y2,
                        int draw_majticks, int draw_minticks, int draw_log,
                        const double *logTab, double dmajl, double dmajr,
                        double fmin, double tick_sign, double angle,
-                       double theta_deg, double tick_perp_x, double tick_perp_y)
+                       double theta_deg, double tick_perp_x, double tick_perp_y,
+                       last_tick_t *last)
 {
   int i, i1, i2, j, jmax, major;
   double val, ratio, vtol, currentTickL_l, currentTickL_r;
@@ -81,6 +103,7 @@ _giza_axis_draw_ticks (double x1, double y1, double x2, double y2,
                                 tick_sign * currentTickL_r,
                                 0., angle, "",
                                 theta_deg, tick_perp_x, tick_perp_y);
+          _giza_keep_last_tick (last, j > 0, val, vtol);
         }
     }
 }
@@ -170,6 +193,8 @@ giza_axis (const char *opt, double x1, double y1, double x2, double y2,
   double theta_deg, tick_perp_x, tick_perp_y;
   char tmp[100];
   int i, i1, i2, j;
+  const double vtol = 1.e-10 * fabs (v2 - v1);
+  last_tick_t last = { 0, -INFINITY, Dev[id].pen };
 
   /* set x-options */
   for (i = 0; opt[i]; i++)
@@ -227,6 +252,8 @@ giza_axis (const char *opt, double x1, double y1, double x2, double y2,
       giza_set_line_cap (CAIRO_LINE_CAP_SQUARE);
       _giza_stroke ();
       giza_set_line_cap (oldCap);
+      if (x1 != x2 || y1 != y2)
+        last.pen = Dev[id].pen;
     }
 
   /* draw_invert<0 is default; >0 means option I was specified (see giza_box) */
@@ -270,7 +297,7 @@ giza_axis (const char *opt, double x1, double y1, double x2, double y2,
           _giza_axis_draw_ticks (x1, y1, x2, y2, v1, v2, intervalMin, nMinTicks,
                                  draw_majticks, draw_minticks, draw_log, logTab,
                                  dmajl, dmajr, fmin, tick_sign, angle,
-                                 theta_deg, tick_perp_x, tick_perp_y);
+                                 theta_deg, tick_perp_x, tick_perp_y, &last);
           _giza_stroke ();
         }
 
@@ -297,7 +324,7 @@ giza_axis (const char *opt, double x1, double y1, double x2, double y2,
 
               _giza_draw_tick_mark (x1, y1, x2, y2, ratio, 0., 0., disp, angle, tmp,
                                     theta_deg, tick_perp_x, tick_perp_y);
-
+              _giza_keep_last_tick (&last, 0, val, vtol);
             }
           _giza_stroke ();
         }
@@ -315,11 +342,11 @@ giza_axis (const char *opt, double x1, double y1, double x2, double y2,
                   if (val <= v2 && val >= v1)
                     {
                       ratio = (val - v1) / (v2 - v1);
-                      val = pow (10, val);
                       giza_format_number (j+1, _giza_nint (i * intervalMin), number_format, tmp, sizeof(tmp));
 
                       _giza_draw_tick_mark (x1, y1, x2, y2, ratio, 0., 0., disp, angle, tmp,
                                             theta_deg, tick_perp_x, tick_perp_y);
+                      _giza_keep_last_tick (&last, 1, val, vtol);
                     }
                 }
             }
@@ -332,6 +359,7 @@ giza_axis (const char *opt, double x1, double y1, double x2, double y2,
   giza_set_line_cap (CAIRO_LINE_CAP_SQUARE);
   _giza_stroke ();
   giza_set_line_cap (lc);
+  Dev[id].pen = last.pen;
   _giza_set_trans (oldTrans);
 
   /* end buffer if it was not on before this function call */

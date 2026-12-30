@@ -26,6 +26,7 @@
 #include "giza-private.h"
 #include "giza-drawing-private.h"
 #include "giza-line-style-private.h"
+#include "giza-pen-private.h"
 #include "giza-stroke-private.h"
 #include <giza.h>
 #include <math.h>
@@ -339,6 +340,9 @@ _giza_stroke (void)
 {
   int oldTrans = _giza_get_trans ();
   _giza_set_trans (GIZA_TRANS_IDEN);
+
+  /* as in grlin0.f, whatever part of the line is in the viewport */
+  _giza_put_pen_at_end_of_path ();
 
   /* set the line style in case there has been a change in character
      height or line width */

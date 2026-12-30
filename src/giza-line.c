@@ -26,6 +26,7 @@
 #include "giza-transforms-private.h"
 #include "giza-stroke-private.h"
 #include "giza-io-private.h"
+#include "giza-pen-private.h"
 #include <giza.h>
 
 /**
@@ -63,6 +64,7 @@ giza_line (int n, const double *xpts, const double *ypts)
     }
 
   _giza_stroke ();
+  _giza_put_pen (xpts[n - 1], ypts[n - 1]);
 
   _giza_set_trans (oldTrans);
   giza_flush_device ();
@@ -96,6 +98,7 @@ giza_line_float (int n, const float *xpts, const float *ypts)
     }
 
   _giza_stroke ();
+  _giza_put_pen (xpts[n - 1], ypts[n - 1]);
   _giza_set_trans (oldTrans);
   giza_flush_device ();
 }

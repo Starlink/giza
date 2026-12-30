@@ -28,6 +28,8 @@
 #include "giza-drivers-private.h"
 #include "giza-driver-screen-private.h"
 #include "giza-colour-private.h"
+#include "giza-pen-private.h"
+#include "giza-transforms-private.h"
 #include <giza.h>
 
 /* Paints the background, if there is a device */
@@ -82,6 +84,25 @@ giza_draw_background (void)
   /* as in pgeras.f, the user sees it at once */
   if (Dev[id].screen)
     _giza_flush_surface ();
+}
+
+/**
+ * PGERAS: giza_draw_background, which erases all panels of the page. The pen goes to the lower
+ * left corner of the current one, as pgeras.f does it with PGRECT.
+ */
+void
+_giza_erase_page (void)
+{
+  if (!_giza_check_device_ready ("PGERAS"))
+    return;
+
+  const int oldTrans = _giza_get_trans ();
+
+  giza_draw_background ();
+  _giza_set_trans (GIZA_TRANS_NORM);
+  _giza_put_pen ((Dev[id].ix - 1) * Dev[id].panelwidth / Dev[id].width,
+                 (Dev[id].ny - Dev[id].iy) * Dev[id].panelheight / Dev[id].height);
+  _giza_set_trans (oldTrans);
 }
 
 /* Whether a page has the color of the background without being painted. A window of the window

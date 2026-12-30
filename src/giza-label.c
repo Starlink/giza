@@ -23,6 +23,7 @@
  */
 
 #include "giza-private.h"
+#include "giza-device-names-private.h"
 #include <giza.h>
 
 /**
@@ -52,5 +53,10 @@ giza_label (const char *labelx, const char *labely, const char *title)
       giza_annotate("B",3.0,0.5,0.5,labelx);
       giza_annotate("L",3.0,0.5,0.5,labely);
     }
+
+  /* pglab.f draws the title first, so the pen stays at the last of the other two */
+  const giza_pen_t pen = Dev[id].pen;
   giza_annotate("T",2.0,0.5,0.5,title);
+  if (!_giza_is_blank (labelx) || !_giza_is_blank (labely))
+    Dev[id].pen = pen;
 }

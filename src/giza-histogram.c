@@ -26,6 +26,7 @@
 #include "giza-io-private.h"
 #include "giza-transforms-private.h"
 #include "giza-fill-private.h"
+#include "giza-pen-private.h"
 #include "giza-stroke-private.h"
 #include <giza.h>
 #include <stdlib.h>
@@ -149,6 +150,19 @@ giza_histogram (int n, const double *dat, double min, double max, int nbin, int 
 
   /* restore previous fill style */
   giza_set_fill(oldFill);
+
+  /* where pghist.f leaves the pen: at the first corner of the last area, at the end of the
+   * last top, or below it */
+  if (flag == 2 || flag == 3)
+    {
+      for (ibin = nbin - 1; ibin >= 0 && ninbin[ibin] == 0; ibin--)
+        ;
+      if (ibin >= 0)
+        _giza_put_pen_after_rectangle (min + ibin*bin_width, min + (ibin + 1)*bin_width,
+                                       0., ninbin[ibin]);
+    }
+  else
+    _giza_put_pen (max, (flag == 4 || flag == 5) && nbin > 0 ? ninbin[nbin - 1] : 0.);
   _giza_set_trans (oldTrans);
   giza_flush_device ();
 }

@@ -32,6 +32,7 @@
 #include "giza-io-private.h"
 #include "giza-line-style-private.h"
 #include "giza-stroke-private.h"
+#include "giza-pen-private.h"
 #include "giza-transforms-private.h"
 #include "giza-contour-trace-private.h"
 #include <giza.h>
@@ -408,6 +409,8 @@ giza_contour_fill (int sizex, int sizey, const double* data, int i1,
   _giza_set_trans (GIZA_TRANS_IDEN);
 
   int i, j;
+  double xpen = 0., ypen = 0.;
+  int filled = 0;
   for (j = j1; j < j2; j++)
     {
       for (i = i1; i < i2; i++)
@@ -433,10 +436,13 @@ giza_contour_fill (int sizex, int sizey, const double* data, int i1,
            */
           double px[16], py[16];
           int np = 0;
+          int nbefore = 0;  /* points before those of the last edge */
 
           int e;
           for (e = 0; e < 4; e++)
             {
+              if (e == 3)
+                nbefore = np;
               int e2 = (e + 1) % 4;
               double va = d[e], vb = d[e2];
               int a_in = (va >= c1 && va <= c2);
@@ -494,11 +500,19 @@ giza_contour_fill (int sizex, int sizey, const double* data, int i1,
                 cairo_line_to(Dev[id].context, tx, ty);
               }
               cairo_close_path(Dev[id].context);
+
+              /* pgconf.f starts from the top left corner */
+              xpen = px[nbefore % np];
+              ypen = py[nbefore % np];
+              cairo_matrix_transform_point(&mat, &xpen, &ypen);
+              filled = 1;
             }
         }
     }
 
   _giza_fill_solid_polygon ();
+  if (filled)
+    _giza_put_pen (xpen, ypen);
 
   _giza_set_trans (oldTrans);
   if (!oldBuf) giza_end_buffer ();
@@ -765,6 +779,12 @@ giza_contour_labelled (int sizex, int sizey, const double* data, int i1,
                       labels[i].angle, 0.5, label);
         }
       _giza_set_trans(GIZA_TRANS_IDEN);
+
+      /* pgcl.f: the pen follows the line, whether it is drawn there or has a label */
+      double xpen, ypen;
+      _giza_trace_get_point (trace, closed ? 0 : npoints - 1, &xpen, &ypen);
+      cairo_matrix_transform_point (&mat, &xpen, &ypen);
+      _giza_put_pen (xpen, ypen);
       free (labels);
     }
 

@@ -30,6 +30,7 @@
 #include "giza-stroke-private.h"
 #include "giza-viewport-private.h"
 #include "giza-io-private.h"
+#include "giza-pen-private.h"
 #include <giza.h>
 #include <math.h>
 
@@ -108,6 +109,7 @@ giza_points (int n, const double* x, const double* y, int symbol)
 
   int oldTrans,oldLineStyle,oldLineCap;
   double oldLineWidth,oldCh;
+  const giza_pen_t oldPen = Dev[id].pen;
 
   /* initialise symbol drawing */
   _giza_start_draw_symbols (&oldTrans,&oldLineStyle,&oldLineCap,&oldLineWidth,&oldCh);
@@ -135,6 +137,7 @@ giza_points (int n, const double* x, const double* y, int symbol)
   _giza_end_draw_symbols (oldTrans,oldLineStyle,oldLineCap,oldLineWidth,oldCh);
   if (_giza_symbol_has_lines (symbol))
     _giza_restart_dashes ();
+  _giza_put_pen_after_symbols (oldPen, x[n - 1], y[n - 1], symbol);
 }
 
 /**
@@ -153,6 +156,7 @@ giza_points_float (int n, const float* x, const float* y, int symbol)
 
   int oldTrans,oldLineStyle,oldLineCap;
   double oldLineWidth,oldCh;
+  const giza_pen_t oldPen = Dev[id].pen;
 
   /* initialise symbol drawing */
   _giza_start_draw_symbols (&oldTrans,&oldLineStyle,&oldLineCap,&oldLineWidth,&oldCh);
@@ -184,6 +188,7 @@ giza_points_float (int n, const float* x, const float* y, int symbol)
   _giza_end_draw_symbols (oldTrans,oldLineStyle,oldLineCap,oldLineWidth,oldCh);
   if (_giza_symbol_has_lines (symbol))
     _giza_restart_dashes ();
+  _giza_put_pen_after_symbols (oldPen, x[n - 1], y[n - 1], symbol);
 }
 
 /**
@@ -225,13 +230,12 @@ giza_single_point_float (float x, float y, int symbol)
 
 /**
  * Whether grmker.f draws a symbol with lines, for which it changes the line style and
- * sets it again. psdriv.f draws the first 32 by itself, and pndriv.c none. The first two
- * negative ones are dots.
+ * sets it again. The first two negative ones are dots.
  */
 static int
 _giza_symbol_has_lines (int symbol)
 {
-  return symbol < -2 || symbol > 31 || (symbol >= 0 && Dev[id].page.raster);
+  return symbol != -1 && symbol != -2 && !_giza_is_symbol_of_driver (symbol);
 }
 
 /**

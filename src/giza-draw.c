@@ -26,6 +26,7 @@
 #include "giza-transforms-private.h"
 #include "giza-stroke-private.h"
 #include "giza-io-private.h"
+#include "giza-pen-private.h"
 #include <giza.h>
 
 /**
@@ -49,6 +50,7 @@ giza_draw (double xpt, double ypt)
   cairo_line_to (Dev[id].context, xpt, ypt);
   _giza_stroke ();
   cairo_move_to (Dev[id].context, xpt, ypt);
+  _giza_put_pen (xpt, ypt);
 
   giza_flush_device ();
   _giza_set_trans (oldTrans);

@@ -23,6 +23,7 @@
  */
 
 #include "giza-private.h"
+#include "giza-device-names-private.h"
 #include "giza-drawing-private.h"
 #include "giza-line-style-private.h"
 #include "giza-text-private.h"
@@ -31,10 +32,30 @@
 #include "giza-text-background-private.h"
 #include "giza-transforms-private.h"
 #include "giza-stroke-private.h"
+#include "giza-pen-private.h"
 #include "giza-drivers-private.h"
 #include <giza.h>
 #include <math.h>
 #include <stdlib.h>
+
+/**
+ * Puts the pen where grtext.f leaves it: at the end of the text on its baseline, whether that is
+ * where a superscript or subscript ends or not. The text starts at a point in the units of the
+ * device and has been drawn, and its end is the current point.
+ */
+static void
+_giza_put_pen_after_text (double xstart, double ystart)
+{
+  const double cosangle = cos (Dev[id].fontAngle), sinangle = sin (Dev[id].fontAngle);
+  const int oldTrans = _giza_get_trans ();
+  double x, y, length;
+
+  _giza_set_trans (GIZA_TRANS_IDEN);
+  cairo_get_current_point (Dev[id].context, &x, &y);
+  length = (x - xstart) * cosangle + (y - ystart) * sinangle;
+  _giza_put_pen (xstart + length * cosangle, ystart + length * sinangle);
+  _giza_set_trans (oldTrans);
+}
 
 /**
  * Text: giza_ptext
@@ -68,6 +89,9 @@ giza_ptext (double x, double y, double angle, double just, const char *text)
   double ch;
   giza_get_character_height (&ch);
 
+  /* blank text leaves the pen where it is */
+  giza_pen_t pen = Dev[id].pen;
+
   giza_box_t clip;
   _giza_save_context (&clip);
 
@@ -99,6 +123,7 @@ giza_ptext (double x, double y, double angle, double just, const char *text)
   /* change the current trans to world coords */
   _giza_set_trans (GIZA_TRANS_WORLD);
   cairo_move_to (Dev[id].context, xstart, ystart);
+  cairo_user_to_device (Dev[id].context, &xstart, &ystart);
 
   /* Set the rotation matrix */
   double theta = -angle * GIZA_DEG_TO_RAD;
@@ -111,6 +136,11 @@ giza_ptext (double x, double y, double angle, double just, const char *text)
   /* negative sizes mean that the text is to be drawn, not measured */
   double draw_width = -1., draw_height = -1.;
   _giza_parse_string (text, &draw_width, &draw_height, _giza_action_print);
+  if (!_giza_is_blank (text))
+    {
+      _giza_put_pen_after_text (xstart, ystart);
+      pen = Dev[id].pen;
+    }
 
   _giza_restore_context (&clip);
 
@@ -118,6 +148,7 @@ giza_ptext (double x, double y, double angle, double just, const char *text)
   _giza_restore_font (&font);
 
   _giza_stroke ();
+  Dev[id].pen = pen;
 
   giza_flush_device ();
 

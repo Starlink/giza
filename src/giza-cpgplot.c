@@ -35,6 +35,7 @@
 #include "giza-colour-private.h"
 #include "giza-io-private.h" /* for _giza_error() */
 #include "giza-line-style-private.h"
+#include "giza-pen-private.h"
 #include "giza-set-font-private.h"
 #include "giza-subpanel-private.h"
 #include "giza-driver-xw-private.h"
@@ -432,7 +433,7 @@ int cpgcurs(float *x, float *y, char *ch_scalar)
  ***************************************************************/
 void cpgdraw(float x, float y)
 {
-   giza_draw_float(x, y);
+   _giza_draw_from_pen(x, y);
 }
 
 /***************************************************************
@@ -469,7 +470,7 @@ void cpgenv(float xmin, float xmax, float ymin, float ymax, \
  ***************************************************************/
 void cpgeras(void)
 {
-  giza_draw_background();
+  _giza_erase_page();
 }
 
 /***************************************************************
@@ -1117,7 +1118,7 @@ void cpgqndt(int *n)
  ***************************************************************/
 void cpgqpos(float *x, float *y)
 {
-  giza_get_current_point_float(x, y);
+  _giza_get_pen(x, y);
 }
 
 /***************************************************************

@@ -75,6 +75,7 @@ giza_error_bars (int dir, int n, const double *xpts, const double *ypts, const d
   _giza_set_trans (GIZA_TRANS_WORLD);
 
   int sign, vert;
+  giza_pen_t pen;
 
   switch (dir)
     {
@@ -96,11 +97,15 @@ giza_error_bars (int dir, int n, const double *xpts, const double *ypts, const d
       break;
     case 5:
       giza_error_bars (1, n, xpts, ypts, error, term);
+      pen = Dev[id].pen;
       giza_error_bars (3, n, xpts, ypts, error, term);
+      Dev[id].pen = pen;  /* pgerrb.f ends at the upper end */
       return;
     case 6:
       giza_error_bars (2, n, xpts, ypts, error, term);
+      pen = Dev[id].pen;
       giza_error_bars (4, n, xpts, ypts, error, term);
+      Dev[id].pen = pen;
       return;
     case 7:
     case 8:
@@ -215,6 +220,7 @@ giza_error_bars_float (int dir, int n, const float *xpts, const float *ypts, con
   _giza_set_trans (GIZA_TRANS_WORLD);
 
   int sign, vert;
+  giza_pen_t pen;
 
   switch (dir)
     {
@@ -236,11 +242,15 @@ giza_error_bars_float (int dir, int n, const float *xpts, const float *ypts, con
       break;
     case 5:
       giza_error_bars_float (1, n, xpts, ypts, error, term);
+      pen = Dev[id].pen;
       giza_error_bars_float (3, n, xpts, ypts, error, term);
+      Dev[id].pen = pen;  /* pgerrb.f ends at the upper end */
       return;
     case 6:
       giza_error_bars_float (2, n, xpts, ypts, error, term);
+      pen = Dev[id].pen;
       giza_error_bars_float (4, n, xpts, ypts, error, term);
+      Dev[id].pen = pen;
       return;
     case 7:
     case 8:

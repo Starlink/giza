@@ -25,6 +25,7 @@
 #include "giza-private.h"
 #include "giza-transforms-private.h"
 #include "giza-fill-private.h"
+#include "giza-pen-private.h"
 #include <giza.h>
 #include <math.h>
 
@@ -49,6 +50,7 @@ giza_circle (double x, double y, double r)
   cairo_arc (Dev[id].context, x, y, r, 0., 2 * M_PI);
 
   _giza_fill_polygon ();
+  _giza_put_pen_after_circle (x, y, r);
 
   _giza_set_trans (oldTrans);
 

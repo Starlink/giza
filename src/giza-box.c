@@ -32,6 +32,7 @@
 #include "giza-axis-private.h"
 #include "giza-tick-private.h"
 #include "giza-pgplot-text-private.h"
+#include "giza-pen-private.h"
 #include "giza.h"
 #include <float.h>
 #include <limits.h>
@@ -153,6 +154,66 @@ _giza_get_multiples (const box_axis_t *axis, double interval, int *i1, int *i2)
 }
 
 /**
+ * Finds the last tick or grid line of an axis in the order of pgbox.f, which goes from the left
+ * or lower edge of the frame to the other one. On a logarithmic axis it takes the powers of ten
+ * one by one, with the ticks between two of them always from 2 to 9. So if the axis is reversed
+ * the last tick is not the one next to the edge.
+ *
+ * Input:
+ *  -interval :- the distance between two ticks, or between two powers of ten
+ *  -nsub     :- every how many intervals there is a major tick
+ *  -logTab   :- the logarithms of 1 to 9, or NULL if there are no ticks at them
+ *
+ * Output:
+ *  -major    :- whether it is a major tick
+ *  -value    :- its place on the axis
+ *
+ * Returns 0 if there is none.
+ */
+static int
+_giza_find_last_tick (const box_axis_t *axis, int reversed, double interval, int nsub,
+                      const double *logTab, int *major, double *value)
+{
+  int i1, i2, j;
+  long long k;
+
+  _giza_get_multiples (axis, interval, &i1, &i2);
+  for (k = 0; k <= (long long) i2 - i1 + 1; k++)
+    for (j = logTab ? 8 : 0; j >= 0; j--)
+      {
+        const long long i = reversed ? i1 - 1 + k + (j == 0) : i2 - k;
+
+        *value = (i + (logTab ? logTab[j] : 0.)) * interval;
+        if (_giza_tick_is_on_axis (axis, value))
+          {
+            *major = j == 0 && i % nsub == 0;
+            return 1;
+          }
+      }
+  return 0;
+}
+
+/**
+ * Keeps the pen of the last number in the order of pgbox.f, which is the order in which they are
+ * drawn if the axis is not reversed. If it is, that is the first one, or the last one of those
+ * after the first power of ten.
+ *
+ * Input:
+ *  -i    :- the multiple of the interval, or the power of ten, of the number just drawn
+ *
+ * Input and output:
+ *  -last :- that of the number whose pen is kept, and INT_MIN if there is none
+ */
+static void
+_giza_keep_pen_of_label (giza_pen_t *pen, int reversed, int i, int *last)
+{
+  if (reversed && *last != INT_MIN && *last != i)
+    return;
+  *pen = Dev[id].pen;
+  *last = i;
+}
+
+/**
  * Drawing: giza_box
  *
  * Synopsis: Annotates the viewport with labelled axis/frame
@@ -234,6 +295,11 @@ giza_box (const char *xopt, double xtick, int nxsub,
   double xtick_x_ax, xtick_y_ax, ytick_x_ax, ytick_y_ax;
   int xedge_bottom, xedge_top, yedge_left, yedge_right, xedge_axis, yedge_axis;
   int xnumber_format = Dev[id].number_format, ynumber_format = Dev[id].number_format;
+  /* where pgbox.f leaves the pen. It draws the frame first, so that it only matters if there
+   * is nothing else. */
+  giza_pen_t pen = Dev[id].pen;
+  const giza_pen_t oldPen = pen;
+  int last_label, only_frame = 1;
   /* get a normalized local copy of Dev[id].Win into Win such that xmin <= xmax AND ymin <= ymax
    * otherwise axes with negative increment to the right won't display ANY tickmarks */
   giza_window_t *pWin = &Dev[id].Win, Win = *pWin;
@@ -550,7 +616,28 @@ giza_box (const char *xopt, double xtick, int nxsub,
       _giza_stroke ();
     }
 
+  /* where the last grid line ends, or the last tick at the top, on the axis or at the bottom */
+  if (xdraw_grid
+      && _giza_find_last_tick (&xaxis, win_x_left > win_x_right, xintervalMaj, 1, NULL, &major, &xval))
+    {
+      _giza_put_pen (xval, win_y_top);
+      only_frame = 0;
+    }
+  if ((xdraw_majticks || xdraw_minticks) && (xdraw_axis || xdraw_bottom || xdraw_top)
+      && _giza_find_last_tick (&xaxis, win_x_left > win_x_right, xintervalMin, nMinTicksx,
+                               xdraw_log && xdraw_minticks ? logTab : NULL, &major, &xval))
+    {
+      currentTickL = xdraw_majticks && major ? majTickL : subTickL;
+      if (xdraw_invert > 0)
+        currentTickL = -currentTickL;
+      _giza_put_pen (xval, xdraw_top ? win_y_top
+                     : xdraw_axis ? currentTickL : win_y_bottom + currentTickL);
+      only_frame = 0;
+    }
+  pen = Dev[id].pen;
+
   /* X labels */
+  last_label = INT_MIN;
   if (xdraw_labels)
     {
       _giza_get_multiples (&xaxis, xintervalMaj, &i1, &i2);
@@ -575,6 +662,8 @@ giza_box (const char *xopt, double xtick, int nxsub,
             giza_annotate ("T", disp_top, xratio, 0.5, tmp);
           else
             giza_annotate ("B", disp_bottom, xratio, 0.5, tmp);
+          _giza_keep_pen_of_label (&pen, win_x_left > win_x_right, i, &last_label);
+          only_frame = 0;
        }
       _giza_stroke ();
     }
@@ -583,6 +672,7 @@ giza_box (const char *xopt, double xtick, int nxsub,
   if (xdraw_labels && xdraw_log && (Win.xmax - Win.xmin < 2.)
       && (xdraw_minticks || !_giza_text_is_pgplot ()))
     {
+      last_label = INT_MIN;
       _giza_get_multiples (&xaxis, xintervalMin, &i1, &i2);
       for (i = i1; i <= i2; i++)
        {
@@ -598,10 +688,14 @@ giza_box (const char *xopt, double xtick, int nxsub,
                     giza_annotate ("T", disp_top, xratio, 0.5, tmp);
                   else
                     giza_annotate ("B", disp_bottom, xratio, 0.5, tmp);
+                  _giza_keep_pen_of_label (&pen, win_x_left > win_x_right, i, &last_label);
+                  only_frame = 0;
               }
            }
        }
     }
+
+  Dev[id].pen = pen;
 
   /* set major tick length in pixels */
   majTickL = _giza_major_tick_length ();
@@ -698,9 +792,31 @@ giza_box (const char *xopt, double xtick, int nxsub,
             }
         }
       _giza_stroke ();
+      Dev[id].pen = pen;
     }
 
+  /* as above, at the right, on the axis or at the left */
+  if (ydraw_grid
+      && _giza_find_last_tick (&yaxis, win_y_bottom > win_y_top, yintervalMaj, 1, NULL, &major, &yval))
+    {
+      _giza_put_pen (win_x_right, yval);
+      only_frame = 0;
+    }
+  if ((ydraw_majticks || ydraw_minticks) && (ydraw_axis || ydraw_left || ydraw_right)
+      && _giza_find_last_tick (&yaxis, win_y_bottom > win_y_top, yintervalMin, nMinTicksy,
+                               ydraw_log && ydraw_minticks ? logTab : NULL, &major, &yval))
+    {
+      currentTickL = ydraw_majticks && major ? majTickL : subTickL;
+      if (ydraw_invert > 0)
+        currentTickL = -currentTickL;
+      _giza_put_pen (ydraw_right ? win_x_right
+                     : ydraw_axis ? currentTickL : win_x_left + currentTickL, yval);
+      only_frame = 0;
+    }
+  pen = Dev[id].pen;
+
   /* Label Y */
+  last_label = INT_MIN;
   if (ydraw_labels)
     {
       _giza_get_multiples (&yaxis, yintervalMaj, &i1, &i2);
@@ -735,6 +851,8 @@ giza_box (const char *xopt, double xtick, int nxsub,
               else
                 giza_annotate ("L", disp_left, yratio, 0.5, tmp);
             }
+          _giza_keep_pen_of_label (&pen, win_y_bottom > win_y_top, i, &last_label);
+          only_frame = 0;
        }
     }
 
@@ -742,6 +860,7 @@ giza_box (const char *xopt, double xtick, int nxsub,
   if (ydraw_labels && ydraw_log && (Win.ymax - Win.ymin < 2.)
       && (ydraw_minticks || !_giza_text_is_pgplot ()))
     {
+      last_label = INT_MIN;
       _giza_get_multiples (&yaxis, yintervalMin, &i1, &i2);
       for (i = i1; i <= i2; i++)
        {
@@ -767,6 +886,8 @@ giza_box (const char *xopt, double xtick, int nxsub,
                       else
                         giza_annotate ("L", disp_left, yratio, 0.5, tmp);
                     }
+                  _giza_keep_pen_of_label (&pen, win_y_bottom > win_y_top, i, &last_label);
+                  only_frame = 0;
               }
            }
        }
@@ -820,6 +941,21 @@ giza_box (const char *xopt, double xtick, int nxsub,
   giza_set_line_cap (CAIRO_LINE_CAP_SQUARE);
   _giza_stroke ();
   giza_set_line_cap (lc);
+
+  /* the lines of the frame, in the reverse of their order */
+  Dev[id].pen = only_frame ? oldPen : pen;
+  if (only_frame && ydraw_axis)
+    _giza_put_pen (0., win_y_top);
+  else if (only_frame && xdraw_axis)
+    _giza_put_pen (win_x_right, 0.);
+  else if (only_frame && ydraw_left)
+    _giza_put_pen (win_x_left, win_y_bottom);
+  else if (only_frame && xdraw_top)
+    _giza_put_pen (win_x_left, win_y_top);
+  else if (only_frame && ydraw_right)
+    _giza_put_pen (win_x_right, win_y_top);
+  else if (only_frame && xdraw_bottom)
+    _giza_put_pen (win_x_right, win_y_bottom);
   _giza_set_trans (oldTrans);
 
   /* end buffer if it was not on before this function call */

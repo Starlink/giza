@@ -118,6 +118,13 @@ typedef struct {
   double x1, y1, x2, y2;
 } giza_box_t;
 
+/* The pen of PGPLOT's interface: a point in the units of the device, and where the lower left
+ * corner of the page was when it was put there */
+typedef struct {
+  double x, y;
+  double left, bottom;
+} giza_pen_t;
+
 /* Store variables relating to the current device */
 typedef struct
 {
@@ -174,6 +181,7 @@ typedef struct
    * it. That can be more than its length if the line has become thinner. */
   int dash;
   double dash_offset;
+  giza_pen_t pen;     /* giza-pen-private.h */
   double ch;
   int ci;
   struct giza_colours *colours; /* giza-colour-private.h; NULL if not open */
@@ -244,6 +252,7 @@ void _giza_set_pgplot_line_width (int lw);
 void _giza_set_fortran_line_width (int lw);
 void _giza_get_fortran_line_width (int *lw);
 void _giza_draw_bin_tops (int n, const float *x, const float *dat, int centre); /* PGBIN */
+void _giza_erase_page (void); /* PGERAS */
 int _giza_is_in_array (int sizex, int sizey, int i2, int j2); /* PGIMAG and PGGRAY */
 void _giza_set_pgplot_environment (float xmin, float xmax, float ymin, float ymax,
                                    int just, int axis); /* PGENV */

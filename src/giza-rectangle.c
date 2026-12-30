@@ -25,6 +25,7 @@
 #include "giza-private.h"
 #include "giza-transforms-private.h"
 #include "giza-fill-private.h"
+#include "giza-pen-private.h"
 #include <giza.h>
 #include <math.h>
 
@@ -59,6 +60,7 @@ giza_rectangle (double x1, double x2, double y1, double y2)
   cairo_line_to (Dev[id].context, x1, y1);
 
   _giza_fill ();
+  _giza_put_pen_after_rectangle (x1, x2, y1, y2);
 
   _giza_set_trans (oldTrans);
 
