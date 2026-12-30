@@ -88,6 +88,82 @@ _giza_init_fill (void)
 }
 
 /**
+ * Adds a family of parallel lines to the current path, which cross all of a rectangle in the
+ * units of the device.
+ *
+ * As in pghtch.f they are counted from a line through the zero of the world coordinates,
+ * moved to its left by the phase, so that the lines of shapes next to each other meet.
+ */
+static void
+_giza_add_hatching (double x1, double y1, double x2, double y2, double angle, double spacing)
+{
+  const double xcorner[] = { x1, x2, x1, x2 }, ycorner[] = { y1, y1, y2, y2 };
+  const double dx = cos (angle * GIZA_DEG_TO_RAD), dy = -sin (angle * GIZA_DEG_TO_RAD);
+  double xzero = 0., yzero = 0.;
+  double left = HUGE_VAL, right = -HUGE_VAL; /* in distances between lines */
+  double start = HUGE_VAL, end = -HUGE_VAL;  /* along the lines */
+  int i, nlines;
+
+  _giza_set_trans (GIZA_TRANS_WORLD);
+  cairo_user_to_device (Dev[id].context, &xzero, &yzero);
+  _giza_set_trans (GIZA_TRANS_IDEN);
+
+  for (i = 0; i < 4; i++)
+    {
+      const double x = xcorner[i] - xzero, y = ycorner[i] - yzero;
+      const double n = (x * dy - y * dx) / spacing - Dev[id].hatch_phase;
+
+      left = fmin (left, n);
+      right = fmax (right, n);
+      start = fmin (start, x * dx + y * dy);
+      end = fmax (end, x * dx + y * dy);
+    }
+
+  left = ceil (left);
+  nlines = (int) (floor (right) - left) + 1;
+  for (i = 0; i < nlines; i++)
+    {
+      const double distance = (left + i + Dev[id].hatch_phase) * spacing;
+      const double x = xzero + distance * dy, y = yzero - distance * dx;
+
+      cairo_move_to (Dev[id].context, x + start * dx, y + start * dy);
+      cairo_line_to (Dev[id].context, x + end * dx, y + end * dy);
+    }
+}
+
+/**
+ * Hatches the current path in the current color. What is between the lines is not drawn,
+ * and a negative distance between them gives none, as in pghtch.f.
+ */
+static void
+_giza_hatch (double spacing, double line_width)
+{
+  double x1, y1, x2, y2;
+  cairo_path_t *outline;
+
+  if (spacing <= 0.)
+    {
+      cairo_new_path (Dev[id].context);
+      return;
+    }
+
+  cairo_save (Dev[id].context);
+  /* the lines go across the fill area, and are only drawn inside of it */
+  outline = cairo_copy_path (Dev[id].context);
+  _giza_clip_limits_inside_path (&x1, &y1, &x2, &y2);
+  cairo_new_path (Dev[id].context);
+  _giza_add_hatching (x1, y1, x2, y2, Dev[id].hatch_angle, spacing);
+  if (Dev[id].fs == GIZA_FILL_CROSSHATCH)
+    _giza_add_hatching (x1, y1, x2, y2, Dev[id].hatch_angle + 90., spacing);
+
+  _giza_set_source (Dev[id].ci);
+  cairo_set_line_width (Dev[id].context, line_width);
+  _giza_ink_stroke_inside (outline);
+  cairo_path_destroy (outline);
+  cairo_restore (Dev[id].context);
+}
+
+/**
  * Fills the currently drawn path.
  */
 void
@@ -99,14 +175,8 @@ _giza_fill (void)
   int oldTrans = _giza_get_trans ();
   _giza_set_trans (GIZA_TRANS_IDEN);
 
-  int ci;
   double hatch_size;
   double lw;
-  double xoffset,dx,dy,dr;
-  double pi = 3.1415926536;
-  double xmin,xmax,ymin,ymax,x0,y0,x,y,angle;
-  cairo_path_t *outline;
-  int i, nlines;
 
   switch (Dev[id].fs)
     {
@@ -128,74 +198,11 @@ _giza_fill (void)
       else
         {
           hatch_size = (int) (8.*Dev[id].hatch_spacing);
+          if (hatch_size < 1. && Dev[id].hatch_spacing > 0.)
+            hatch_size = 1.;
           lw = 1.5;
         }
-      if (hatch_size <= 0)
-        {
-          _giza_error("giza_fill","hatch spacing <= 0, ignoring fill attributes");
-          return;
-        }
-      angle = -pi*Dev[id].hatch_angle/180.;
-      cairo_save(Dev[id].context);
-      /* the lines go across the fill area, and are only drawn inside of it */
-      outline = cairo_copy_path(Dev[id].context);
-      _giza_clip_limits_inside_path(&xmin,&ymin,&xmax,&ymax);
-      dx = xmax - xmin;
-      dy = ymax - ymin;
-      /* set geometry of box */
-      x0 = 0.5*(xmin + xmax);
-      y0 = 0.5*(ymin + ymax);
-      dr = sqrt(dx*dx + dy*dy);
-      xmin = x0 - 0.5*dr;
-      xmax = x0 + 0.5*dr;
-      ymin = y0 - 0.5*dr;
-      ymax = y0 + 0.5*dr;
-
-      cairo_identity_matrix(Dev[id].context);
-      /* what is between the lines is not drawn */
-      cairo_new_path(Dev[id].context);
-
-      /* draw lines making the pattern with current colour index */
-      giza_get_colour_index(&ci);
-      _giza_set_source(ci);
-      cairo_set_line_width(Dev[id].context, lw);
-
-      xoffset = hatch_size*Dev[id].hatch_phase;
-      nlines = (int) ((xmax - xmin)/hatch_size) + 1;
-      if (Dev[id].fs == GIZA_FILL_CROSSHATCH)
-        {
-          /* draw vertical or / lines */
-         for (i = 0; i <= nlines; i++)
-            {
-             x = xmin + (i-1)*hatch_size + xoffset;
-             y = ymin;
-             _giza_rotate_pos(&x,&y,angle,x0,y0);
-             cairo_move_to(Dev[id].context, x, y);
-
-             x = xmin + (i-1)*hatch_size + xoffset;
-             y = ymax;
-             _giza_rotate_pos(&x,&y,angle,x0,y0);
-             cairo_line_to(Dev[id].context, x, y);
-            }
-        }
-
-       /* draw horizontal or \ lines */
-      for (i = 0; i <= nlines; i++)
-        {
-          x = xmin + xoffset;
-          y = ymin + (i-1)*hatch_size;
-          _giza_rotate_pos(&x,&y,angle,x0,y0);
-          cairo_move_to(Dev[id].context, x, y);
-
-          x = xmax + xoffset;
-          y = ymin + (i-1)*hatch_size;
-          _giza_rotate_pos(&x,&y,angle,x0,y0);
-          cairo_line_to(Dev[id].context, x, y);
-        }
-
-      _giza_ink_stroke_inside(outline);
-      cairo_path_destroy(outline);
-      cairo_restore(Dev[id].context);
+      _giza_hatch (hatch_size, lw);
       break;
     case GIZA_FILL_SOLID:
       _giza_ink_fill (0);
@@ -244,19 +251,6 @@ _giza_fill_polygon (void)
     _giza_fill ();
 }
 
-void
-_giza_rotate_pos (double *x, double *y, double angle, double x0, double y0)
-{
-   double xnew,ynew;
-   double cosangle = cos(angle);
-   double sinangle = sin(angle);
-   xnew = (*x - x0)*cosangle - (*y - y0)*sinangle;
-   ynew = (*x - x0)*sinangle + (*y - y0)*cosangle;
-   *x = xnew + x0;
-   *y = ynew + y0;
-}
-
-
 /**
  * Settings: giza_set_hatching_style
  *
@@ -265,8 +259,9 @@ _giza_rotate_pos (double *x, double *y, double angle, double x0, double y0)
  * Input:
  *  -angle   :- the angle of the hatching pattern with respect to the horizontal
  *  -spacing :- the line spacing, in units of the default (1.0)
- *  -phase   :- a number between 0.0 and 1.0 specifying the offset
- *              along the horizontal axis to start the hatching lines
+ *  -phase   :- a number between 0.0 and 1.0: how far the lines are moved to their left,
+ *              as a fraction of the line spacing. With a phase of 0 one of them goes
+ *              through the zero of the world coordinates.
  *
  * See Also: giza_fill, giza_get_hatching_style
  */
@@ -310,8 +305,8 @@ giza_set_hatching_style_float (float angle, float spacing, float phase)
  * Output:
  *  -angle   :- the angle of the hatching pattern with respect to the horizontal
  *  -spacing :- the line spacing, in units of the default (1.0)
- *  -phase   :- a number between 0.0 and 1.0 specifying the offset
- *              along the horizontal axis to start the hatching lines
+ *  -phase   :- how far the lines are moved to their left, as a fraction of the line
+ *              spacing
  *
  * See Also: giza_fill, giza_set_hatching_style
  */
