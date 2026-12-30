@@ -152,11 +152,14 @@ giza_arrow (double x1, double y1, double x2, double y2)
          cairo_line_to (Dev[id].context, xpts[0], ypts[0]);
 
          /* fill it in! */
+         int oldFill;
          double oldMiter = cairo_get_miter_limit (Dev[id].context);
          cairo_set_miter_limit (Dev[id].context, 0.);
-         giza_set_fill (Arrow.fs);
          _giza_ink_stroke (1);
+         giza_get_fill (&oldFill);
+         giza_set_fill (Arrow.fs);
          _giza_fill_polygon ();
+         giza_set_fill (oldFill);
          cairo_set_miter_limit (Dev[id].context, oldMiter);
 
          /* draw the tail */
