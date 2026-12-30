@@ -659,7 +659,8 @@ void _giza_tbx4(int doday, char const* suptyp, char axis, int convtl, int first,
 
     double       time, coord, fjust, rval, disp;
     int          is, sd, nt, izero, ipos, ineg, it, i, j, k, sprec, jst[2], jend[2], tlen, last;
-    int          ival[3], ivalo[3], ivalz[3], ivalf[3], ivall[3], npass, inc;
+    int          ival[3], ivalo[3], ivalf[3], ivall[3], npass, inc;
+    int          ivalz[3] = {0, 0, 0};  /* the fields of the zero tick */
     int          writ[4];
     char         signf, text[80];
     char const*  axloc = NULL;

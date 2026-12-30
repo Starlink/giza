@@ -745,12 +745,19 @@ times_are_right (const time_axis_t *axis, int vertical, int upright)
 static void
 check_times (void)
 {
+  /* a field is written if it is not that of the label before it */
+  static const number_t from_zero[] = {
+    { 0., "00\\uh\\d00\\um\\d" }, { 1200., "20\\um\\d" }, { 2400., "40\\um\\d" },
+    { 3600., "01\\uh\\d00\\um\\d" }, { 4800., "20\\um\\d" }, { 6000., "40\\um\\d" },
+    { 7200., "02\\uh\\d00\\um\\d" }, { 0., NULL }
+  };
   static const number_t around_zero[] = {
     { 3600., "01\\uh\\d00\\um\\d" }, { 2400., "40\\um\\d" }, { 1200., "20\\um\\d" },
     { 0., "-00\\uh\\d00\\um\\d" }, { -1200., "20\\um\\d" }, { -2400., "40\\um\\d" },
     { -3600., "-01\\uh\\d00\\um\\d" }, { 0., NULL }
   };
   static const time_axis_t axes[] = {
+    { "YH", 0., 7200., 0., from_zero, "00\\um\\d", 0. },
     { "YH", 3600., -3600., 0., around_zero, "00\\um\\d", 0. },
   };
   int style, i, direction;
