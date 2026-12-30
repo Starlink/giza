@@ -30,6 +30,7 @@
 #include "giza-private.h"
 #include "giza-colour-private.h"
 #include "giza-drawing-private.h"
+#include "giza-output-file-private.h"
 #include "giza-set-font-private.h"
 #include "giza-stroke-private.h"
 #include <giza.h>
@@ -902,6 +903,14 @@ _giza_new_image (cairo_surface_t *pixels, uint16_t *indices)
   return image;
 }
 
+/* Whether each pixel of an image stays an area in one color, as with PGIMAG, and is not
+ * blended with its neighbors. The fast filter of cairo is the nearest one. */
+static int
+_giza_filter_is_sharp (cairo_filter_t filter)
+{
+  return filter == CAIRO_FILTER_NEAREST || filter == CAIRO_FILTER_FAST;
+}
+
 /* Paints an image with cairo, one unit to a pixel of it */
 static void
 _giza_paint_image (cairo_t *context, cairo_surface_t *image, cairo_extend_t extend,
@@ -976,6 +985,8 @@ _giza_ink_image (cairo_surface_t *image, uint16_t *indices, cairo_extend_t exten
     }
 
   free (indices);
+  if (_giza_filter_is_sharp (filter))
+    _giza_keep_images_sharp ();
   if (_giza_background_is_clear ())
     cairo_set_operator (context, see_through ? CAIRO_OPERATOR_OVER : CAIRO_OPERATOR_SOURCE);
 
@@ -1362,6 +1373,21 @@ _giza_replay_step (cairo_t *context, const giza_step_t *step, int on_image)
       cairo_paint (context);
       break;
     }
+}
+
+/**
+ * Whether an image in a list is sharp
+ */
+int
+_giza_has_sharp_image (const giza_drawing_t *drawing)
+{
+  int i;
+
+  for (i = 0; i < drawing->nsteps; i++)
+    if (drawing->steps[i].kind == GIZA_STEP_IMAGE
+        && _giza_filter_is_sharp (drawing->steps[i].image->filter))
+      return 1;
+  return 0;
 }
 
 /**

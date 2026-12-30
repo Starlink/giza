@@ -57,6 +57,8 @@ struct giza_output
   unsigned char *held;
   size_t length, size;           /* of what is held, and of the memory for it */
   int error;                     /* errno of the first failure, or 0 */
+  int has_sharp_image;           /* so that each pixel of all images is an area in one color */
+  size_t nmatched;               /* characters of IMAGE_ELEMENT at the end of what is written */
   giza_saved_pages_t pages;      /* what is drawn on them, if the file gets a list of that */
 };
 
@@ -75,6 +77,12 @@ struct giza_target
 /* Why a file cannot be added to if it is none of the GIZA_SAVED_ errors. An error of the
  * system is its errno with a minus sign. */
 #define NOT_ORDINARY 100
+
+/* How cairo starts an image in an SVG file, and what makes viewers show the pixels of one as
+ * areas in one color. They let the colors run into each other without it. SVG 1.1 has the
+ * first, and viewers that know the newer value take that. */
+#define IMAGE_ELEMENT "<image "
+#define WITH_AREAS "image-rendering=\"optimizeSpeed\" style=\"image-rendering:pixelated\" "
 
 /* The name of a new file until it takes the place of the old one, as mkstemp needs it */
 #define TEMPORARY_NAME "giza-XXXXXX"
@@ -296,19 +304,44 @@ _giza_hold_output (giza_output_t *output, const unsigned char *data, size_t leng
   output->length += length;
 }
 
-/* Called by cairo to write to a file */
-static cairo_status_t
-_giza_write_output (void *closure, const unsigned char *data, unsigned int length)
+/* Writes some bytes, or keeps them until the file is opened, unless there is an error */
+static void
+_giza_put_output (giza_output_t *output, const void *data, size_t length)
 {
-  giza_output_t *output = closure;
-
-  if (!output || output->error)
-    return CAIRO_STATUS_WRITE_ERROR;
+  if (length == 0 || output->error)
+    return;
 
   if (!output->file)
     _giza_hold_output (output, data, length);
   else if (fwrite (data, 1, length, output->file) != length)
     output->error = errno ? errno : EIO;
+}
+
+/* Called by cairo to write to a file. It can write an element in several parts. */
+static cairo_status_t
+_giza_write_output (void *closure, const unsigned char *data, unsigned int length)
+{
+  giza_output_t *output = closure;
+  unsigned int i, start = 0;
+
+  if (!output || output->error)
+    return CAIRO_STATUS_WRITE_ERROR;
+
+  for (i = 0; i < length && output->has_sharp_image; i++)
+    {
+      if (data[i] == IMAGE_ELEMENT[output->nmatched])
+        output->nmatched++;
+      else
+        output->nmatched = data[i] == IMAGE_ELEMENT[0];
+      if (output->nmatched == strlen (IMAGE_ELEMENT))
+        {
+          _giza_put_output (output, data + start, i + 1 - start);
+          _giza_put_output (output, WITH_AREAS, strlen (WITH_AREAS));
+          output->nmatched = 0;
+          start = i + 1;
+        }
+    }
+  _giza_put_output (output, data + start, length - start);
   return output->error ? CAIRO_STATUS_WRITE_ERROR : CAIRO_STATUS_SUCCESS;
 }
 
@@ -720,6 +753,18 @@ _giza_create_output_surface (const char *name, giza_create_surface_t create,
     snprintf (output->name, sizeof (output->name), "%s", name);
   Dev[id].output = output;
   return create (_giza_write_output, output, width, height);
+}
+
+/**
+ * Lets viewers show each pixel of the images as an area in one color, if the current device
+ * writes an SVG file. Cairo writes the images when the surface is finished, so that this is
+ * also for those that are drawn before the call.
+ */
+void
+_giza_keep_images_sharp (void)
+{
+  if (Dev[id].output && _giza_is_svg (Dev[id].type))
+    Dev[id].output->has_sharp_image = 1;
 }
 
 /* Forgets what is to be written to the file */

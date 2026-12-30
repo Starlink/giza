@@ -47,6 +47,7 @@ typedef cairo_surface_t *(*giza_create_surface_t) (cairo_write_func_t write, voi
                                                    double width, double height);
 cairo_surface_t *_giza_create_output_surface (const char *name, giza_create_surface_t create,
                                               double width, double height);
+void _giza_keep_images_sharp (void);   /* all in an SVG file, until it is finished */
 void _giza_save_page (void);   /* for the list in the file, after the page is painted */
 void _giza_finish_output (cairo_surface_t *surface, int is_written);
 

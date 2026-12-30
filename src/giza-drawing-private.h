@@ -151,6 +151,7 @@ void _giza_drawing_paint (const giza_drawing_t *drawing, cairo_t *context);  /* 
 int  _giza_drawing_prune (giza_drawing_t *drawing);
 /* removes the steps that are under later ones from a list without holes; the same */
 int  _giza_drawing_forget_covered (giza_drawing_t *drawing);
+int  _giza_has_sharp_image (const giza_drawing_t *drawing);
 size_t _giza_drawing_bytes (const giza_drawing_t *drawing);  /* memory that the steps take */
 void _giza_drawing_trim (giza_drawing_t *drawing);   /* gives back that for steps that are gone */
 

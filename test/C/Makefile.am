@@ -17,7 +17,7 @@ clean-local:
 		test-line-pieces.dir test-drawing-holes.dir test-drawing-file.dir \
 		test-cpgwedg.dir test-image-levels.dir test-append.dir \
 		test-spare-colours.dir test-gray-text.dir test-pen-position.dir \
-		test-page-panel.dir
+		test-page-panel.dir test-svg-images.dir
 
 if HAVE_OSXCOCOA
 LDADD += ../../src/libgiza-osxcocoa-main.la
@@ -37,7 +37,7 @@ auto_ctests = test-format-number test-giza-round test-glyph-fallback test-pdf te
 	test-line-pieces test-drawing-holes test-drawing-file test-cpgwedg \
 	test-image-levels test-array-places test-append test-spare-colours \
 	test-gray-text test-cpgcurs test-pen-position test-page-panel test-cpgpnts-symbols \
-	test-cpghist-arguments
+	test-cpghist-arguments test-svg-images
 
 noinst_HEADERS = check.h every-step.h
 
@@ -72,6 +72,7 @@ LOG_COMPILER = $(SHELL) $(top_srcdir)/test/run-test.sh $(abs_top_builddir)/windo
 endif
 check_PROGRAMS = $(auto_ctests) $(interactive_ctests)
 
+test_svg_images_LDADD = $(CPGPLOT_LDADD)
 test_append_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_spare_colours_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_gray_text_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)

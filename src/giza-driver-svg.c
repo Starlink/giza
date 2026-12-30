@@ -22,6 +22,7 @@
  *      Daniel Price <daniel.price@monash.edu> (main contact)
  */
 #include "giza-private.h"
+#include "giza-drawing-private.h"
 #include "giza-io-private.h"
 #include "giza-driver-svg-private.h"
 #include "giza-drivers-private.h"
@@ -64,6 +65,8 @@ _giza_paint_page_svg (void)
   cairo_surface_set_fallback_resolution (Dev[id].file,
                                          BITMAP_RESOLUTION / GIZA_RECORDED_PER_POINT,
                                          BITMAP_RESOLUTION / GIZA_RECORDED_PER_POINT);
+  if (Dev[id].drawing && _giza_has_sharp_image (Dev[id].drawing))
+    _giza_keep_images_sharp ();
   if (page->in_parts)
     _giza_keep_page_error (_giza_page_paint_parts (page, Dev[id].drawing, Dev[id].file));
   else
