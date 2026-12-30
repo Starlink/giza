@@ -1639,14 +1639,14 @@ private
  interface giza_round
     function giza_round_double(x,nsub) bind(C,name="giza_round")
       import
-      real(kind=c_double), intent(in) :: x
+      real(kind=c_double), intent(in), value :: x
       integer(kind=c_int), intent(out) :: nsub
       real(kind=c_double) :: giza_round_double
     end function giza_round_double
 
     function giza_round_float(x,nsub) bind(C)
       import
-      real(kind=c_float), intent(in) :: x
+      real(kind=c_float), intent(in), value :: x
       integer(kind=c_int), intent(out) :: nsub
       real(kind=c_float) :: giza_round_float
     end function giza_round_float
