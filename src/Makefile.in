@@ -190,11 +190,12 @@ am__libgiza_la_SOURCES_DIST = giza-annotate.c giza-arrow-style.c \
 	giza-get-surface-size.c giza-io.c giza-histogram.c \
 	giza-label.c giza-line-cap.c giza-line-style.c \
 	giza-line-width.c giza-line.c giza-move.c giza-paper.c \
-	giza-pgplot-text.c giza-pgplot-text-private.h giza-points.c \
-	giza-polygon.c giza-print-id.c giza-prompting.c giza-ptext.c \
-	giza-qtext.c giza-rectangle.c giza-render.c giza-save.c \
-	giza-save-private.h giza-set-font.c giza-stroke.c \
-	giza-subpanel.c giza-text-background.c giza-text.c giza-tick.c \
+	giza-pen.c giza-pen-private.h giza-pgplot-text.c \
+	giza-pgplot-text-private.h giza-points.c giza-polygon.c \
+	giza-print-id.c giza-prompting.c giza-ptext.c giza-qtext.c \
+	giza-rectangle.c giza-render.c giza-save.c giza-save-private.h \
+	giza-set-font.c giza-stroke.c giza-subpanel.c \
+	giza-text-background.c giza-text.c giza-tick.c \
 	giza-transforms.c giza-vector.c giza-streamplot.c \
 	giza-viewport.c giza-version.c giza-warnings.c giza-window.c \
 	giza.c lex.yy.c giza-itf.c giza-arrow-style-private.h \
@@ -258,20 +259,20 @@ am_libgiza_la_OBJECTS = libgiza_la-giza-annotate.lo \
 	libgiza_la-giza-line-cap.lo libgiza_la-giza-line-style.lo \
 	libgiza_la-giza-line-width.lo libgiza_la-giza-line.lo \
 	libgiza_la-giza-move.lo libgiza_la-giza-paper.lo \
-	libgiza_la-giza-pgplot-text.lo libgiza_la-giza-points.lo \
-	libgiza_la-giza-polygon.lo libgiza_la-giza-print-id.lo \
-	libgiza_la-giza-prompting.lo libgiza_la-giza-ptext.lo \
-	libgiza_la-giza-qtext.lo libgiza_la-giza-rectangle.lo \
-	libgiza_la-giza-render.lo libgiza_la-giza-save.lo \
-	libgiza_la-giza-set-font.lo libgiza_la-giza-stroke.lo \
-	libgiza_la-giza-subpanel.lo libgiza_la-giza-text-background.lo \
-	libgiza_la-giza-text.lo libgiza_la-giza-tick.lo \
-	libgiza_la-giza-transforms.lo libgiza_la-giza-vector.lo \
-	libgiza_la-giza-streamplot.lo libgiza_la-giza-viewport.lo \
-	libgiza_la-giza-version.lo libgiza_la-giza-warnings.lo \
-	libgiza_la-giza-window.lo libgiza_la-giza.lo \
-	libgiza_la-lex.yy.lo libgiza_la-giza-itf.lo $(am__objects_1) \
-	$(am__objects_2)
+	libgiza_la-giza-pen.lo libgiza_la-giza-pgplot-text.lo \
+	libgiza_la-giza-points.lo libgiza_la-giza-polygon.lo \
+	libgiza_la-giza-print-id.lo libgiza_la-giza-prompting.lo \
+	libgiza_la-giza-ptext.lo libgiza_la-giza-qtext.lo \
+	libgiza_la-giza-rectangle.lo libgiza_la-giza-render.lo \
+	libgiza_la-giza-save.lo libgiza_la-giza-set-font.lo \
+	libgiza_la-giza-stroke.lo libgiza_la-giza-subpanel.lo \
+	libgiza_la-giza-text-background.lo libgiza_la-giza-text.lo \
+	libgiza_la-giza-tick.lo libgiza_la-giza-transforms.lo \
+	libgiza_la-giza-vector.lo libgiza_la-giza-streamplot.lo \
+	libgiza_la-giza-viewport.lo libgiza_la-giza-version.lo \
+	libgiza_la-giza-warnings.lo libgiza_la-giza-window.lo \
+	libgiza_la-giza.lo libgiza_la-lex.yy.lo libgiza_la-giza-itf.lo \
+	$(am__objects_1) $(am__objects_2)
 libgiza_la_OBJECTS = $(am_libgiza_la_OBJECTS)
 libgiza_la_LINK = $(LIBTOOL) $(AM_V_lt) --tag=OBJC $(AM_LIBTOOLFLAGS) \
 	$(LIBTOOLFLAGS) --mode=link $(OBJCLD) $(libgiza_la_OBJCFLAGS) \
@@ -363,6 +364,7 @@ am__depfiles_remade = ./$(DEPDIR)/libcpgplot_la-giza-cpgplot.Plo \
 	./$(DEPDIR)/libgiza_la-giza-output-file.Plo \
 	./$(DEPDIR)/libgiza_la-giza-page.Plo \
 	./$(DEPDIR)/libgiza_la-giza-paper.Plo \
+	./$(DEPDIR)/libgiza_la-giza-pen.Plo \
 	./$(DEPDIR)/libgiza_la-giza-pgplot-text.Plo \
 	./$(DEPDIR)/libgiza_la-giza-points.Plo \
 	./$(DEPDIR)/libgiza_la-giza-polygon.Plo \
@@ -679,11 +681,12 @@ libgiza_la_SOURCES = giza-annotate.c giza-arrow-style.c giza-arrow.c \
 	giza-get-surface-size.c giza-io.c giza-histogram.c \
 	giza-label.c giza-line-cap.c giza-line-style.c \
 	giza-line-width.c giza-line.c giza-move.c giza-paper.c \
-	giza-pgplot-text.c giza-pgplot-text-private.h giza-points.c \
-	giza-polygon.c giza-print-id.c giza-prompting.c giza-ptext.c \
-	giza-qtext.c giza-rectangle.c giza-render.c giza-save.c \
-	giza-save-private.h giza-set-font.c giza-stroke.c \
-	giza-subpanel.c giza-text-background.c giza-text.c giza-tick.c \
+	giza-pen.c giza-pen-private.h giza-pgplot-text.c \
+	giza-pgplot-text-private.h giza-points.c giza-polygon.c \
+	giza-print-id.c giza-prompting.c giza-ptext.c giza-qtext.c \
+	giza-rectangle.c giza-render.c giza-save.c giza-save-private.h \
+	giza-set-font.c giza-stroke.c giza-subpanel.c \
+	giza-text-background.c giza-text.c giza-tick.c \
 	giza-transforms.c giza-vector.c giza-streamplot.c \
 	giza-viewport.c giza-version.c giza-warnings.c giza-window.c \
 	giza.c lex.yy.c giza-itf.c giza-arrow-style-private.h \
@@ -877,6 +880,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libgiza_la-giza-output-file.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libgiza_la-giza-page.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libgiza_la-giza-paper.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libgiza_la-giza-pen.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libgiza_la-giza-pgplot-text.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libgiza_la-giza-points.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libgiza_la-giza-polygon.Plo@am__quote@ # am--include-marker
@@ -1354,6 +1358,13 @@ libgiza_la-giza-paper.lo: giza-paper.c
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_JOBSERVER)$(AM_V_CC)source='giza-paper.c' object='libgiza_la-giza-paper.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_JOBSERVER@am__nodep@)$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libgiza_la_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -c -o libgiza_la-giza-paper.lo `test -f 'giza-paper.c' || echo '$(srcdir)/'`giza-paper.c
+
+libgiza_la-giza-pen.lo: giza-pen.c
+@am__fastdepCC_TRUE@	$(AM_JOBSERVER)$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libgiza_la_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -MT libgiza_la-giza-pen.lo -MD -MP -MF $(DEPDIR)/libgiza_la-giza-pen.Tpo -c -o libgiza_la-giza-pen.lo `test -f 'giza-pen.c' || echo '$(srcdir)/'`giza-pen.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libgiza_la-giza-pen.Tpo $(DEPDIR)/libgiza_la-giza-pen.Plo
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_JOBSERVER)$(AM_V_CC)source='giza-pen.c' object='libgiza_la-giza-pen.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_JOBSERVER@am__nodep@)$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libgiza_la_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -c -o libgiza_la-giza-pen.lo `test -f 'giza-pen.c' || echo '$(srcdir)/'`giza-pen.c
 
 libgiza_la-giza-pgplot-text.lo: giza-pgplot-text.c
 @am__fastdepCC_TRUE@	$(AM_JOBSERVER)$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libgiza_la_CPPFLAGS) $(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS) -MT libgiza_la-giza-pgplot-text.lo -MD -MP -MF $(DEPDIR)/libgiza_la-giza-pgplot-text.Tpo -c -o libgiza_la-giza-pgplot-text.lo `test -f 'giza-pgplot-text.c' || echo '$(srcdir)/'`giza-pgplot-text.c
@@ -1909,6 +1920,7 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-output-file.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-page.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-paper.Plo
+	-rm -f ./$(DEPDIR)/libgiza_la-giza-pen.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-pgplot-text.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-points.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-polygon.Plo
@@ -2046,6 +2058,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-output-file.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-page.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-paper.Plo
+	-rm -f ./$(DEPDIR)/libgiza_la-giza-pen.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-pgplot-text.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-points.Plo
 	-rm -f ./$(DEPDIR)/libgiza_la-giza-polygon.Plo

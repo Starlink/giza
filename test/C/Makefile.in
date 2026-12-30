@@ -143,7 +143,8 @@ am__EXEEXT_2 = test-format-number$(EXEEXT) test-giza-round$(EXEEXT) \
 	test-cpgwedg$(EXEEXT) test-image-levels$(EXEEXT) \
 	test-array-places$(EXEEXT) test-append$(EXEEXT) \
 	test-spare-colours$(EXEEXT) test-gray-text$(EXEEXT) \
-	test-cpgcurs$(EXEEXT) $(am__EXEEXT_1)
+	test-cpgcurs$(EXEEXT) test-pen-position$(EXEEXT) \
+	$(am__EXEEXT_1)
 @HAVE_CAIRO_XLIB_TRUE@am__EXEEXT_3 = test-cairo-xw$(EXEEXT)
 @HAVE_X11_TRUE@am__EXEEXT_4 = test-XOpenDisplay$(EXEEXT)
 am__EXEEXT_5 = test-arrow$(EXEEXT) test-box$(EXEEXT) \
@@ -296,6 +297,8 @@ test_page_semantics_LDADD = $(LDADD)
 test_pdf_SOURCES = test-pdf.c
 test_pdf_OBJECTS = test-pdf.$(OBJEXT)
 test_pdf_LDADD = $(LDADD)
+test_pen_position_SOURCES = test-pen-position.c
+test_pen_position_OBJECTS = test-pen-position.$(OBJEXT)
 test_pggray_SOURCES = test-pggray.c
 test_pggray_OBJECTS = test-pggray.$(OBJEXT)
 test_pgplot_defaults_SOURCES = test-pgplot-defaults.c
@@ -436,6 +439,8 @@ test_page_pgplot_DEPENDENCIES = $(CPGPLOT_LDADD)
 test_page_semantics_DEPENDENCIES = ../../src/libgiza.la \
 	$(am__append_1)
 test_pdf_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
+test_pen_position_DEPENDENCIES = $(CPGPLOT_LDADD) \
+	$(am__DEPENDENCIES_1)
 test_pggray_DEPENDENCIES = $(CPGPLOT_LDADD)
 test_pgplot_defaults_DEPENDENCIES = $(CPGPLOT_LDADD)
 test_png_DEPENDENCIES = ../../src/libgiza.la $(am__append_1)
@@ -519,7 +524,8 @@ am__depfiles_remade = ./$(DEPDIR)/test-XOpenDisplay.Po \
 	./$(DEPDIR)/test-openclose.Po ./$(DEPDIR)/test-output-files.Po \
 	./$(DEPDIR)/test-page-pgplot.Po \
 	./$(DEPDIR)/test-page-semantics.Po ./$(DEPDIR)/test-pdf.Po \
-	./$(DEPDIR)/test-pggray.Po ./$(DEPDIR)/test-pgplot-defaults.Po \
+	./$(DEPDIR)/test-pen-position.Po ./$(DEPDIR)/test-pggray.Po \
+	./$(DEPDIR)/test-pgplot-defaults.Po \
 	./$(DEPDIR)/test-png-pgplot.Po ./$(DEPDIR)/test-png.Po \
 	./$(DEPDIR)/test-points.Po ./$(DEPDIR)/test-print-colours.Po \
 	./$(DEPDIR)/test-print-render.Po ./$(DEPDIR)/test-ps-font.Po \
@@ -574,16 +580,17 @@ SOURCES = test-XOpenDisplay.c test-append.c test-array-places.c \
 	test-line-pieces.c test-line-style.c test-long-prefix.c \
 	test-mirrored-window.c test-no-window-device.c \
 	test-openclose.c test-output-files.c test-page-pgplot.c \
-	test-page-semantics.c test-pdf.c test-pggray.c \
-	test-pgplot-defaults.c test-png.c test-png-pgplot.c \
-	test-points.c test-print-colours.c test-print-render.c \
-	test-ps-font.c test-qtext.c test-qtext-extent.c \
-	test-query-user.c test-rectangle.c test-render.c \
-	test-save-devices.c test-save-full.c test-select-device.c \
-	test-set-line-width.c test-sizes-pgplot.c test-spare-colours.c \
-	test-streamplot.c test-svg.c test-text-pgplot.c test-trim.c \
-	test-unicode.c test-vector.c test-viewport-clip.c \
-	test-window.c test-write-error.c test-xw-render-shm.c
+	test-page-semantics.c test-pdf.c test-pen-position.c \
+	test-pggray.c test-pgplot-defaults.c test-png.c \
+	test-png-pgplot.c test-points.c test-print-colours.c \
+	test-print-render.c test-ps-font.c test-qtext.c \
+	test-qtext-extent.c test-query-user.c test-rectangle.c \
+	test-render.c test-save-devices.c test-save-full.c \
+	test-select-device.c test-set-line-width.c test-sizes-pgplot.c \
+	test-spare-colours.c test-streamplot.c test-svg.c \
+	test-text-pgplot.c test-trim.c test-unicode.c test-vector.c \
+	test-viewport-clip.c test-window.c test-write-error.c \
+	test-xw-render-shm.c
 DIST_SOURCES = test-XOpenDisplay.c test-append.c test-array-places.c \
 	test-arrow.c test-axis-ends.c test-band.c test-box.c \
 	test-box-axes.c test-cairo-device.c test-cairo-xw.c \
@@ -601,16 +608,17 @@ DIST_SOURCES = test-XOpenDisplay.c test-append.c test-array-places.c \
 	test-line-pieces.c test-line-style.c test-long-prefix.c \
 	test-mirrored-window.c test-no-window-device.c \
 	test-openclose.c test-output-files.c test-page-pgplot.c \
-	test-page-semantics.c test-pdf.c test-pggray.c \
-	test-pgplot-defaults.c test-png.c test-png-pgplot.c \
-	test-points.c test-print-colours.c test-print-render.c \
-	test-ps-font.c test-qtext.c test-qtext-extent.c \
-	test-query-user.c test-rectangle.c test-render.c \
-	test-save-devices.c test-save-full.c test-select-device.c \
-	test-set-line-width.c test-sizes-pgplot.c test-spare-colours.c \
-	test-streamplot.c test-svg.c test-text-pgplot.c test-trim.c \
-	test-unicode.c test-vector.c test-viewport-clip.c \
-	test-window.c test-write-error.c test-xw-render-shm.c
+	test-page-semantics.c test-pdf.c test-pen-position.c \
+	test-pggray.c test-pgplot-defaults.c test-png.c \
+	test-png-pgplot.c test-points.c test-print-colours.c \
+	test-print-render.c test-ps-font.c test-qtext.c \
+	test-qtext-extent.c test-query-user.c test-rectangle.c \
+	test-render.c test-save-devices.c test-save-full.c \
+	test-select-device.c test-set-line-width.c test-sizes-pgplot.c \
+	test-spare-colours.c test-streamplot.c test-svg.c \
+	test-text-pgplot.c test-trim.c test-unicode.c test-vector.c \
+	test-viewport-clip.c test-window.c test-write-error.c \
+	test-xw-render-shm.c
 am__can_run_installinfo = \
   case $$AM_UPDATE_INFO_DIR in \
     n|no|NO) false;; \
@@ -1032,7 +1040,7 @@ auto_ctests = test-format-number test-giza-round test-glyph-fallback \
 	test-drawing-steps test-line-pieces test-drawing-holes \
 	test-drawing-file test-cpgwedg test-image-levels \
 	test-array-places test-append test-spare-colours \
-	test-gray-text test-cpgcurs $(am__append_4)
+	test-gray-text test-cpgcurs test-pen-position $(am__append_4)
 noinst_HEADERS = check.h every-step.h
 
 # Tests that need an X display (use /xw or "?" which defaults to /xw)
@@ -1075,6 +1083,7 @@ test_first_text_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_output_files_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_colour_limits_LDADD = $(LDADD) $(CAIRO_LIBS)
 test_page_pgplot_LDADD = $(CPGPLOT_LDADD)
+test_pen_position_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_pgplot_defaults_LDADD = $(CPGPLOT_LDADD)
 test_pggray_LDADD = $(CPGPLOT_LDADD)
 test_png_pgplot_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
@@ -1354,6 +1363,10 @@ test-pdf$(EXEEXT): $(test_pdf_OBJECTS) $(test_pdf_DEPENDENCIES) $(EXTRA_test_pdf
 	$(AM_JOBSERVER)@rm -f test-pdf$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_pdf_OBJECTS) $(test_pdf_LDADD) $(LIBS)
 
+test-pen-position$(EXEEXT): $(test_pen_position_OBJECTS) $(test_pen_position_DEPENDENCIES) $(EXTRA_test_pen_position_DEPENDENCIES) 
+	$(AM_JOBSERVER)@rm -f test-pen-position$(EXEEXT)
+	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_pen_position_OBJECTS) $(test_pen_position_LDADD) $(LIBS)
+
 test-pggray$(EXEEXT): $(test_pggray_OBJECTS) $(test_pggray_DEPENDENCIES) $(EXTRA_test_pggray_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-pggray$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_pggray_OBJECTS) $(test_pggray_LDADD) $(LIBS)
@@ -1532,6 +1545,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-page-pgplot.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-page-semantics.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-pdf.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-pen-position.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-pggray.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-pgplot-defaults.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-png-pgplot.Po@am__quote@ # am--include-marker
@@ -2247,6 +2261,13 @@ test-cpgcurs.log: test-cpgcurs$(EXEEXT)
 	--log-file $$b.log --trs-file $$b.trs \
 	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
 	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test-pen-position.log: test-pen-position$(EXEEXT)
+	@p='test-pen-position$(EXEEXT)'; \
+	b='test-pen-position'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
 test-xw-render-shm.log: test-xw-render-shm$(EXEEXT)
 	@p='test-xw-render-shm$(EXEEXT)'; \
 	b='test-xw-render-shm'; \
@@ -2443,6 +2464,7 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/test-page-pgplot.Po
 	-rm -f ./$(DEPDIR)/test-page-semantics.Po
 	-rm -f ./$(DEPDIR)/test-pdf.Po
+	-rm -f ./$(DEPDIR)/test-pen-position.Po
 	-rm -f ./$(DEPDIR)/test-pggray.Po
 	-rm -f ./$(DEPDIR)/test-pgplot-defaults.Po
 	-rm -f ./$(DEPDIR)/test-png-pgplot.Po
@@ -2573,6 +2595,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/test-page-pgplot.Po
 	-rm -f ./$(DEPDIR)/test-page-semantics.Po
 	-rm -f ./$(DEPDIR)/test-pdf.Po
+	-rm -f ./$(DEPDIR)/test-pen-position.Po
 	-rm -f ./$(DEPDIR)/test-pggray.Po
 	-rm -f ./$(DEPDIR)/test-pgplot-defaults.Po
 	-rm -f ./$(DEPDIR)/test-png-pgplot.Po
@@ -2648,7 +2671,7 @@ clean-local:
 		test-equal-levels.dir test-drawing-steps.dir \
 		test-line-pieces.dir test-drawing-holes.dir test-drawing-file.dir \
 		test-cpgwedg.dir test-image-levels.dir test-append.dir \
-		test-spare-colours.dir test-gray-text.dir
+		test-spare-colours.dir test-gray-text.dir test-pen-position.dir
 
 # Tell versions [3.59,3.63) of GNU make to not export all variables.
 # Otherwise a system limit (for SysV at least) may be exceeded.
