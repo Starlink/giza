@@ -90,7 +90,7 @@ PRE_UNINSTALL = :
 POST_UNINSTALL = :
 build_triplet = @build@
 host_triplet = @host@
-TESTS = $(am__EXEEXT_1) test-wrapper
+TESTS = $(am__EXEEXT_1) test-window-x11 test-wrapper
 check_PROGRAMS = $(am__EXEEXT_1)
 subdir = test/window
 ACLOCAL_M4 = $(top_srcdir)/aclocal.m4
@@ -593,7 +593,7 @@ CLEANFILES = *.pdf
 window_tests = test-window-sheet test-window-server test-window-device test-window-cursor \
 	test-window-minimized test-window-session
 
-dist_check_SCRIPTS = test-wrapper
+dist_check_SCRIPTS = test-window-x11 test-wrapper
 test_window_sheet_LDADD = ../../window/libsheet.la ../../src/libcpgplot.la \
 	../../src/libgiza.la $(CAIRO_LIBS)
 
@@ -1032,6 +1032,13 @@ test-window-minimized.log: test-window-minimized$(EXEEXT)
 test-window-session.log: test-window-session$(EXEEXT)
 	@p='test-window-session$(EXEEXT)'; \
 	b='test-window-session'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test-window-x11.log: test-window-x11
+	@p='test-window-x11'; \
+	b='test-window-x11'; \
 	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
 	--log-file $$b.log --trs-file $$b.trs \
 	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
