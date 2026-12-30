@@ -341,6 +341,7 @@ top_build_prefix = @top_build_prefix@
 top_builddir = @top_builddir@
 top_srcdir = @top_srcdir@
 SUBDIRS = C F90 $(am__append_1)
+EXTRA_DIST = run-test.sh
 all: all-recursive
 
 .SUFFIXES:

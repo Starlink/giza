@@ -1038,6 +1038,9 @@ interactive_ctests = test-arrow test-box test-change-page test-circle \
 	test-points test-qtext test-rectangle test-set-line-width \
 	test-vector test-window test-contour test-render test-band \
 	$(am__append_2) $(am__append_3)
+
+# no test shows a window, or uses the user's window program
+@HAVE_SCREEN_TRUE@LOG_COMPILER = $(SHELL) $(top_srcdir)/test/run-test.sh $(abs_top_builddir)/window/giza-window
 test_append_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_spare_colours_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)
 test_gray_text_LDADD = $(CPGPLOT_LDADD) $(CAIRO_LIBS)

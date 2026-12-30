@@ -89,8 +89,9 @@ PRE_UNINSTALL = :
 POST_UNINSTALL = :
 build_triplet = @build@
 host_triplet = @host@
-TESTS = $(am__EXEEXT_1)
-check_PROGRAMS = $(am__EXEEXT_1) $(am__EXEEXT_2)
+@HAVE_SCREEN_TRUE@am__append_1 = test-pgwindow
+TESTS = $(am__EXEEXT_2)
+check_PROGRAMS = $(am__EXEEXT_2) $(am__EXEEXT_3)
 subdir = test/F90
 ACLOCAL_M4 = $(top_srcdir)/aclocal.m4
 am__aclocal_m4_deps = $(top_srcdir)/m4/libtool.m4 \
@@ -104,7 +105,8 @@ mkinstalldirs = $(install_sh) -d
 CONFIG_HEADER = $(top_builddir)/config.h
 CONFIG_CLEAN_FILES =
 CONFIG_CLEAN_VPATH_FILES =
-am__EXEEXT_1 = test-2D$(EXEEXT) test-fortran$(EXEEXT) \
+@HAVE_SCREEN_TRUE@am__EXEEXT_1 = test-pgwindow$(EXEEXT)
+am__EXEEXT_2 = test-2D$(EXEEXT) test-fortran$(EXEEXT) \
 	test-unicode$(EXEEXT) test-pgpnts$(EXEEXT) \
 	test-pgconb$(EXEEXT) test-pgconf$(EXEEXT) test-pgconl$(EXEEXT) \
 	test-pgconx$(EXEEXT) test-pghi2d$(EXEEXT) test-pgscrl$(EXEEXT) \
@@ -113,8 +115,9 @@ am__EXEEXT_1 = test-2D$(EXEEXT) test-fortran$(EXEEXT) \
 	test-pgbeg$(EXEEXT) test-page-style$(EXEEXT) \
 	test-pgbin$(EXEEXT) test-pgshls$(EXEEXT) \
 	test-pgdefaults$(EXEEXT) test-pgqinf$(EXEEXT) \
-	test-pgwedg$(EXEEXT) test-array-places$(EXEEXT)
-am__EXEEXT_2 = test-pgaxis$(EXEEXT)
+	test-pgwedg$(EXEEXT) test-array-places$(EXEEXT) \
+	$(am__EXEEXT_1)
+am__EXEEXT_3 = test-pgaxis$(EXEEXT)
 test_2D_SOURCES = test-2D.f90
 test_2D_OBJECTS = test-2D.$(OBJEXT)
 test_2D_LDADD = $(LDADD)
@@ -184,6 +187,9 @@ test_pgshls_LDADD = $(LDADD)
 test_pgwedg_SOURCES = test-pgwedg.f90
 test_pgwedg_OBJECTS = test-pgwedg.$(OBJEXT)
 test_pgwedg_LDADD = $(LDADD)
+test_pgwindow_SOURCES = test-pgwindow.f90
+test_pgwindow_OBJECTS = test-pgwindow.$(OBJEXT)
+test_pgwindow_LDADD = $(LDADD)
 test_unicode_SOURCES = test-unicode.f90
 test_unicode_OBJECTS = test-unicode.$(OBJEXT)
 test_unicode_LDADD = $(LDADD)
@@ -214,6 +220,8 @@ test_pgqvp_DEPENDENCIES = ../../src/libpgplot.la ../../src/libgiza.la
 test_pgscrl_DEPENDENCIES = ../../src/libpgplot.la ../../src/libgiza.la
 test_pgshls_DEPENDENCIES = ../../src/libpgplot.la ../../src/libgiza.la
 test_pgwedg_DEPENDENCIES = ../../src/libpgplot.la ../../src/libgiza.la
+test_pgwindow_DEPENDENCIES = ../../src/libpgplot.la \
+	../../src/libgiza.la
 test_unicode_DEPENDENCIES = ../../src/libpgplot.la \
 	../../src/libgiza.la
 AM_V_P = $(am__v_P_@AM_V@)
@@ -251,14 +259,16 @@ SOURCES = test-2D.f90 test-array-places.f90 test-fortran.f90 \
 	test-pgcons.f90 test-pgcont-large.f90 test-pgconx.f90 \
 	test-pgdefaults.f90 test-pghi2d.f90 test-pglen.f90 \
 	test-pgpnts.f90 test-pgqinf.f90 test-pgqvp.f90 test-pgscrl.f90 \
-	test-pgshls.f90 test-pgwedg.f90 test-unicode.f90
+	test-pgshls.f90 test-pgwedg.f90 test-pgwindow.f90 \
+	test-unicode.f90
 DIST_SOURCES = test-2D.f90 test-array-places.f90 test-fortran.f90 \
 	test-page-style.f90 test-pgaxis.f90 test-pgbeg.f90 \
 	test-pgbin.f90 test-pgconb.f90 test-pgconf.f90 test-pgconl.f90 \
 	test-pgcons.f90 test-pgcont-large.f90 test-pgconx.f90 \
 	test-pgdefaults.f90 test-pghi2d.f90 test-pglen.f90 \
 	test-pgpnts.f90 test-pgqinf.f90 test-pgqvp.f90 test-pgscrl.f90 \
-	test-pgshls.f90 test-pgwedg.f90 test-unicode.f90
+	test-pgshls.f90 test-pgwedg.f90 test-pgwindow.f90 \
+	test-unicode.f90
 am__can_run_installinfo = \
   case $$AM_UPDATE_INFO_DIR in \
     n|no|NO) false;; \
@@ -657,14 +667,18 @@ LDADD = ../../src/libpgplot.la ../../src/libgiza.la
 CLEANFILES = *.png *.pdf *.ps *.svg
 
 # Tests that run non-interactively (file-based devices only)
-auto_ftests = test-2D test-fortran test-unicode \
-	test-pgpnts test-pgconb test-pgconf test-pgconl test-pgconx test-pghi2d test-pgscrl \
-	test-pglen test-pgqvp test-pgcont-large test-pgcons test-pgbeg test-page-style \
-	test-pgbin test-pgshls test-pgdefaults test-pgqinf test-pgwedg test-array-places
-
+auto_ftests = test-2D test-fortran test-unicode test-pgpnts \
+	test-pgconb test-pgconf test-pgconl test-pgconx test-pghi2d \
+	test-pgscrl test-pglen test-pgqvp test-pgcont-large \
+	test-pgcons test-pgbeg test-page-style test-pgbin test-pgshls \
+	test-pgdefaults test-pgqinf test-pgwedg test-array-places \
+	$(am__append_1)
 
 # Tests that need an X display
 interactive_ftests = test-pgaxis
+
+# no test shows a window, or uses the user's window program
+@HAVE_SCREEN_TRUE@LOG_COMPILER = $(SHELL) $(top_srcdir)/test/run-test.sh $(abs_top_builddir)/window/giza-window
 AM_DEFAULT_SOURCE_EXT = .f90
 test_array_places_LDADD = $(LDADD) $(CAIRO_LIBS)
 test_output_files = giza-test.png giza-test-2D.png test-unicode-f90.png
@@ -793,6 +807,10 @@ test-pgshls$(EXEEXT): $(test_pgshls_OBJECTS) $(test_pgshls_DEPENDENCIES) $(EXTRA
 test-pgwedg$(EXEEXT): $(test_pgwedg_OBJECTS) $(test_pgwedg_DEPENDENCIES) $(EXTRA_test_pgwedg_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-pgwedg$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_FCLD)$(FCLINK) $(test_pgwedg_OBJECTS) $(test_pgwedg_LDADD) $(LIBS)
+
+test-pgwindow$(EXEEXT): $(test_pgwindow_OBJECTS) $(test_pgwindow_DEPENDENCIES) $(EXTRA_test_pgwindow_DEPENDENCIES) 
+	$(AM_JOBSERVER)@rm -f test-pgwindow$(EXEEXT)
+	$(AM_JOBSERVER)$(AM_V_FCLD)$(FCLINK) $(test_pgwindow_OBJECTS) $(test_pgwindow_LDADD) $(LIBS)
 
 test-unicode$(EXEEXT): $(test_unicode_OBJECTS) $(test_unicode_DEPENDENCIES) $(EXTRA_test_unicode_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-unicode$(EXEEXT)
@@ -1187,6 +1205,13 @@ test-pgwedg.log: test-pgwedg$(EXEEXT)
 test-array-places.log: test-array-places$(EXEEXT)
 	@p='test-array-places$(EXEEXT)'; \
 	b='test-array-places'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test-pgwindow.log: test-pgwindow$(EXEEXT)
+	@p='test-pgwindow$(EXEEXT)'; \
+	b='test-pgwindow'; \
 	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
 	--log-file $$b.log --trs-file $$b.trs \
 	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
