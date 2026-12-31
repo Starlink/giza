@@ -974,13 +974,13 @@ check_other_machine (void)
   snprintf (name, sizeof (name), "%d", GIZA_SCREEN_PROTOCOL - 1);
   process = start_other ("pretend", name, path, sizeof (path));
   CHECK (is_refused_because ("giza-window on the machine that you logged in from is older than "
-                             "this giza"));
+                             "this giza: install the same release on both machines"));
   CHECK (SAYS (0, "", "stop"));
   CHECK (wait_for (process) == 0);
   snprintf (name, sizeof (name), "%d", GIZA_SCREEN_PROTOCOL + 1);
   process = start_other ("pretend", name, path, sizeof (path));
   CHECK (is_refused_because ("giza-window on the machine that you logged in from is newer than "
-                             "this giza"));
+                             "this giza: install the same release on both machines"));
   CHECK (SAYS (0, "", "stop"));
   CHECK (wait_for (process) == 0);
   unsetenv ("GIZA_WINDOW_SOCKET");

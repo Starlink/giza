@@ -764,7 +764,8 @@ _giza_greet (const char *path, int how)
   else if (status == GIZA_SOCKET_NO_MEMORY)
     _giza_fail_with ("There is not enough memory to draw in a window");
   else if (is_welcome && (how & IS_FAR))
-    _giza_fail_with ("giza-window on the machine that you logged in from is %s than this giza",
+    _giza_fail_with ("giza-window on the machine that you logged in from is %s than this giza: "
+                     "install the same release on both machines",
                      other < GIZA_SCREEN_PROTOCOL ? "older" : "newer");
   else
     _giza_fail_with (GIZA_OTHER_VERSION);
