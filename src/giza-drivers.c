@@ -98,12 +98,10 @@ _giza_find_free_device (const char *source)
 {
   int i;
 
+  _giza_close_files_left ();
   for (i = 0; i < GIZA_MAX_DEVICES; i++)
     if (!Dev[i].deviceOpen && Dev[i].type != GIZA_DEVICE_IV)
-      {
-        _giza_close_files_left (i);
-        _giza_init_device_struct (&Dev[i]);
-      }
+      _giza_init_device_struct (&Dev[i]);
   for (i = 0; i < GIZA_MAX_DEVICES; i++)
     if (!Dev[i].deviceOpen)
       return i;
@@ -799,6 +797,7 @@ giza_close_device (void)
   if (!_giza_check_device_open ("giza_close_device"))
     return;
 
+  _giza_close_files_left ();
 #ifdef _GIZA_HAS_SCREEN
   if (Dev[id].screen)
     _giza_flush_last_page_screen ();

@@ -636,23 +636,29 @@ _giza_close_target (void)
 }
 
 /**
- * Closes the files of a device that a jump out of the function that closed it has left. That ends
- * the lock of the one that it added to, for which this program would wait if it added to that
- * again. What was not yet written to a new file would otherwise be written when the program ends,
- * which can be into another plot that has the same name.
+ * Closes the files that a jump out of the function that closed a device has left. That ends the
+ * lock of one that it added to, for which this program would wait if it added to that again, also
+ * with another device that is open. What was not yet written to a new file would otherwise be
+ * written when the program ends, which can be into another plot that has the same name.
  */
 void
-_giza_close_files_left (int device)
+_giza_close_files_left (void)
 {
-  giza_output_t *output = Dev[device].output;
-  FILE *file = output ? output->file : NULL;
+  int i;
 
-  if (file)
-    {
-      output->file = NULL;
-      fclose (file);
-    }
-  _giza_close_target_of (device);
+  for (i = 0; i < GIZA_MAX_DEVICES; i++)
+    if (!Dev[i].deviceOpen)
+      {
+        giza_output_t *output = Dev[i].output;
+        FILE *file = output ? output->file : NULL;
+
+        if (file)
+          {
+            output->file = NULL;
+            fclose (file);
+          }
+        _giza_close_target_of (i);
+      }
 }
 
 /**

@@ -1456,6 +1456,53 @@ check_jump (const kind_t *kind)
   CHECK (count_steps (kind, kind->name, 3) == 0 && count_steps (kind, kind->name, -1) == 2);
 }
 
+/* Two devices of a program add to the same file. A jump out of closing the first one leaves its lock,
+ * for which the program does not wait when it closes the second one. */
+static void
+check_jump_of_two (const kind_t *kind)
+{
+  bytes_t before;
+  pid_t child;
+
+  remove_files ();
+  write_plot (kind);
+  before = read_file (kind->name);
+
+  fflush (stderr);
+  child = fork ();
+  if (child == 0)
+    {
+      struct rlimit limit;
+      int first, second;
+
+      failures = 0;
+      alarm (MAX_SECONDS / 5);
+      CHECK (getrlimit (RLIMIT_FSIZE, &limit) == 0);
+      first = open_again (kind);
+      draw_line (3, 0.3f);
+      second = open_again (kind);
+      draw_line (4, 0.4f);
+      CHECK (first > 0 && second > 0);
+      cpgslct (first);
+      signal (SIGXFSZ, jump_out);
+      if (sigsetjmp (way_out, 1) == 0)
+        {
+          set_limit (before.length / 2);
+          cpgclos ();
+          failures++;
+        }
+      set_limit (limit.rlim_cur);
+      cpgslct (second);
+      cpgclos ();
+      CHECK (has_no_error ());
+      exit (failures > 0);
+    }
+  CHECK (wait_for (child) == 0);
+  CHECK (count_steps (kind, kind->name, 2) == 1 && count_steps (kind, kind->name, 4) == 1);
+  CHECK (count_steps (kind, kind->name, 3) == 0 && count_steps (kind, kind->name, -1) == 2);
+  free (before.data);
+}
+
 int
 main (void)
 {
@@ -1497,6 +1544,7 @@ main (void)
       check_new_file (&kinds[i]);
       check_killed (&kinds[i]);
       check_jump (&kinds[i]);
+      check_jump_of_two (&kinds[i]);
     }
   check_earlier_pages ();
   check_ignored ();
