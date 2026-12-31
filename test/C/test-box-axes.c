@@ -10,6 +10,7 @@
 #include "check.h"
 #include "giza-private.h"
 #include "giza-drawing-private.h"
+#include "giza-tick-private.h"
 
 #include <cairo/cairo.h>
 #include <cpgplot.h>
@@ -65,12 +66,16 @@ set_size (double size)
 }
 
 /* A page with an axis that goes along x or y. The other one has zero in the middle, for
- * option A. */
+ * option A. The characters of an axis of time (option Z) have size 1 in each font, as those
+ * of times_are_right do, because PGTBOX chooses an interval for which the labels fit. */
 static void
 open_page (int vertical, const axis_t *axis)
 {
   CHECK (cpgopen ("a.png/PNG") > 0);
-  set_size (axis->size > 0. ? axis->size : 1.);
+  if (strchr (axis->options, 'Z'))
+    cpgsch (1.);
+  else
+    set_size (axis->size > 0. ? axis->size : 1.);
   cpgsvp (0.2, 0.8, 0.2, 0.8);
   if (axis->in_double)
     giza_set_window (vertical ? -1. : axis->first, vertical ? 1. : axis->last,
@@ -80,12 +85,17 @@ open_page (int vertical, const axis_t *axis)
              vertical ? axis->first : -1., vertical ? axis->last : 1.);
 }
 
+/* Draw the box: with option Z that of an axis of time */
 static void
 draw_box (int vertical, const axis_t *axis, const char *options, int nsub)
 {
   const char *xopt = vertical ? "" : options, *yopt = vertical ? options : "";
 
-  if (axis->in_double)
+  if (strchr (options, 'Z') && axis->in_double)
+    giza_box_time (xopt, axis->interval, nsub, yopt, axis->interval, nsub);
+  else if (strchr (options, 'Z'))
+    cpgtbox (xopt, axis->interval, nsub, yopt, axis->interval, nsub);
+  else if (axis->in_double)
     giza_box (xopt, axis->interval, nsub, yopt, axis->interval, nsub);
   else
     cpgbox (xopt, axis->interval, nsub, yopt, axis->interval, nsub);
@@ -384,12 +394,14 @@ find_lines (int vertical, const axis_t *axis, int nsub, int what, double *values
 {
   cairo_surface_t *image;
   const unsigned char *pixels;
-  int width, height, stride, length, i, across, n = 0, in_line = 0, start = 0;
+  int width, height, stride, length, outside, i, across, n = 0, in_line = 0, start = 0;
   float x1, x2, y1, y2;
 
   open_page (vertical, axis);
   draw_box (vertical, axis, axis->options, nsub);
   cpgqvp (0, &x1, &x2, &y1, &y2);
+  /* in some fonts the ticks of an axis of time are not longer than 4 pixels */
+  outside = (int) fmin (4., _giza_major_tick_length () - 1.);
   cpgclos ();
 
   image = cairo_image_surface_create_from_png ("a.png");
@@ -404,9 +416,9 @@ find_lines (int vertical, const axis_t *axis, int nsub, int what, double *values
 
   /* ticks are outside the frame, and grid lines are looked for in the middle of it */
   if (vertical)
-    across = what == GRID ? width / 2 + 7 : (int) (x1 * width) - 4;
+    across = what == GRID ? width / 2 + 7 : (int) (x1 * width) - outside;
   else
-    across = what == GRID ? height / 2 + 7 : (int) ((1. - y1) * height) + 4;
+    across = what == GRID ? height / 2 + 7 : (int) ((1. - y1) * height) + outside;
 
   for (i = 0; i <= length; i++)
     {
@@ -686,6 +698,15 @@ typedef struct
   int in_double;          /* whether Giza's own functions set the window and draw the box */
 } time_axis_t;
 
+/* The time of a label. An interval that is given in single precision is not exactly 0.02. */
+static double
+get_time (const time_axis_t *axis, const number_t *label)
+{
+  if (axis->in_double || axis->interval == 0.)
+    return label->value;
+  return label->value * ((float) axis->interval / axis->interval);
+}
+
 /* Whether an axis of time has its labels, and nothing else. All are centered on their ticks,
  * and of the first one, which has all the fields, the last field. */
 static int
@@ -730,7 +751,8 @@ times_are_right (const time_axis_t *axis, int vertical, int upright)
             const double first = axis->in_double ? axis->first : (float) axis->first;
             const double last = axis->in_double ? axis->last : (float) axis->last;
             /* a label that is on a limit in single precision is at the end of the axis */
-            const double place = fmax (0., fmin (1., (label->value - first) / (last - first)));
+            const double time = get_time (axis, label);
+            const double place = fmax (0., fmin (1., (time - first) / (last - first)));
 
             cpglen (5, axis->field, &length[0], &length[1]);
             if (upright)
@@ -745,12 +767,43 @@ times_are_right (const time_axis_t *axis, int vertical, int upright)
 
   good = same_texts (lists[0], lists[1]);
   if (!good)
-    fprintf (stderr, "%s axis from %g to %g, options %s: %d pieces of text and not %d,"
+    fprintf (stderr, "%s axis from %.10g to %.10g, options %s: %d pieces of text and not %d,"
              " or others\n", vertical ? "y" : "x", axis->first, axis->last, options,
              count_pieces (lists[0]), count_pieces (lists[1]));
   _giza_drawing_destroy (lists[0]);
   _giza_drawing_destroy (lists[1]);
   return good;
+}
+
+/* Whether an axis of time has a tick at each of its labels, and no others. The ticks are those of
+ * PGBOX. It leaves out one at the end of the axis that would have to move there by more than a
+ * fiftieth of the interval, as single precision moves some limits. */
+static int
+time_ticks_are_right (int style, const time_axis_t *axis)
+{
+  const double first = axis->in_double ? axis->first : (float) axis->first;
+  const double last = axis->in_double ? axis->last : (float) axis->last;
+  const double most = 0.02 * fabs (axis->labels[1].value - axis->labels[0].value);
+  const number_t *label;
+  number_t ticks[30];
+  axis_t box = { "", first, last, axis->interval, ticks, axis->in_double };
+  char options[20];
+  int n = 0;
+
+  for (label = axis->labels; label->text; label++)
+    {
+      const double time = get_time (axis, label);
+      const double place = fmax (fmin (first, last), fmin (fmax (first, last), time));
+
+      if (fabs (place - time) > most)
+        continue;
+      ticks[n].value = place;
+      ticks[n++].text = "";
+    }
+  ticks[n].text = NULL;
+  snprintf (options, sizeof (options), "BTIZ%s", axis->options);
+  box.options = options;
+  return lines_are_right (style, &box, 0, TICKS);
 }
 
 static void
@@ -826,8 +879,9 @@ check_times (void)
     }
 }
 
-/* An axis whose limits are decimal numbers. In single precision they are a little more or less,
- * and the axis still has the labels at its ends, and no more than eight ticks. */
+/* An axis whose limits are decimal numbers, or whole minutes, hours or days. In single precision
+ * they are a little more or less, and the axis still has the labels and the ticks at its ends,
+ * and no more than eight intervals. */
 static void
 check_decimal_limits (void)
 {
@@ -898,7 +952,77 @@ check_decimal_limits (void)
     { 5184000002., "02\\us\\d" }, { 5184000003., "03\\us\\d" }, { 5184000004., "04\\us\\d" },
     { 5184000005., "05\\us\\d" }, { 0., NULL }
   };
-  static const struct { time_axis_t axis; int in_single; } axes[] = {
+  /* numbers in single precision are 0.00098 from each other here, and the limits are 10000.00293
+   * and 10000.00586 */
+  static const number_t thousandths[] = {
+    { 10000.003, "02\\uh\\d46\\um\\d40.\\b\\us\\d003" }, { 10000.004, "40.\\b\\us\\d004" },
+    { 10000.005, "40.\\b\\us\\d005" }, { 10000.006, "40.\\b\\us\\d006" }, { 0., NULL }
+  };
+  /* here 0.0078, and they are 70000.3594 and 70000.4375 */
+  static const number_t hundredths[] = {
+    { 70000.36, "19\\uh\\d26\\um\\d40.\\b\\us\\d36" }, { 70000.38, "40.\\b\\us\\d38" },
+    { 70000.4, "40.\\b\\us\\d40" }, { 70000.42, "40.\\b\\us\\d42" },
+    { 70000.44, "40.\\b\\us\\d44" }, { 0., NULL }
+  };
+  /* and both limits are exact, but 100000.12 is not on one of them */
+  static const number_t from_a_quarter[] = {
+    { 100000.24, "27\\uh\\d46\\um\\d40.\\b\\us\\d24" }, { 100000.22, "40.\\b\\us\\d22" },
+    { 100000.2, "40.\\b\\us\\d20" }, { 100000.18, "40.\\b\\us\\d18" },
+    { 100000.16, "40.\\b\\us\\d16" }, { 100000.14, "40.\\b\\us\\d14" }, { 0., NULL }
+  };
+  /* From here on single precision does not have every second. Here the numbers are 8 from each
+   * other, and the limits are 75204896 and 75206096, */
+  static const number_t five_minutes[] = {
+    { 75204900., "20890\\uh\\d15\\um\\d" }, { 75205200., "20\\um\\d" },
+    { 75205500., "25\\um\\d" }, { 75205800., "30\\um\\d" }, { 75206100., "35\\um\\d" }, { 0., NULL }
+  };
+  /* or 75204896 and 75205136, with seconds in the labels, as the axis is shorter, */
+  static const number_t half_minutes[] = {
+    { 75204900., "20890\\uh\\d15\\um\\d00\\us\\d" }, { 75204930., "30\\us\\d" },
+    { 75204960., "16\\um\\d00\\us\\d" }, { 75204990., "30\\us\\d" },
+    { 75205020., "17\\um\\d00\\us\\d" }, { 75205050., "30\\us\\d" },
+    { 75205080., "18\\um\\d00\\us\\d" }, { 75205110., "30\\us\\d" },
+    { 75205140., "19\\um\\d00\\us\\d" }, { 0., NULL }
+  };
+  /* here 16, and the limits are 176424832 and 176427712, */
+  static const number_t six_minutes[] = {
+    { 176424840., "49006\\uh\\d54\\um\\d" }, { 176425200., "49007\\uh\\d00\\um\\d" },
+    { 176425560., "06\\um\\d" }, { 176425920., "12\\um\\d" }, { 176426280., "18\\um\\d" },
+    { 176426640., "24\\um\\d" }, { 176427000., "30\\um\\d" }, { 176427360., "36\\um\\d" },
+    { 176427720., "42\\um\\d" }, { 0., NULL }
+  };
+  /* here 32, and the limits are 495946816 and 495918016, */
+  static const number_t hours[] = {
+    { 495946800., "137763\\uh\\d" }, { 495943200., "137762\\uh\\d" },
+    { 495939600., "137761\\uh\\d" }, { 495936000., "137760\\uh\\d" },
+    { 495932400., "137759\\uh\\d" }, { 495928800., "137758\\uh\\d" },
+    { 495925200., "137757\\uh\\d" }, { 495921600., "137756\\uh\\d" },
+    { 495918000., "137755\\uh\\d" }, { 0., NULL }
+  };
+  /* and here 256, and the limits are 2200176128 and 2200521728 */
+  static const number_t days[] = {
+    { 2200176000., "25465\\ud\\d" }, { 2200262400., "25466\\ud\\d" },
+    { 2200348800., "25467\\ud\\d" }, { 2200435200., "25468\\ud\\d" },
+    { 2200521600., "25469\\ud\\d" }, { 0., NULL }
+  };
+  /* In double precision the limit 75204896 is what it says, though it is the number in single
+   * precision for 75204900 */
+  static const number_t before_a_minute[] = {
+    { 75204660., "20890\\uh\\d11\\um\\d" }, { 75204720., "12\\um\\d" },
+    { 75204780., "13\\um\\d" }, { 75204840., "14\\um\\d" }, { 0., NULL }
+  };
+  /* and a sixteenth of a second is exact in single precision, but 78956.06 is not that limit */
+  static const number_t from_a_sixteenth[] = {
+    { 78956.08, "21\\uh\\d55\\um\\d56.\\b\\us\\d08" }, { 78956.1, "56.\\b\\us\\d10" },
+    { 78956.12, "56.\\b\\us\\d12" }, { 78956.14, "56.\\b\\us\\d14" },
+    { 78956.16, "56.\\b\\us\\d16" }, { 78956.18, "56.\\b\\us\\d18" }, { 0., NULL }
+  };
+  static const struct
+  {
+    time_axis_t axis;
+    int in_single;
+    int without_ticks; /* PGBOX counts them from zero, and an int does not hold their number */
+  } axes[] = {
     { { "YH", 0., 0.9, 0., nine_tenths, "00.\\b\\us\\d0", 0., 0 }, 1 },
     { { "YH", 0.4, 1.8, 0., from_four_tenths, "00.\\b\\us\\d4", 0., 0 }, 1 },
     { { "YH", 0.4, 1.8, 0.2, from_four_tenths, "00.\\b\\us\\d4", 0., 0 }, 1 },
@@ -910,7 +1034,17 @@ check_decimal_limits (void)
     { { "YH", 566831.625, 566831.125, 0., week, "11.\\b\\us\\d6", 0., 0 }, 1 },
     { { "YH", 4194304., 4194305., 0., month, "04.\\b\\us\\d0", 0., 0 }, 1 },
     { { "YHX", 1766793600., 1766793610., 0., year, "00\\us\\d", 0., 0 }, 0 },
-    { { "YHX", 5184000000., 5184000005., 0., century, "00\\us\\d", 0., 0 }, 0 },
+    { { "YHX", 5184000000., 5184000005., 0., century, "00\\us\\d", 0., 0 }, 0, 1 },
+    { { "YH", 10000.003, 10000.006, 0., thousandths, "40.\\b\\us\\d003", 0., 0 }, 1 },
+    { { "YH", 70000.36, 70000.44, 0.02, hundredths, "40.\\b\\us\\d36", 0., 0 }, 1 },
+    { { "YH", 100000.25, 100000.125, 0., from_a_quarter, "40.\\b\\us\\d24", 0., 0 }, 1 },
+    { { "YH", 75204900., 75206100., 300., five_minutes, "15\\um\\d", 0., 0 }, 1 },
+    { { "YH", 75204900., 75205140., 0., half_minutes, "00\\us\\d", 0., 0 }, 1 },
+    { { "YH", 176424840., 176427720., 0., six_minutes, "54\\um\\d", 0., 0 }, 1 },
+    { { "YH", 495946800., 495918000., 3600., hours, "137763\\uh\\d", 0., 0 }, 1 },
+    { { "H", 2200176000., 2200521600., 86400., days, "25465\\ud\\d", 0., 0 }, 1 },
+    { { "YH", 75204656., 75204896., 60., before_a_minute, "11\\um\\d", 0., 0 }, 0 },
+    { { "YH", 78956.0625, 78956.1875, 0., from_a_sixteenth, "56.\\b\\us\\d08", 0., 0 }, 0 },
   };
   int style, i, in_double, direction;
 
@@ -919,13 +1053,14 @@ check_decimal_limits (void)
       CHECK (giza_set_page_style (styles[style]) == 0);
       for (i = 0; i < (int) (sizeof (axes) / sizeof (axes[0])); i++)
         for (in_double = axes[i].in_single ? 0 : 1; in_double < 2; in_double++)
-          for (direction = 0; direction < 3; direction++)
-            {
-              time_axis_t axis = axes[i].axis;
+          {
+            time_axis_t axis = axes[i].axis;
 
-              axis.in_double = in_double;
+            axis.in_double = in_double;
+            for (direction = 0; direction < 3; direction++)
               CHECK (times_are_right (&axis, direction > 0, direction == 2));
-            }
+            CHECK (axes[i].without_ticks || time_ticks_are_right (styles[style], &axis));
+          }
     }
 }
 

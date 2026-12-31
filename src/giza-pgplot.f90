@@ -2094,13 +2094,25 @@ end subroutine PGSWIN
 ! Status: IMPLEMENTED
 !------------------------------------------------------------------------
 subroutine PGTBOX (XOPT, XTICK, NXSUB, YOPT, YTICK, NYSUB)
- use giza, only:giza_box_time
+ use, intrinsic :: iso_c_binding, only:c_char,c_float,c_int,c_null_char
  implicit none
  real,      intent(in) :: XTICK, YTICK
  integer,   intent(in) :: NXSUB, NYSUB
  character, intent(in) :: XOPT*(*), YOPT*(*)
 
- call giza_box_time(XOPT, XTICK, NXSUB, YOPT, YTICK, NYSUB)
+ interface
+    subroutine box_time(xopt,xtick,nxsub,yopt,ytick,nysub) bind(C, name="giza_box_time_float")
+      import :: c_char, c_float, c_int
+      character(kind=c_char), intent(in) :: xopt(*),yopt(*)
+      real(kind=c_float), intent(in), value :: xtick,ytick
+      integer(kind=c_int), intent(in), value :: nxsub,nysub
+    end subroutine box_time
+ end interface
+
+ ! PGSWIN rounds the limits to single precision, and giza_box_time_float allows for that also
+ ! at large times, where giza_box_time does not
+ call box_time(trim(XOPT)//c_null_char, XTICK, NXSUB, &
+               trim(YOPT)//c_null_char, YTICK, NYSUB)
 
 end subroutine PGTBOX
 

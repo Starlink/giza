@@ -50,12 +50,13 @@ extern int        units_giza(int pgplotunits);
 
 
 /* Local support routines */
+static void       _giza_box_time(const char *xopt, double xtick, int nxsub, const char *yopt, double ytick, int nysub, int in_single);
 void              _giza_tbx1(char axis, int* doday, int dopara, double tmin, double tmax, double* tick, int* nsub, double* tscale );
 tick_ntick const* _giza_tbx2(float tock, tick_ntick const* ticks, double* tick, int* nsub);
 void              _giza_tbx3(int doday, int npl, double tscale, float tints, int nticmx, tick_ntick const** tickptrptr, tick_ntick const* ticks,
                          char axis, int dopara, char const* str, double* tick, int* nsub );
 void              _giza_tbx4(int doday, char const* suptyp, char axis, int convtl, int first, double tmin, double tmax, int tscale,
-                         double tick, int do2, int dopara, int mod24);
+                         double tick, int do2, int dopara, int mod24, int in_single);
 void              _giza_tbx5(int doday, double tsec, tmstamp* ts);
 void              _giza_tbx6(int doday, int mod24, int tscale, tmstamp const* ts, int ival[3], double* rval, int writ[4]);
 void              _giza_tbx7(char const* suptyp, char signf, char asign, int ival[3], double rval, int writ[4], int sprec, int do2, char* text, int* tlen, int* last);
@@ -111,6 +112,15 @@ int _giza_npl(int nmax, int n) {
     void
      giza_box_time (const char *xopt, double xtick, int nxsub,
              const char *yopt, double ytick, int nysub)
+{
+  _giza_box_time (xopt, xtick, nxsub, yopt, ytick, nysub, 0);
+}
+
+/* The box of both interfaces. in_single says that it is giza_box_time_float, which PGTBOX
+ * calls. */
+    static void
+     _giza_box_time (const char *xopt, double xtick, int nxsub,
+             const char *yopt, double ytick, int nysub, int in_single)
 {
   if (!_giza_check_device_ready ("giza_box_time"))
       return;
@@ -228,9 +238,9 @@ int _giza_npl(int nmax, int n) {
           mod24 = 1;
 
       if( strchr(xopt_cp, 'N') )
-          _giza_tbx4(dodayx, suptyp, 'X', 1, first, Dev[id].Win.xmin, Dev[id].Win.xmax, tscalx, xtickd, do2, dopara, mod24);
+          _giza_tbx4(dodayx, suptyp, 'X', 1, first, Dev[id].Win.xmin, Dev[id].Win.xmax, tscalx, xtickd, do2, dopara, mod24, in_single);
       if( strchr(xopt_cp, 'M') )
-          _giza_tbx4(dodayx, suptyp, 'X', 0, first, Dev[id].Win.xmin, Dev[id].Win.xmax, tscalx, xtickd, do2, dopara, mod24);
+          _giza_tbx4(dodayx, suptyp, 'X', 0, first, Dev[id].Win.xmin, Dev[id].Win.xmax, tscalx, xtickd, do2, dopara, mod24, in_single);
 
   }
   /* Repeat for y-axis */
@@ -257,9 +267,9 @@ int _giza_npl(int nmax, int n) {
           mod24 = 1;
 
       if( strchr(yopt_cp, 'N') )
-          _giza_tbx4(dodayy, suptyp, 'Y', 1, first, Dev[id].Win.ymin, Dev[id].Win.ymax, tscaly, ytickd, do2, dopara, mod24);
+          _giza_tbx4(dodayy, suptyp, 'Y', 1, first, Dev[id].Win.ymin, Dev[id].Win.ymax, tscaly, ytickd, do2, dopara, mod24, in_single);
       if( strchr(yopt_cp, 'M') )
-          _giza_tbx4(dodayy, suptyp, 'Y', 0, first, Dev[id].Win.ymin, Dev[id].Win.ymax, tscaly, ytickd, do2, dopara, mod24);
+          _giza_tbx4(dodayy, suptyp, 'Y', 0, first, Dev[id].Win.ymin, Dev[id].Win.ymax, tscaly, ytickd, do2, dopara, mod24, in_single);
   }
   free(xopt_cp);
   free(yopt_cp);
@@ -268,7 +278,11 @@ int _giza_npl(int nmax, int n) {
 /**
  * Drawing: giza_box_time_float
  *
- * Synopsis: Same functionality as giza_box_time but takes floats instead of doubles.
+ * Synopsis: Same functionality as giza_box_time but takes floats instead of doubles, for a
+ *           window that was set with giza_set_window_float. The limits of such a window are
+ *           rounded, at large times by some seconds. A tick that is the same number as a limit
+ *           in single precision has its label at that end of the axis, unless such numbers are
+ *           too far from each other there to tell the labels apart.
  *
  * See Also: giza_box_time, giza_box
  */
@@ -279,7 +293,7 @@ giza_box_time_float (const char *xopt, float xtick, int nxsub,
     if (!_giza_check_device_ready ("giza_box_time_float"))
         return;
 
-    giza_box_time (xopt, (double) xtick, nxsub, yopt, (double) ytick, nysub);
+    _giza_box_time (xopt, (double) xtick, nxsub, yopt, (double) ytick, nysub, 1);
 }
 
 /***************************************************************************************************
@@ -578,7 +592,7 @@ void _giza_tbx3( int doday, int npl, double tscale, float tints, int nticmx, tic
     double       lens, lenx, leny;
     float const  interval = (float)*tick;
     float const  number = tints / interval;
-    int const    ntick = (int)number;
+    int const    ntick = (int)MIN(number, (double)INT_MAX);
 
     /* a label does not fit if it is longer than most of the space between two ticks */
     giza_qtextlen(GIZA_UNITS_WORLD, str, &lenx, &leny);
@@ -627,14 +641,35 @@ void _giza_tbx3( int doday, int npl, double tscale, float tints, int nticmx, tic
  * That is so if both limits are such numbers, and if the space between two such numbers is less
  * than half of the last digit of the labels, in seconds. A limit is then the number in single
  * precision for one label only, and one that is exact in eighths of a second is not taken for
- * a label beside it: 0.125 is a quarter of a digit from 0.1. */
+ * a label beside it: 0.125 is a quarter of a digit from 0.1.
+ *
+ * For giza_box_time_float, and so for PGTBOX, the space can be larger (in_single). Limits that
+ * are such numbers are taken there for rounded ones:
+ *
+ * With whole seconds, minutes, hours or days in the labels the space is less than the interval.
+ * A limit is then the number of one tick only.
+ *
+ * With hundredths or thousandths of a second it is less than the last digit. The nearest label
+ * that is not the eighth itself is half a digit from it or more, and is rounded by at most half
+ * the space. So with an interval that PGTBOX chooses it is not taken for the eighth. One that
+ * the caller gives has an error of its own, as 0.02 is 0.0199999996, and with both errors a
+ * label can still be at a limit in eighths that is beside it.
+ *
+ * In giza_box_time a limit can be such a number by chance, so that the space is never larger
+ * than half of the last digit there. */
 static int
-_giza_tbx_is_single (double tmin, double tmax, double digit)
+_giza_tbx_is_single (double tmin, double tmax, double tick, int sprec, int in_single)
 {
   const float largest = (float) MAX (fabs (tmin), fabs (tmax));
+  const double space = nextafterf (largest, FLT_MAX) - largest;
+  const double digit = pow (10., -sprec);
+  double most = 0.5 * digit;
 
-  return (float) tmin == tmin && (float) tmax == tmax
-    && nextafterf (largest, FLT_MAX) - largest < 0.5 * digit;
+  if (in_single && sprec == 0)
+    most = tick;
+  else if (in_single && sprec > 1)
+    most = digit;
+  return (float) tmin == tmin && (float) tmax == tmax && space < most;
 }
 
 /* Whether a time comes after another one if the axis goes in the direction sd. The time of a
@@ -678,6 +713,7 @@ C  TICK   :  Major tick interval in seconds
 C  DO2    :  If .true., write labels less than 10 with a leading zero.
 C  DOPARA :  Y axis label parallel to axis, else perpendicular
 C  MOD24  :  HH field labelled as modulo 24
+C  IN_SINGLE: True for PGTBOX, where the limits are taken for rounded ones
 C
 C 05-Sep-1988 - new routine (Neil Killeen)
 C 20-Apr-1991 - add support for new DD (day) field [nebk]
@@ -686,7 +722,7 @@ C               ticks bug too [nebk]
 C 15-Jan-1995 - Add argument MOD24
 */
 void _giza_tbx4(int doday, char const* suptyp, char axis, int convtl, int first, double tmin, double tmax, int tscale,
-            double tick, int do2, int dopara, int mod24) {
+            double tick, int do2, int dopara, int mod24, int in_single) {
     enum { maxtik = 1000 };
 
     tmstamp      timestamps[maxtik], timel;
@@ -719,7 +755,7 @@ void _giza_tbx4(int doday, char const* suptyp, char axis, int convtl, int first,
             sprec = 1;
     }
     unit   = pow(10.0, sprec);
-    single = _giza_tbx_is_single(tmin, tmax, 1. / unit);
+    single = _giza_tbx_is_single(tmin, tmax, tick, sprec, in_single);
 
     /* C  Find first tick.  Return if none.
        NT is rounded towards zero, and a limit can be a little too close to zero for the tick
