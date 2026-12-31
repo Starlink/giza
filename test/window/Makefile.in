@@ -106,7 +106,8 @@ mkinstalldirs = $(install_sh) -d
 CONFIG_HEADER = $(top_builddir)/config.h
 CONFIG_CLEAN_FILES =
 CONFIG_CLEAN_VPATH_FILES =
-am__EXEEXT_1 = test-window-sheet$(EXEEXT) test-window-server$(EXEEXT) \
+am__EXEEXT_1 = test-window-sheet$(EXEEXT) \
+	test-window-defaults$(EXEEXT) test-window-server$(EXEEXT) \
 	test-window-device$(EXEEXT) test-window-cursor$(EXEEXT) \
 	test-window-minimized$(EXEEXT) test-window-session$(EXEEXT)
 test_window_cursor_SOURCES = test-window-cursor.c
@@ -116,6 +117,8 @@ AM_V_lt = $(am__v_lt_@AM_V@)
 am__v_lt_ = $(am__v_lt_@AM_DEFAULT_V@)
 am__v_lt_0 = --silent
 am__v_lt_1 = 
+test_window_defaults_SOURCES = test-window-defaults.c
+test_window_defaults_OBJECTS = test-window-defaults.$(OBJEXT)
 test_window_device_SOURCES = test-window-device.c
 test_window_device_OBJECTS =  \
 	test_window_device-test-window-device.$(OBJEXT)
@@ -133,6 +136,8 @@ am__DEPENDENCIES_1 =
 am__DEPENDENCIES_2 = ../../src/libcpgplot.la ../../src/libgiza.la \
 	$(am__DEPENDENCIES_1)
 test_window_cursor_DEPENDENCIES = $(am__DEPENDENCIES_2)
+test_window_defaults_DEPENDENCIES = ../../window/libsheet.la \
+	../../src/libgiza.la $(am__DEPENDENCIES_1)
 test_window_device_DEPENDENCIES = ../../src/libcpgplot.la \
 	../../src/libgiza.la $(am__DEPENDENCIES_1)
 test_window_minimized_DEPENDENCIES = ../../window/libsheet.la \
@@ -159,7 +164,8 @@ am__v_at_1 =
 DEFAULT_INCLUDES = -I.@am__isrc@ -I$(top_builddir)
 depcomp = $(SHELL) $(top_srcdir)/build/depcomp
 am__maybe_remake_depfiles = depfiles
-am__depfiles_remade = ./$(DEPDIR)/test-window-minimized.Po \
+am__depfiles_remade = ./$(DEPDIR)/test-window-defaults.Po \
+	./$(DEPDIR)/test-window-minimized.Po \
 	./$(DEPDIR)/test-window-sheet.Po \
 	./$(DEPDIR)/test_window_cursor-test-window-cursor.Po \
 	./$(DEPDIR)/test_window_device-test-window-device.Po \
@@ -185,12 +191,12 @@ AM_V_CCLD = $(am__v_CCLD_@AM_V@)
 am__v_CCLD_ = $(am__v_CCLD_@AM_DEFAULT_V@)
 am__v_CCLD_0 = @echo "  CCLD    " $@;
 am__v_CCLD_1 = 
-SOURCES = test-window-cursor.c test-window-device.c \
-	test-window-minimized.c test-window-server.c \
-	test-window-session.c test-window-sheet.c
-DIST_SOURCES = test-window-cursor.c test-window-device.c \
-	test-window-minimized.c test-window-server.c \
-	test-window-session.c test-window-sheet.c
+SOURCES = test-window-cursor.c test-window-defaults.c \
+	test-window-device.c test-window-minimized.c \
+	test-window-server.c test-window-session.c test-window-sheet.c
+DIST_SOURCES = test-window-cursor.c test-window-defaults.c \
+	test-window-device.c test-window-minimized.c \
+	test-window-server.c test-window-session.c test-window-sheet.c
 am__can_run_installinfo = \
   case $$AM_UPDATE_INFO_DIR in \
     n|no|NO) false;; \
@@ -590,13 +596,14 @@ AM_CPPFLAGS = -I$(top_srcdir)/src -I$(top_builddir)/src -I$(top_srcdir)/window \
 
 AM_LDFLAGS = -no-install -lm
 CLEANFILES = *.pdf
-window_tests = test-window-sheet test-window-server test-window-device test-window-cursor \
-	test-window-minimized test-window-session
+window_tests = test-window-sheet test-window-defaults test-window-server test-window-device \
+	test-window-cursor test-window-minimized test-window-session
 
 dist_check_SCRIPTS = test-window-ssh test-window-x11 test-wrapper
 test_window_sheet_LDADD = ../../window/libsheet.la ../../src/libcpgplot.la \
 	../../src/libgiza.la $(CAIRO_LIBS)
 
+test_window_defaults_LDADD = ../../window/libsheet.la ../../src/libgiza.la $(CAIRO_LIBS)
 test_window_server_CPPFLAGS = $(AM_CPPFLAGS) \
 	-DWINDOW_PROGRAM='"$(abs_top_builddir)/window/giza-window"'
 
@@ -654,6 +661,10 @@ test-window-cursor$(EXEEXT): $(test_window_cursor_OBJECTS) $(test_window_cursor_
 	$(AM_JOBSERVER)@rm -f test-window-cursor$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_window_cursor_OBJECTS) $(test_window_cursor_LDADD) $(LIBS)
 
+test-window-defaults$(EXEEXT): $(test_window_defaults_OBJECTS) $(test_window_defaults_DEPENDENCIES) $(EXTRA_test_window_defaults_DEPENDENCIES) 
+	$(AM_JOBSERVER)@rm -f test-window-defaults$(EXEEXT)
+	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_window_defaults_OBJECTS) $(test_window_defaults_LDADD) $(LIBS)
+
 test-window-device$(EXEEXT): $(test_window_device_OBJECTS) $(test_window_device_DEPENDENCIES) $(EXTRA_test_window_device_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-window-device$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_CCLD)$(LINK) $(test_window_device_OBJECTS) $(test_window_device_LDADD) $(LIBS)
@@ -680,6 +691,7 @@ mostlyclean-compile:
 distclean-compile:
 	-rm -f *.tab.c
 
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-window-defaults.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-window-minimized.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test-window-sheet.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test_window_cursor-test-window-cursor.Po@am__quote@ # am--include-marker
@@ -1001,6 +1013,13 @@ test-window-sheet.log: test-window-sheet$(EXEEXT)
 	--log-file $$b.log --trs-file $$b.trs \
 	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
 	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test-window-defaults.log: test-window-defaults$(EXEEXT)
+	@p='test-window-defaults$(EXEEXT)'; \
+	b='test-window-defaults'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
 test-window-server.log: test-window-server$(EXEEXT)
 	@p='test-window-server$(EXEEXT)'; \
 	b='test-window-server'; \
@@ -1191,6 +1210,7 @@ clean-am: clean-checkPROGRAMS clean-generic clean-libtool \
 	mostlyclean-am
 
 distclean: distclean-am
+	-rm -f ./$(DEPDIR)/test-window-defaults.Po
 	-rm -f ./$(DEPDIR)/test-window-minimized.Po
 	-rm -f ./$(DEPDIR)/test-window-sheet.Po
 	-rm -f ./$(DEPDIR)/test_window_cursor-test-window-cursor.Po
@@ -1242,6 +1262,7 @@ install-ps-am:
 installcheck-am:
 
 maintainer-clean: maintainer-clean-am
+	-rm -f ./$(DEPDIR)/test-window-defaults.Po
 	-rm -f ./$(DEPDIR)/test-window-minimized.Po
 	-rm -f ./$(DEPDIR)/test-window-sheet.Po
 	-rm -f ./$(DEPDIR)/test_window_cursor-test-window-cursor.Po
