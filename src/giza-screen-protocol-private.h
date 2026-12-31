@@ -24,7 +24,11 @@
 #include <stdint.h>
 
 /* Changes with any change of a message, and with the format of the list of what is drawn, which
- * STEPS has */
+ * STEPS has.
+ *
+ * From the first release of giza with giza-window on, a giza-window with a new number still works
+ * with the programs of older releases: it answers a HELLO that has the number of a released
+ * version with that number, and serves the program as that version does. */
 #define GIZA_SCREEN_PROTOCOL 3
 
 /* What a program gets from the library or the window program if the other one has another
