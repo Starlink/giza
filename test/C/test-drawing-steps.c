@@ -12,6 +12,7 @@
 #include <cpgplot.h>
 #include <giza.h>
 #include <math.h>
+#include <setjmp.h>
 #include <stdint.h>
 #include <sys/stat.h>
 #include <time.h>
@@ -743,6 +744,32 @@ check_others (void)
   CHECK (giza_set_page_style (GIZA_PAGE_STYLE_PGPLOT) == 0);
 }
 
+static jmp_buf way_out;
+
+static void
+jump_out (void *closure)
+{
+  (void) closure;
+  longjmp (way_out, 1);
+}
+
+/* A jump out of closing a device, here while its context is destroyed, leaves no pointer to what is
+ * not there any more */
+static void
+check_jump (const char *device)
+{
+  static const cairo_user_data_key_t key;
+
+  open_device (device);
+  CHECK (cairo_set_user_data (Dev[id].context, &key, &way_out, jump_out) == CAIRO_STATUS_SUCCESS);
+  if (setjmp (way_out) == 0)
+    {
+      cpgclos ();
+      CHECK (0);
+    }
+  CHECK (!Dev[id].deviceOpen && Dev[id].context == NULL);
+}
+
 int
 main (void)
 {
@@ -778,6 +805,7 @@ main (void)
       check_clip (device);
       check_hatching (device);
       check_negative_radius (device);
+      check_jump (device);
       check_pens (device);
       check_missing (device, devices[i].name);
       check_many_dashes (device, devices[i].name);

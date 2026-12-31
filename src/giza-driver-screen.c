@@ -636,13 +636,14 @@ _giza_close_device_screen (void)
 {
   giza_screen_device_t *screen = Dev[id].screen;
 
+  /* a jump out of this leaves nothing that could be used or freed again */
+  Dev[id].screen = NULL;
   if (screen)
     {
       _giza_screen_free (screen->connection);
       free (screen->failure);
     }
   free (screen);
-  Dev[id].screen = NULL;
   if (Dev[id].surface)
     _giza_free_drawing ();
 }

@@ -846,6 +846,8 @@ giza_close_device (void)
  */
 void
 _giza_close_device_unchecked (void) {
+  cairo_t *context;
+
 #ifdef _GIZA_HAS_SCREEN
   if (Dev[id].screen)
     _giza_finish_device_screen ();
@@ -862,9 +864,11 @@ _giza_close_device_unchecked (void) {
       Dev[id].cairo_context_bound = 0;
     }
 
-  /* destroy the cairo context unless caller-owned */
-  if (Dev[id].context && !Dev[id].external_cairo)
-      cairo_destroy(Dev[id].context);
+  /* destroy the cairo context unless caller-owned; a jump out of that leaves none */
+  context = Dev[id].context;
+  Dev[id].context = NULL;
+  if (context && !Dev[id].external_cairo)
+      cairo_destroy(context);
 
   if (Dev[id].external_cairo)
     _giza_unbind_cairo_context ();
