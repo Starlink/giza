@@ -6,10 +6,11 @@ program test_pgfunctions
 ! Test the window of PGFUNX, PGFUNY and PGFUNT if they start a page: 5% of the range of the
 ! function is left on both sides of it, or 1 if it is constant.
  implicit none
+ integer, external :: pgopen
  integer :: nfail
 
  nfail = 0
- if (pgopen_png('test-pgfunctions.png') <= 0) stop 2
+ if (pgopen('/NULL') <= 0) stop 2
 
  call pgfunx(parabola, 20, -1., 3., 0)
  call check('PGFUNX', -1., 3., -0.45, 9.45)
@@ -26,20 +27,10 @@ program test_pgfunctions
  call check('PGFUNT of constants', 1., 3., 1., 3.)
  call pgclos
 
- open(unit=11, file='test-pgfunctions.png', status='old')
- close(11, status='delete')
  if (nfail > 0) stop 1
  write(*,*) 'test of functions passed'
 
 contains
-
- integer function pgopen_png(name)
-  character(len=*), intent(in) :: name
-  integer, external :: pgopen
-
-  pgopen_png = pgopen(name//'/PNG')
-  if (pgopen_png > 0) call pgask(.false.)
- end function pgopen_png
 
  real function parabola(x)
   real, intent(in) :: x
