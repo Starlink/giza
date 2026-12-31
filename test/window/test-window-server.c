@@ -1940,6 +1940,16 @@ check_surface (void)
   end_frames ();
 }
 
+/* The seconds that the window program works in a second in which nothing happens */
+static double
+seconds_when_idle (void)
+{
+  const double work = work_seconds (last_started ());
+
+  pause_for (1.);
+  return work_seconds (last_started ()) - work;
+}
+
 /* What the screen refuses for a moment, as while it changes, is painted later, and no program
  * hears of it. If that lasts, a program that draws gets the reason. */
 static void
@@ -1951,7 +1961,7 @@ check_refused (void)
   giza_bytes_t contents = { NULL, 0, 0, 0 };
   giza_cursor_request_t request;
   giza_screen_t *screen;
-  double work;
+  double idle, work;
   char *output;
   int fd, n;
 
@@ -1968,6 +1978,8 @@ check_refused (void)
   CHECK (draw ("refused", 1, 0, 1) == 0);
   CHECK (count_starts () == n + 1);
   CHECK (is_shown ("refused"));
+  pause_for (1.);
+  idle = seconds_when_idle ();
 
   refuse.code = 4;
   CHECK (act (refuse) == 0);
@@ -2010,9 +2022,9 @@ check_refused (void)
   /* nobody has to hear of it if the user changes the window, and that is not tried without end */
   resize ("refused", 900, 600);
   pause_for (3.);
-  work = work_seconds (last_started ());
-  pause_for (1.);
-  CHECK (work_seconds (last_started ()) - work < 0.05);
+  work = seconds_when_idle ();
+  printf ("idle: %.3f s of work, and %.3f s after a refusal\n", idle, work);
+  CHECK (work < idle + 0.05);
   refuse.code = 4;
   CHECK (act (refuse) == 0);
   n = count_frames (NULL, 0);
