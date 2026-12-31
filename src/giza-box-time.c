@@ -30,6 +30,8 @@
 #include <string.h>
 #include <stdlib.h>
 #include <ctype.h>
+#include <float.h>
+#include <limits.h>
 #include <math.h>
 
 typedef struct _tick_ntick {
@@ -49,8 +51,8 @@ extern int        units_giza(int pgplotunits);
 
 /* Local support routines */
 void              _giza_tbx1(char axis, int* doday, int dopara, double tmin, double tmax, double* tick, int* nsub, double* tscale );
-tick_ntick const* _giza_tbx2(double tock, tick_ntick const* ticks, double* tick, int* nsub);
-void              _giza_tbx3(int doday, int npl, double tscale, double tints, int nticmx, tick_ntick const** tickptrptr, tick_ntick const* ticks,
+tick_ntick const* _giza_tbx2(float tock, tick_ntick const* ticks, double* tick, int* nsub);
+void              _giza_tbx3(int doday, int npl, double tscale, float tints, int nticmx, tick_ntick const** tickptrptr, tick_ntick const* ticks,
                          char axis, int dopara, char const* str, double* tick, int* nsub );
 void              _giza_tbx4(int doday, char const* suptyp, char axis, int convtl, int first, double tmin, double tmax, int tscale,
                          double tick, int do2, int dopara, int mod24);
@@ -347,20 +349,21 @@ void _giza_tbx1( char axis, int* doday, int dopara, double tmin, double tmax, do
 
     int               npl, ntick;
     char              str[15] = {0,};
-    double            tock, tock2, tint, tints, tmins, tmaxs;
+    float             tock, tock2, tint, tints, tmins, tmaxs;
     const int         nticmx = 8;
     tick_ntick const* tickptr = NULL;
 
     if( fabs(tmin)<secday && fabs(tmax)<secday )
         *doday = 0;
 
-    /* the limits are numbers in single precision, and so is the length of the axis: from 0.1
-       to 1.1 it is 1, and not a little more */
-    tint  = (float) fabs(tmax - tmin);
+    /* The interval is chosen in single precision, as in pgtbox.f. The limits of PGSWIN are such
+       numbers, with which an axis from 0.1 to 1.1 has a length of 1 and one from 0 to 0.9 nine
+       ticks of 0.1. In double precision it would be a little more, or less. */
+    tint  = (float) MIN(fabs(tmax - tmin), FLT_MAX);
     *tick = fabs(*tick);
 
     if( !_giza_equal(*tick, 0.) ) {
-        if( (float)*tick >= (float)tint ) {
+        if( (float)*tick >= tint ) {
             _giza_warning("PGTBOX", "The interval is not shorter than the axis, choosing another one");
             *tick = 0.0;
         } else if( *tick<0.001 ) {
@@ -406,21 +409,19 @@ void _giza_tbx1( char axis, int* doday, int dopara, double tmin, double tmax, do
        C  The tick choosing algorithm is not very robust, so watch out
        C  if you fiddle anything.
        */
-    tints = tint / *tscale;
+    tints = (float)(tint / *tscale);
     if( _giza_equal(*tscale, 1) ) {
         /*
         C  Time in seconds.  If the time interval is very small, may need to
         C  label with up to 3 decimal places.  Have less ticks to help prevent
         C  label overwrite. STR is a dummy tick label to assess label
         C  overwrite potential
-        The interval is compared in single precision, where 0.1 is a little
-        more than 0.1.
         */
         if( dopara ) {
-            if( (float)tints<=0.01f ) {
+            if( tints<=0.01f ) {
                 ntick = 4;
                 strcpy(str,"60.423");
-            } else if( (float)tints<=0.1f ) {
+            } else if( tints<=0.1f ) {
                 ntick = 5;
                 strcpy(str,"60.42");
             } else if( tints<=1 ) {
@@ -467,9 +468,9 @@ void _giza_tbx1( char axis, int* doday, int dopara, double tmin, double tmax, do
                C  ticks for big numbers or the parallel labels will overwrite.
                */
            if( dopara ) {
-               tmins = fabs(tmin) / *tscale;
-               tmaxs = fabs(tmax) / *tscale;
-               npl   = _giza_npl(-1, (int)rint(MAXf(tints, MAXf(tmins, tmaxs))));
+               tmins = (float)(fabs(tmin) / *tscale);
+               tmaxs = (float)(fabs(tmax) / *tscale);
+               npl   = _giza_npl(-1, (int)rint(MIN(MAXf(tints, MAXf(tmins, tmaxs)), (double)INT_MAX)));
 
                if( npl<=3 )
                    ntick = 6;
@@ -485,8 +486,8 @@ void _giza_tbx1( char axis, int* doday, int dopara, double tmin, double tmax, do
                ntick  = 6;
            }
            tock    = tints / ntick;
-           npl     = _giza_npl(-1, (int)rint(tock));
-           tock2   = tock / pow(10, npl-1);
+           npl     = _giza_npl(-1, (int)rint(MIN(tock, (double)INT_MAX)));
+           tock2   = (float)(tock / pow(10, npl-1));
            tickptr = _giza_tbx2(tock2, ticks4, tick, nsub);
            *tick   = *tick * pow(10, npl-1);
            _giza_tbx3(*doday, npl, *tscale, tints, nticmx, &tickptr, ticks4, axis, dopara, str, tick, nsub);
@@ -522,13 +523,13 @@ C 10-Jun-1993 - new routine [nebk]
 Harro Verkouter: use a list of C-structs to combine tick values + number of subdivisions
                  in stead of separate lists.
 */
-tick_ntick const* _giza_tbx2(double tock, tick_ntick const* ticks, double* tick, int* nsub) {
+tick_ntick const* _giza_tbx2(float tock, tick_ntick const* ticks, double* tick, int* nsub) {
     int               nsubd = *nsub;
-    double            dmin = strtod("Inf", NULL);
+    float             dmin = strtof("Inf", NULL);
     tick_ntick const* rv = NULL;
 
     while( ticks->nsubs ) {
-        double const diff = fabs(tock - ticks->ticks);
+        float const diff = fabsf(tock - (float)ticks->ticks);
         if( diff<dmin ) {
             rv    = ticks;
             *tick = rv->ticks;
@@ -573,9 +574,11 @@ C  NSUB   :  Number of minor ticks between major ticks.
 C
 C 10-Jun-1993 - new routine [nebk]
 */
-void _giza_tbx3( int doday, int npl, double tscale, double tints, int nticmx, tick_ntick const** tickptrptr, tick_ntick const* ticks, char axis, int dopara, char const* str, double* tick, int* nsub ) {
+void _giza_tbx3( int doday, int npl, double tscale, float tints, int nticmx, tick_ntick const** tickptrptr, tick_ntick const* ticks, char axis, int dopara, char const* str, double* tick, int* nsub ) {
     double       lens, lenx, leny;
-    int const    ntick = (int)(tints / *tick);
+    float const  interval = (float)*tick;
+    float const  number = tints / interval;
+    int const    ntick = (int)number;
 
     /* a label does not fit if it is longer than most of the space between two ticks */
     giza_qtextlen(GIZA_UNITS_WORLD, str, &lenx, &leny);
@@ -583,7 +586,7 @@ void _giza_tbx3( int doday, int npl, double tscale, double tints, int nticmx, ti
     lens = lenx;
     if( (dopara && axis=='Y') || (!dopara && axis=='X') )
         lens = leny;
-    int const overflow = dopara && (lens/tscale) > 0.9*(*tick);
+    int const overflow = dopara && (float)(lens/tscale) > 0.9f*interval;
 
     /* No action req'd if neither overflow detected nor the amount of ticks
        larger than what's deemed a useful maximum */
@@ -594,7 +597,7 @@ void _giza_tbx3( int doday, int npl, double tscale, double tints, int nticmx, ti
     if( _giza_equal(tscale, 1) || _giza_equal(tscale, 60) || (_giza_equal(tscale, 3600) && doday) ) {
         /* C  Time in seconds or minutes, or in hours with a day field */
         /* only if there  IS a next tick_ntick struct and it still fits */
-        if( ((*tickptrptr)+1)->nsubs && ((*tickptrptr)+1)->ticks<tints ) {
+        if( ((*tickptrptr)+1)->nsubs && (float)((*tickptrptr)+1)->ticks<tints ) {
             /* move the pointer one up */
             *tickptrptr = (*tickptrptr)+1;
             *tick       = (*tickptrptr)->ticks;
@@ -604,20 +607,47 @@ void _giza_tbx3( int doday, int npl, double tscale, double tints, int nticmx, ti
         /*C  Time in hours and no day field or time in days */
         /* Check IF there is a next one and it still fits */
         if( ((*tickptrptr)+1)->nsubs ) {
-            if( ((*tickptrptr)+1)->ticks * pow(10, npl-1) < tints ) {
+            if( (float)(((*tickptrptr)+1)->ticks * pow(10, npl-1)) < tints ) {
                 *tickptrptr = (*tickptrptr)+1;
                 *tick       = (*tickptrptr)->ticks * pow(10, npl-1);
                 *nsub       = (*tickptrptr)->nsubs;
             }
         } else {
             /* Otherwise fall back to smallest scaled up by 10** something */
-            if( (ticks->ticks * pow(10, npl)) < tints ) {
+            if( (float)(ticks->ticks * pow(10, npl)) < tints ) {
                 *tickptrptr = ticks;
                 *tick       = (*tickptrptr)->ticks * pow(10, npl);
                 *nsub       = (*tickptrptr)->nsubs;
             }
         }
     }
+}
+
+/* Whether single precision, in which pgtbox.f calculates, can decide which ticks are on an axis.
+ * That is so if both limits are such numbers, and if the space between two such numbers is less
+ * than half of the last digit of the labels, in seconds. A limit is then the number in single
+ * precision for one label only, and one that is exact in eighths of a second is not taken for
+ * a label beside it: 0.125 is a quarter of a digit from 0.1. */
+static int
+_giza_tbx_is_single (double tmin, double tmax, double digit)
+{
+  const float largest = (float) MAX (fabs (tmin), fabs (tmax));
+
+  return (float) tmin == tmin && (float) tmax == tmax
+    && nextafterf (largest, FLT_MAX) - largest < 0.5 * digit;
+}
+
+/* Whether a time comes after another one if the axis goes in the direction sd. The time of a
+ * tick is a multiple of the interval, which 0.2 seconds in double precision are not exactly.
+ * So it is on a limit in single precision if it is the same number there, as 0.4 and
+ * 0.400000006 are, and on one in double precision if the difference is not more than the three
+ * roundings of the interval, the multiple and the limit. */
+static int
+_giza_tbx_is_after (double time, double other, int sd, int single)
+{
+  if (single)
+    return sd > 0 ? (float) time > (float) other : (float) time < (float) other;
+  return sd * (time - other) > 2. * DBL_EPSILON * fabs (other);
 }
 
 /*
@@ -661,8 +691,8 @@ void _giza_tbx4(int doday, char const* suptyp, char axis, int convtl, int first,
 
     tmstamp      timestamps[maxtik], timel;
 
-    double       time, coord, fjust, rval, disp, unit;
-    int          is, sd, nt, izero, ipos, ineg, it, i, j, k, sprec, jst[2], jend[2], tlen, last;
+    double       nt, time, coord, fjust, rval, disp, unit;
+    int          is, sd, single, izero, ipos, ineg, it, i, j, k, sprec, jst[2], jend[2], tlen, last;
     int          ival[3], ivalo[3], ivalf[3], ivall[3], npass, inc;
     int          ivalz[3] = {0, 0, 0};  /* the fields of the zero tick */
     int          writ[4];
@@ -676,15 +706,6 @@ void _giza_tbx4(int doday, char const* suptyp, char axis, int convtl, int first,
     sd = (tmax<tmin) ? -1 : 1;
     is = (tmin<0.0)  ? -1 : 1;
 
-    /* C  Find first tick.  Return if none. */
-    nt = tmin /tick;
-    if( is*sd == 1 && fabs(tmin)>(abs(nt)*tick) )
-        nt += sd;
-    time = nt * tick;
-
-    if( (sd==1  && (time<tmin || time>tmax)) ||
-        (sd==-1 && (time>tmin || time<tmax)) )
-        return;
     /* C  Work out precision with which to write fractional seconds
        C  labels into the SS.S field. A tick of 0.01 in single precision is
        a little less than 0.01. */
@@ -692,12 +713,26 @@ void _giza_tbx4(int doday, char const* suptyp, char axis, int convtl, int first,
     if( tscale==1 ) {
         if( (float)tick < 0.01f )
             sprec = 3;
-        else if( tick < 0.1 )
+        else if( (float)tick < 0.1f )
             sprec = 2;
-        else if( tick < 1.0 )
+        else if( (float)tick < 1.0f )
             sprec = 1;
     }
-    unit = pow(10.0, sprec);
+    unit   = pow(10.0, sprec);
+    single = _giza_tbx_is_single(tmin, tmax, 1. / unit);
+
+    /* C  Find first tick.  Return if none.
+       NT is rounded towards zero, and a limit can be a little too close to zero for the tick
+       that is on it. It can be larger than an int: a time can be the seconds of a calendar. */
+    nt = trunc(tmin / tick);
+    if( _giza_tbx_is_after(tmin, nt * tick, sd, single) )
+        nt += sd;
+    else if( !_giza_tbx_is_after(tmin, (nt - sd) * tick, sd, single) )
+        nt -= sd;
+    time = nt * tick;
+
+    if( _giza_tbx_is_after(tmin, time, sd, single) || _giza_tbx_is_after(time, tmax, sd, single) )
+        return;
 
     /*
     C  Now step through time range in TICK increments and convert
@@ -706,8 +741,7 @@ void _giza_tbx4(int doday, char const* suptyp, char axis, int convtl, int first,
     it    = 0;
     izero = -1;
     while( 1 ) {
-        if( (sd==1  && time>(tmax+1e-5)) ||
-            (sd==-1 && time<(tmax-1e-5)) )
+        if( _giza_tbx_is_after(time, tmax + sd * 1.0e-5f, sd, single) )
             break;
         if( it>=maxtik ) {
             _giza_error("_giza_tbx4", "storage exhausted -- you have asked for far too many ticks");
@@ -716,10 +750,11 @@ void _giza_tbx4(int doday, char const* suptyp, char axis, int convtl, int first,
         /*
         C  Convert to (DD) HH MM SS.S and find fraction of window that this
         C  tick falls at. The seconds are rounded as the label has them, so
-        that 59.99 is not 60 of them but the next minute.
+        that 59.99 is not 60 of them but the next minute. A tick that is on a
+        limit in single precision is at that end of the window.
         */
         _giza_tbx5(doday, round(time * unit) / unit, &timestamps[it]);
-        timestamps[it].tfrac = (time - tmin) / (tmax - tmin);
+        timestamps[it].tfrac = MAX(0., MIN((time - tmin) / (tmax - tmin), 1.));
 
         /* note zero time */
         if( nt==0 )
@@ -947,14 +982,14 @@ void _giza_tbx5(int doday, double tsec, tmstamp* ts) {
         /* tmp now has integer # of days as double */
         ts->dd = (int)tmp;
         /* subtract the days */
-        tsec  -= ts->dd * (24*3600);
+        tsec  -= ts->dd * (24*3600.0);
     } else {
         ts->dd = 0;
     }
     /* Next up: hours */
     (void)modf(tsec / 3600, &tmp);
     ts->hh = (int)tmp;
-    tsec  -= ts->hh * 3600;
+    tsec  -= ts->hh * 3600.0;
     /* where there's hours, there's typically also minutes */
     (void)modf(tsec / 60, &tmp);
     ts->mm = (int)tmp;

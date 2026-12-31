@@ -683,6 +683,7 @@ typedef struct
   const char *field;      /* the last field of the first label */
   double fit;             /* how many fields of minutes fill an interval of 10 minutes, or 0
                              for characters of size 1 */
+  int in_double;          /* whether Giza's own functions set the window and draw the box */
 } time_axis_t;
 
 /* Whether an axis of time has its labels, and nothing else. All are centered on their ticks,
@@ -703,8 +704,12 @@ times_are_right (const time_axis_t *axis, int vertical, int upright)
     {
       CHECK (cpgopen ("a.png/PNG") > 0);
       cpgsvp (0.2, 0.8, 0.2, 0.8);
-      cpgswin (vertical ? 0. : axis->first, vertical ? 1. : axis->last,
-               vertical ? axis->first : 0., vertical ? axis->last : 1.);
+      if (axis->in_double)
+        giza_set_window (vertical ? 0. : axis->first, vertical ? 1. : axis->last,
+                         vertical ? axis->first : 0., vertical ? axis->last : 1.);
+      else
+        cpgswin (vertical ? 0. : axis->first, vertical ? 1. : axis->last,
+                 vertical ? axis->first : 0., vertical ? axis->last : 1.);
       if (axis->fit > 0.)
         {
           cpglen (4, "42m", &length[0], &length[1]);
@@ -713,13 +718,19 @@ times_are_right (const time_axis_t *axis, int vertical, int upright)
       cpgsch (size);
 
       start_list ();
-      if (i == 0)
+      if (i == 0 && axis->in_double)
+        giza_box_time (vertical ? "" : options, axis->interval, 0,
+                       vertical ? options : "", axis->interval, 0);
+      else if (i == 0)
         cpgtbox (vertical ? "" : options, axis->interval, 0,
                  vertical ? options : "", axis->interval, 0);
       else
         for (label = axis->labels; label->text; label++)
           {
-            const double place = (label->value - axis->first) / (axis->last - axis->first);
+            const double first = axis->in_double ? axis->first : (float) axis->first;
+            const double last = axis->in_double ? axis->last : (float) axis->last;
+            /* a label that is on a limit in single precision is at the end of the axis */
+            const double place = fmax (0., fmin (1., (label->value - first) / (last - first)));
 
             cpglen (5, axis->field, &length[0], &length[1]);
             if (upright)
@@ -790,18 +801,18 @@ check_times (void)
     { 2700., "45\\um\\d" }, { 3600., "01\\uh\\d00\\um\\d" }, { 0., NULL }
   };
   static const time_axis_t axes[] = {
-    { "YD", 0., 324000., 0., degrees, "00\\u\\(2729)\\d", 0. },
-    { "YH", 0., 0.05, 0., hundredths, "00.\\b\\us\\d00", 0. },
-    { "YH", 0., 0.05, 0.01, hundredths, "00.\\b\\us\\d00", 0. },
-    { "YH", 0., 1.2, 0., fifths, "00.\\b\\us\\d0", 0. },
-    { "YH", 0., 7200., 0., from_zero, "00\\um\\d", 0. },
-    { "YH", 3600., -3600., 0., around_zero, "00\\um\\d", 0. },
-    { "H", 0., 300., 0., seconds, "00\\us\\d", 0. },
-    { "H", 0., 3600., 0., ten_minutes, "00\\um\\d", 1.25 },
-    { "H", 0., 3600., 0., quarters, "00\\um\\d", 1. },
+    { "YD", 0., 324000., 0., degrees, "00\\u\\(2729)\\d", 0., 0 },
+    { "YH", 0., 0.05, 0., hundredths, "00.\\b\\us\\d00", 0., 0 },
+    { "YH", 0., 0.05, 0.01, hundredths, "00.\\b\\us\\d00", 0., 0 },
+    { "YH", 0., 1.2, 0., fifths, "00.\\b\\us\\d0", 0., 0 },
+    { "YH", 0., 7200., 0., from_zero, "00\\um\\d", 0., 0 },
+    { "YH", 3600., -3600., 0., around_zero, "00\\um\\d", 0., 0 },
+    { "H", 0., 300., 0., seconds, "00\\us\\d", 0., 0 },
+    { "H", 0., 3600., 0., ten_minutes, "00\\um\\d", 1.25, 0 },
+    { "H", 0., 3600., 0., quarters, "00\\um\\d", 1., 0 },
     /* an interval that is as long as the axis, or less than a millisecond */
-    { "YH", 0., 7200., 7200., from_zero, "00\\um\\d", 0. },
-    { "YH", 0., 0.05, 0.0005, hundredths, "00.\\b\\us\\d00", 0. },
+    { "YH", 0., 7200., 7200., from_zero, "00\\um\\d", 0., 0 },
+    { "YH", 0., 0.05, 0.0005, hundredths, "00.\\b\\us\\d00", 0., 0 },
   };
   int style, i, direction;
 
@@ -812,6 +823,109 @@ check_times (void)
         /* upright labels are never too long for the space between two ticks */
         for (direction = 0; direction < (axes[i].fit > 0. ? 2 : 3); direction++)
           CHECK (times_are_right (&axes[i], direction > 0, direction == 2));
+    }
+}
+
+/* An axis whose limits are decimal numbers. In single precision they are a little more or less,
+ * and the axis still has the labels at its ends, and no more than eight ticks. */
+static void
+check_decimal_limits (void)
+{
+  /* 0.9 / 0.1 is 9, and 0.899999976 / 0.1 is less */
+  static const number_t nine_tenths[] = {
+    { 0., "00\\uh\\d00\\um\\d00.\\b\\us\\d0" }, { 0.2, "00.\\b\\us\\d2" },
+    { 0.4, "00.\\b\\us\\d4" }, { 0.6, "00.\\b\\us\\d6" }, { 0.8, "00.\\b\\us\\d8" }, { 0., NULL }
+  };
+  /* the limit is 0.400000006 */
+  static const number_t from_four_tenths[] = {
+    { 0.4, "00\\uh\\d00\\um\\d00.\\b\\us\\d4" }, { 0.6, "00.\\b\\us\\d6" },
+    { 0.8, "00.\\b\\us\\d8" }, { 1., "01.\\b\\us\\d0" }, { 1.2, "01.\\b\\us\\d2" },
+    { 1.4, "01.\\b\\us\\d4" }, { 1.6, "01.\\b\\us\\d6" }, { 1.8, "01.\\b\\us\\d8" }, { 0., NULL }
+  };
+  /* the limit is 999.599976 */
+  static const number_t to_six_tenths[] = {
+    { 999., "00\\uh\\d16\\um\\d39.\\b\\us\\d0" }, { 999.1, "39.\\b\\us\\d1" },
+    { 999.2, "39.\\b\\us\\d2" }, { 999.3, "39.\\b\\us\\d3" }, { 999.4, "39.\\b\\us\\d4" },
+    { 999.5, "39.\\b\\us\\d5" }, { 999.6, "39.\\b\\us\\d6" }, { 0., NULL }
+  };
+  /* the interval is 0.200000003 */
+  static const number_t before_zero[] = {
+    { -59., "-00\\uh\\d00\\um\\d59.\\b\\us\\d0" }, { -58.8, "58.\\b\\us\\d8" },
+    { -58.6, "58.\\b\\us\\d6" }, { -58.4, "58.\\b\\us\\d4" }, { -58.2, "58.\\b\\us\\d2" },
+    { -58., "58.\\b\\us\\d0" }, { 0., NULL }
+  };
+  /* 0.6 / 0.2 is 2.9999999999999996 in double precision */
+  static const number_t around_zero[] = {
+    { -0.6, "-00\\uh\\d00\\um\\d00.\\b\\us\\d6" }, { -0.4, "00.\\b\\us\\d4" },
+    { -0.2, "00.\\b\\us\\d2" }, { 0., "00\\uh\\d00\\um\\d00.\\b\\us\\d0" },
+    { 0.2, "00.\\b\\us\\d2" }, { 0.4, "00.\\b\\us\\d4" }, { 0.6, "00.\\b\\us\\d6" }, { 0., NULL }
+  };
+  /* numbers in single precision are 0.0078 from each other here, so that they tell these labels
+   * apart, and the limits are 100000.297 and 100000.898 */
+  static const number_t day[] = {
+    { 100000.3, "27\\uh\\d46\\um\\d40.\\b\\us\\d3" }, { 100000.4, "40.\\b\\us\\d4" },
+    { 100000.5, "40.\\b\\us\\d5" }, { 100000.6, "40.\\b\\us\\d6" },
+    { 100000.7, "40.\\b\\us\\d7" }, { 100000.8, "40.\\b\\us\\d8" },
+    { 100000.9, "40.\\b\\us\\d9" }, { 0., NULL }
+  };
+  /* here they are 0.031 from each other, and the limits are 300000.3125 and 300000.8125 */
+  static const number_t half_week[] = {
+    { 300000.3, "83\\uh\\d20\\um\\d00.\\b\\us\\d3" }, { 300000.4, "00.\\b\\us\\d4" },
+    { 300000.5, "00.\\b\\us\\d5" }, { 300000.6, "00.\\b\\us\\d6" },
+    { 300000.7, "00.\\b\\us\\d7" }, { 300000.8, "00.\\b\\us\\d8" }, { 0., NULL }
+  };
+  /* here they are 0.0625 from each other, so that 566831.1 would be on the limit 566831.125, */
+  static const number_t week[] = {
+    { 566831.6, "157\\uh\\d27\\um\\d11.\\b\\us\\d6" }, { 566831.5, "11.\\b\\us\\d5" },
+    { 566831.4, "11.\\b\\us\\d4" }, { 566831.3, "11.\\b\\us\\d3" },
+    { 566831.2, "11.\\b\\us\\d2" }, { 0., NULL }
+  };
+  /* here 0.5, */
+  static const number_t month[] = {
+    { 4194304., "1165\\uh\\d05\\um\\d04.\\b\\us\\d0" }, { 4194304.2, "04.\\b\\us\\d2" },
+    { 4194304.4, "04.\\b\\us\\d4" }, { 4194304.6, "04.\\b\\us\\d6" },
+    { 4194304.8, "04.\\b\\us\\d8" }, { 4194305., "05.\\b\\us\\d0" }, { 0., NULL }
+  };
+  /* here 128, in Unix time, */
+  static const number_t year[] = {
+    { 1766793600., "00\\uh\\d00\\um\\d00\\us\\d" }, { 1766793602., "02\\us\\d" },
+    { 1766793604., "04\\us\\d" }, { 1766793606., "06\\us\\d" }, { 1766793608., "08\\us\\d" },
+    { 1766793610., "10\\us\\d" }, { 0., NULL }
+  };
+  /* and here 512, in modified Julian date, where a second has a number above that of an int */
+  static const number_t century[] = {
+    { 5184000000., "00\\uh\\d00\\um\\d00\\us\\d" }, { 5184000001., "01\\us\\d" },
+    { 5184000002., "02\\us\\d" }, { 5184000003., "03\\us\\d" }, { 5184000004., "04\\us\\d" },
+    { 5184000005., "05\\us\\d" }, { 0., NULL }
+  };
+  static const struct { time_axis_t axis; int in_single; } axes[] = {
+    { { "YH", 0., 0.9, 0., nine_tenths, "00.\\b\\us\\d0", 0., 0 }, 1 },
+    { { "YH", 0.4, 1.8, 0., from_four_tenths, "00.\\b\\us\\d4", 0., 0 }, 1 },
+    { { "YH", 0.4, 1.8, 0.2, from_four_tenths, "00.\\b\\us\\d4", 0., 0 }, 1 },
+    { { "YH", 999., 999.6, 0., to_six_tenths, "39.\\b\\us\\d0", 0., 0 }, 1 },
+    { { "YH", -59., -58., 0.2, before_zero, "59.\\b\\us\\d0", 0., 0 }, 1 },
+    { { "YH", -0.6, 0.6, 0., around_zero, "00.\\b\\us\\d6", 0., 0 }, 1 },
+    { { "YH", 100000.3, 100000.9, 0., day, "40.\\b\\us\\d3", 0., 0 }, 1 },
+    { { "YH", 300000.3, 300000.8, 0., half_week, "00.\\b\\us\\d3", 0., 0 }, 1 },
+    { { "YH", 566831.625, 566831.125, 0., week, "11.\\b\\us\\d6", 0., 0 }, 1 },
+    { { "YH", 4194304., 4194305., 0., month, "04.\\b\\us\\d0", 0., 0 }, 1 },
+    { { "YHX", 1766793600., 1766793610., 0., year, "00\\us\\d", 0., 0 }, 0 },
+    { { "YHX", 5184000000., 5184000005., 0., century, "00\\us\\d", 0., 0 }, 0 },
+  };
+  int style, i, in_double, direction;
+
+  for (style = 0; style < 2; style++)
+    {
+      CHECK (giza_set_page_style (styles[style]) == 0);
+      for (i = 0; i < (int) (sizeof (axes) / sizeof (axes[0])); i++)
+        for (in_double = axes[i].in_single ? 0 : 1; in_double < 2; in_double++)
+          for (direction = 0; direction < 3; direction++)
+            {
+              time_axis_t axis = axes[i].axis;
+
+              axis.in_double = in_double;
+              CHECK (times_are_right (&axis, direction > 0, direction == 2));
+            }
     }
 }
 
@@ -877,6 +991,11 @@ check_choice (void)
         ;
       CHECK (i < list->nsteps);
       _giza_drawing_destroy (list);
+
+      /* this one is longer than the largest number in single precision */
+      list = draw_time_box (-3.e38, 3.e38, 0., 0);
+      CHECK (list->nsteps > 0);
+      _giza_drawing_destroy (list);
     }
 }
 
@@ -902,6 +1021,7 @@ main (void)
   check_narrow_windows ();
   check_automatic_interval ();
   check_times ();
+  check_decimal_limits ();
   check_choice ();
   return failures != 0;
 }
