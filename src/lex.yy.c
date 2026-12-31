@@ -2202,15 +2202,23 @@ char const* giza_greek_to_utf(char letter) {
     return giza_greek_to_utf_data[ strchr(giza_greek_alphabet, letter) - giza_greek_alphabet ];
 }
 
-/* Performs the action on a character, in a font that has it if the current one does not */
+/* Performs the action on a character, in a font that has it if the current one does not.
+   At the start of a superscript a mark of degrees, minutes or seconds of arc is beside what is
+   before the superscript, and is drawn in the size that it has there. The next character is
+   at the start too if this one is such a mark. */
 static void
-_giza_act_on_character (const char *character, double *width, double *height,
+_giza_act_on_character (const char *character, int *start_of_super, double *width, double *height,
                         void (*action)(const char *, double *, double *))
 {
   giza_saved_font_t own;
   const int borrowed = _giza_borrow_font(character, &own);
 
+  *start_of_super = *start_of_super && _giza_is_arc_mark(character);
+  if( *start_of_super )
+      _giza_start_arc_mark();
   action(character, width, height);
+  if( *start_of_super )
+      _giza_stop_arc_mark();
   if( borrowed )
       _giza_return_font(&own);
 }
@@ -2256,6 +2264,7 @@ _giza_parse_string (const char *text, double *width, double *height, void (*acti
   yyscan_t             scanner = NULL;
   int                  stop      = 0, token, oldTrans;
   int                  insuper   = 0, insub = 0;
+  int                  start_of_super = 0; /* nothing but marks since \u, on PGPLOT's pages */
   int                  ob        = 0; /* count open/close bracket */
   int                  bckSpace  = 0;
   int                  nGlyph    = 0;
@@ -2357,7 +2366,7 @@ _giza_parse_string (const char *text, double *width, double *height, void (*acti
                       _giza_warning("giza_parse_string", "no character for Hershey symbol %s", token_txt);
                       break;
                   }
-                  _giza_act_on_character( symbol->utf, width, height, action );
+                  _giza_act_on_character( symbol->utf, &start_of_super, width, height, action );
                   /* added new character to end of string so 'top of stack'
                      for backing up is now restored to new end of string */
                   bckSpace = nGlyph;
@@ -2389,6 +2398,7 @@ _giza_parse_string (const char *text, double *width, double *height, void (*acti
 
           /* raising/lowering works relative to current state */
           case GIZA_TOKEN_RAISE:
+              start_of_super = pgplot && insub == 0;
               if (insub > 0)
               {
                   _giza_stop_sub();
@@ -2401,6 +2411,7 @@ _giza_parse_string (const char *text, double *width, double *height, void (*acti
               }
               break;
           case GIZA_TOKEN_LOWER:
+              start_of_super = 0;
               if (insuper > 0)
               {
                   _giza_stop_super();
@@ -2484,6 +2495,7 @@ _giza_parse_string (const char *text, double *width, double *height, void (*acti
               {
                   int const number = atoi( token_txt );
 
+                  start_of_super = 0;
                   _giza_draw_marker_at_pen(positions[nGlyph].x, positions[nGlyph].y,
                                            cosa, sina, number, width);
               }
@@ -2500,7 +2512,7 @@ _giza_parse_string (const char *text, double *width, double *height, void (*acti
                   /* added new character to end of string so 'top of stack'
                      for backing up is now restored to new end of string */
                   bckSpace = nGlyph;
-                  _giza_act_on_character(token_txt, width, height, action);
+                  _giza_act_on_character(token_txt, &start_of_super, width, height, action);
               }
               break;
 

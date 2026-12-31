@@ -30,6 +30,8 @@
  * characters: grtext.f */
 #define GIZA_SCALE_PGPLOT_SCRIPT 0.75
 #define GIZA_SHIFT_PGPLOT_SCRIPT 16.
+/* the height of its capital letters and digits, in the same units */
+#define GIZA_CAPITAL_PGPLOT 21.
 /* the margin of the box around text on PGPLOT's pages, in the same units, along the
  * baseline and across it: grqtxt.f */
 #define GIZA_MARGIN_PGPLOT_X 5.
@@ -74,6 +76,9 @@ void _giza_start_super (void);
 void _giza_stop_super (void);
 void _giza_start_sub (void);
 void _giza_stop_sub (void);
+int _giza_is_arc_mark (const char *character);
+void _giza_start_arc_mark (void);
+void _giza_stop_arc_mark (void);
 void _giza_switch_font (int fonttype);
 int _giza_borrow_font (const char *text, giza_saved_font_t *own);
 double _giza_get_advance (double x, double y);

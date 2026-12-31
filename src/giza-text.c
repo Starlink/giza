@@ -800,6 +800,67 @@ _giza_stop_sub (void)
 }
 
 /**
+ * Whether a character is one of the marks of degrees, minutes and seconds of arc, and is
+ * drawn as one in the current font or as a straight quote, which has the same size. A
+ * letter in place of the mark of degrees is not.
+ */
+int
+_giza_is_arc_mark (const char *character)
+{
+  uint32_t unicode_value;
+
+  if (!_giza_utf8_decode_next (&character, &unicode_value) || *character != '\0')
+    return 0;
+  return unicode_value == 0x2032 || unicode_value == 0x2033
+    || (unicode_value == 0x00b0 && _giza_font_has_glyph (unicode_value));
+}
+
+/* Changes the size at the current position, and moves the baseline so that the upper edge
+ * of a capital letter stays where it is */
+static void
+_giza_scale_from_top (double scale)
+{
+  int oldTrans = _giza_get_trans ();
+  double unit;
+
+  _giza_set_trans (GIZA_TRANS_IDEN);
+  _giza_get_markerheight (&unit);
+  _giza_raise_pen (GIZA_CAPITAL_PGPLOT * unit * (1. - scale));
+  _giza_scale_character_size (scale);
+  _giza_set_trans (oldTrans);
+}
+
+/**
+ * Gives a mark of degrees, minutes or seconds of arc in a superscript on PGPLOT's pages the
+ * size that it has beside the digits, until _giza_stop_arc_mark.
+ *
+ * pgtbox.f writes these marks as superscripts, but in a font they are small already, as they
+ * are made to be used at the size of the digits. In units of the grid, on which a digit is
+ * 21 high, PGPLOT's mark of degrees is 7 to 8.5 high in a superscript, with the thickness of
+ * its lines at the usual sizes, and those of minutes and seconds 6 to 7.7. In Arial they
+ * are 8 and 7.5 beside the digits. With the 0.75 of a superscript they would be 6 and 5.6,
+ * and compared with a digit have a third to a half of the ink of PGPLOT's.
+ *
+ * The upper edge of the superscript stays where it is, at 31.75 units above the baseline of
+ * the digits, where PGPLOT's marks end. The lower edges are above the digits, at 24 units in
+ * Arial.
+ */
+void
+_giza_start_arc_mark (void)
+{
+  _giza_scale_from_top (1. / GIZA_SCALE_PGPLOT_SCRIPT);
+}
+
+/**
+ * Goes back to the size and the baseline of the superscript
+ */
+void
+_giza_stop_arc_mark (void)
+{
+  _giza_scale_from_top (GIZA_SCALE_PGPLOT_SCRIPT);
+}
+
+/**
  * How far the current position is along the baseline from a point, in units of the
  * grid of PGPLOT's characters at their current size.
  *

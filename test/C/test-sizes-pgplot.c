@@ -314,6 +314,119 @@ check_scripts (void)
   CHECK (box_is (box, plain.x1, plain.y1, plain.x2, plain.y2, 0.));
 }
 
+/* The marks of degrees, minutes and seconds of arc are small in a font, as they are made
+ * to be written beside digits at the size of these. In a superscript they keep that size,
+ * and the upper edge of a capital letter there stays where it is: 16 + 0.75 * 21 units
+ * above the baseline. All is compared with the marks beside digits, as fonts differ. */
+static void
+check_marks (void)
+{
+  static const char *marks[] = {
+    "\\(2729)", "\\(2727)", "\\(2728)", "\\(2218)", "\\(0716)", "\\(0717)",
+    "\u00b0", "\u2032", "\u2033", "\260"
+  };
+  const double raised = (16. + 0.75 * 21. - 21.) * TEXT_GRID;
+  /* strings with a mark in a superscript, and others where it is as large and as far to
+   * the right. What is drawn last has the same place across the text in both if on_line. */
+  static const struct { const char *script, *plain; int on_line; } same[] = {
+    { "\\u\\(2729)\\d", "\\(2729)", 0 },
+    { "\\u\\(2729)", "\\(2729)", 0 },
+    { "\\u\\fr\\(2729)\\d", "\\fr\\(2729)", 0 },
+    { "\\u\\(2727)\\(2727)\\d", "\\(2727)\\(2727)", 0 },
+    { "\\d\\u\\u\\(2729)\\d", "\\(2729)", 0 },
+    { "\\u\\(2729)\\dH", "\\(2729)H", 1 },
+    { "00\\u\\(2729)\\d00\\u\\(2727)\\dH", "00\\(2729)00\\(2727)H", 1 },
+    { "00.\\b\\u\\(2728)\\dH", "00\\(2728)H", 1 },
+  };
+  /* where it is beside other characters of the superscript, or in a subscript, it has the
+   * size of these */
+  static const struct { const char *script, *plain; double baseline; } small[] = {
+    { "\\u-\\(2729)\\d", "-\\(2729)", 16. },
+    { "\\u\\ga\\(2729)\\d", "\\ga\\(2729)", 16. },
+    { "\\d\\(2729)\\u", "\\(2729)", -12. },
+    { "\\d-\\(2727)\\u", "-\\(2727)", -12. },
+  };
+  float xbox[4], ybox[4], xplain[4], yplain[4], length, plain_length, unused;
+  char string[32];
+  box_t box, plain;
+  int font, i, good;
+
+  for (font = 1; font <= 2; font++)
+    {
+      for (i = 0; i < (int) (sizeof (marks) / sizeof (marks[0])); i++)
+        {
+          snprintf (string, sizeof (string), "\\u%s\\d", marks[i]);
+          plain = measure_text (font, 0., 0., marks[i]);
+          box = measure_text (font, 0., 0., string);
+          good = near (box.x1, plain.x1, TEXT_TOLERANCE)
+            & near (box.x2, plain.x2, TEXT_TOLERANCE)
+            & near (box.y1, plain.y1 + raised, TEXT_TOLERANCE)
+            & near (box.y2, plain.y2 + raised, TEXT_TOLERANCE);
+          /* it is at the upper edge of the digits, and reaches above it */
+          good &= box.y1 > TEXT_Y + 0.75 * 21. * TEXT_GRID
+            && box.y2 > TEXT_Y + 1.25 * 21. * TEXT_GRID;
+
+          /* up is to the left when the text goes up the page */
+          plain = measure_text (font, 90., 0., marks[i]);
+          box = measure_text (font, 90., 0., string);
+          good &= near (box.y1, plain.y1, TEXT_TOLERANCE)
+            & near (box.y2, plain.y2, TEXT_TOLERANCE)
+            & near (box.x1, plain.x1 - raised, TEXT_TOLERANCE)
+            & near (box.x2, plain.x2 - raised, TEXT_TOLERANCE);
+
+          /* the box and the length are those of what is drawn */
+          open_inches ("b.ps/VCPS", TEXT_SIZE);
+          cpgscf (font);
+          cpgqtxt (TEXT_X, TEXT_Y, 0., 0., marks[i], xplain, yplain);
+          cpgqtxt (TEXT_X, TEXT_Y, 0., 0., string, xbox, ybox);
+          cpglen (1, marks[i], &plain_length, &unused);
+          cpglen (1, string, &length, &unused);
+          cpgclos ();
+          good &= near (xbox[0], xplain[0], 0.001) & near (xbox[2], xplain[2], 0.001)
+            & near (ybox[0], yplain[0] + raised, 0.001)
+            & near (ybox[2], yplain[2] + raised, 0.001)
+            & near (length, plain_length, 0.001);
+          if (!good)
+            {
+              fprintf (stderr, "mark '%s' in font %d\n", marks[i], font);
+              failures++;
+            }
+        }
+
+      for (i = 0; i < (int) (sizeof (same) / sizeof (same[0])); i++)
+        {
+          plain = measure_text (font, 0., 0., same[i].plain);
+          box = measure_text (font, 0., 0., same[i].script);
+          good = near (box.x1, plain.x1, TEXT_TOLERANCE)
+            & near (box.x2, plain.x2, TEXT_TOLERANCE)
+            & near (box.y1, plain.y1 + (same[i].on_line ? 0. : raised), TEXT_TOLERANCE);
+          if (!same[i].on_line)
+            good &= near (box.y2, plain.y2 + raised, TEXT_TOLERANCE);
+          if (!good)
+            {
+              fprintf (stderr, "'%s' in font %d\n", same[i].script, font);
+              failures++;
+            }
+        }
+
+      for (i = 0; i < (int) (sizeof (small) / sizeof (small[0])); i++)
+        {
+          const double line = TEXT_Y + small[i].baseline * TEXT_GRID;
+
+          plain = measure_text (font, 0., 0., small[i].plain);
+          box = measure_text (font, 0., 0., small[i].script);
+          good = near (box.x2 - box.x1, 0.75 * (plain.x2 - plain.x1), TEXT_TOLERANCE)
+            & near (box.y1 - line, 0.75 * (plain.y1 - TEXT_Y), TEXT_TOLERANCE)
+            & near (box.y2 - line, 0.75 * (plain.y2 - TEXT_Y), TEXT_TOLERANCE);
+          if (!good)
+            {
+              fprintf (stderr, "'%s' in font %d\n", small[i].script, font);
+              failures++;
+            }
+        }
+    }
+}
+
 /* PGLEN, PGQTXT and the place of justified text agree with what is drawn */
 static void
 check_text_length (void)
@@ -1362,7 +1475,8 @@ check_text_background (void)
 static void
 check_giza_style (void)
 {
-  float xch, wide, tall, x1, x2, y1, y2, xbox[4], ybox[4], length, unused;
+  float xch, wide, tall, x1, x2, y1, y2, xbox[4], ybox[4], length, script_length,
+    unused;
   int ls;
 
   CHECK (giza_set_page_style (GIZA_PAGE_STYLE_GIZA) == 0);
@@ -1390,6 +1504,12 @@ check_giza_style (void)
   cpgqtxt (1., 1., 0., 0., "HIH", xbox, ybox);
   CHECK (near (xbox[0], 1., 1.e-4) && near (xbox[2], 1. + length, 1.e-4));
   CHECK (near (ybox[0], 1., 0.002));
+
+  /* the mark of degrees is as small in a superscript as any character */
+  cpgsch (20.);
+  cpglen (1, "\\(2729)", &length, &unused);
+  cpglen (1, "\\u\\(2729)\\d", &script_length, &unused);
+  CHECK (near (script_length, 0.65 * length, 0.001));
   cpgclos ();
   CHECK (giza_set_page_style (GIZA_PAGE_STYLE_PGPLOT) == 0);
 }
@@ -1421,6 +1541,7 @@ main (void)
   check_character_height ("c.ps/VCPS");
   check_text ();
   check_scripts ();
+  check_marks ();
   check_text_length ();
   check_text_box ();
   check_text_background ();
