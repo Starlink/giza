@@ -60,11 +60,65 @@ _giza_check_contour_range (const char *source, int sizex, int sizey,
 }
 
 /**
+ * Finds where a contour crosses the line between points p1 and p2 of a cell, which
+ * are on opposite sides of it. h, xh and yh are the heights of the points of the
+ * cell above the level and their coordinates. mat transforms the place, unless it
+ * is NULL.
+ */
+static void
+_giza_find_crossing (const double *h, const double *xh, const double *yh, int p1,
+                     int p2, const cairo_matrix_t *mat, double *x, double *y)
+{
+  /* exactly 0 or 1 if the value at an end is the level */
+  const double t = h[p1] / (h[p1] - h[p2]);
+
+  *x = xh[p1] + t*(xh[p2] - xh[p1]);
+  *y = yh[p1] + t*(yh[p2] - yh[p1]);
+  if (mat)
+    cairo_matrix_transform_point (mat, x, y);
+}
+
+/**
+ * Whether the two low corners of cell (i, j) are connected if a contour crosses all
+ * four sides of it. Otherwise the two high ones are.
+ *
+ * As in pgcons.f and pgconb.f, this depends on the grid points beside the sides of
+ * the cell. There are eight, without those that are outside the range or blank. The
+ * low corners are connected if fewer than half of them, rounded down, are low.
+ */
+static int
+_giza_is_low_connected (int sizex, const double *data, int i1, int i2, int j1,
+                        int j2, double level, const double *blank, int i, int j)
+{
+  const int di[8] = { -1, -1, 0, 0, 1, 1, 2, 2 };
+  const int dj[8] = { 1, 0, -1, 2, -1, 2, 0, 1 };
+  int k, n = 0, nlow = 0;
+
+  for (k = 0; k < 8; k++)
+    {
+      const int in = i + di[k], jn = j + dj[k];
+      double value;
+
+      if (in < i1 || in > i2 || jn < j1 || jn > j2)
+        continue;
+      value = data[(long) jn*sizex + in];
+      if (blank && value == *blank)
+        continue;
+      n++;
+      if (value < level)
+        nlow++;
+    }
+
+  return nlow < n / 2;
+}
+
+/**
  * Adds the pieces of the contour of data at one level to a trace.
  *
- * Each cell of the grid is divided into four triangles that meet at its
- * center, where the data value is the mean of the four corners. A contour
- * crosses each triangle in a straight line.
+ * If straight is true, a contour goes straight from side to side of a cell of the
+ * grid, as in PGCONS and PGCONB. Otherwise each cell is divided into four triangles
+ * that meet at its center, where the data value is the mean of the four corners. A
+ * contour crosses each triangle in a straight line.
  *
  * As in PGPLOT, a value that is equal to the level counts as above it. Every
  * grid point is then on one side of the contour, which crosses the lines
@@ -79,7 +133,7 @@ _giza_check_contour_range (const char *source, int sizex, int sizey,
 static int
 _giza_contour_level (giza_trace_t *trace, int sizex, const double *data,
                      int i1, int i2, int j1, int j2, double level,
-                     const double *blank, const cairo_matrix_t *mat)
+                     const double *blank, int straight, const cairo_matrix_t *mat)
 {
   const int im[4] = { 0, 1, 1, 0 };
   const int jm[4] = { 0, 0, 1, 1 };
@@ -132,11 +186,44 @@ _giza_contour_level (giza_trace_t *trace, int sizex, const double *data,
            high[m] = (h[m] >= 0.);
 
          /* The sides of the triangles have keys, which are the same in both of
-          * the triangles that share a side. The grid point with index v has
-          * 6*v for the side of the cell to its right, 6*v + 1 for the one above
+          * the triangles, or cells, that share a side. The grid point with index v
+          * has 6*v for the side of the cell to its right, 6*v + 1 for the one above
           * it, and 6*v + 2 to 6*v + 5 for the lines from corners 1 to 4 of the
           * cell to its upper right to the center of that cell */
          const long cell_side_key[5] = { 0, 6*v, 6*(v + 1) + 1, 6*(v + sizex), 6*v + 1 };
+
+         if (straight)
+           {
+             double x[4], y[4];
+             long key[4];
+             int k, n = 0, first = 0;
+
+             /* side m goes from corner m to the next one */
+             for (m = 1; m <= 4; m++)
+               if (high[m] != high[m % 4 + 1])
+                 {
+                   _giza_find_crossing (h, xh, yh, m, m % 4 + 1, mat, &x[n], &y[n]);
+                   key[n++] = cell_side_key[m];
+                 }
+
+             /* Pieces that join sides 1 and 2, and 3 and 4, separate corners 2 and
+              * 4 from the others. Those that join 2 and 3, and 4 and 1, separate
+              * corners 1 and 3 */
+             if (n == 4
+                 && high[1] == _giza_is_low_connected (sizex, data, i1, i2, j1, j2,
+                                                       level, blank, i, j))
+               first = 1;
+
+             for (k = first; k < first + n; k += 2)
+               {
+                 const int next = (k + 1) % n;
+
+                 if (_giza_trace_add (trace, key[k], x[k], y[k],
+                                      key[next], x[next], y[next]))
+                   return 1;
+               }
+             continue;
+           }
 
          for (m = 1; m <= 4; ++m)
            {
@@ -155,12 +242,7 @@ _giza_contour_level (giza_trace_t *trace, int sizex, const double *data,
 
                  if (high[p1] != high[p2])
                    {
-                     /* exactly 0 or 1 if the value at an end is the level */
-                     const double t = h[p1] / (h[p1] - h[p2]);
-                     x[n] = xh[p1] + t*(xh[p2] - xh[p1]);
-                     y[n] = yh[p1] + t*(yh[p2] - yh[p1]);
-                     if (mat)
-                       cairo_matrix_transform_point (mat, &x[n], &y[n]);
+                     _giza_find_crossing (h, xh, yh, p1, p2, mat, &x[n], &y[n]);
                      key[n++] = side_key[side];
                    }
                }
@@ -178,20 +260,22 @@ _giza_contour_level (giza_trace_t *trace, int sizex, const double *data,
 /**
  * Draws contours of data at each of the levels, as lines that are as long as
  * possible. If blank is not NULL, cells that have that value at a corner are
- * left out. source is the name of the calling function for error messages.
+ * left out. If straight is true, the lines go straight from side to side of a cell.
+ * source is the name of the calling function for error messages.
  *
  * If ncont_in is positive, contours at negative levels are dashed and the
  * others are solid. If it is negative, there are -ncont_in levels and they are
  * all drawn in the current line style.
  *
  * Nothing is drawn if the range is not valid. There is a warning only if blank
- * is NULL, because PGCONT has one and PGCONB does not.
+ * is NULL, because PGCONT has one and PGCONB does not. PGCONS, which has none
+ * either, checks the range before.
  */
 static void
 _giza_draw_contours (const char *source, int sizex, int sizey,
                      const double *data, int i1, int i2, int j1, int j2,
                      int ncont_in, const double *cont, const double *affine,
-                     const double *blank)
+                     const double *blank, int straight)
 {
   /* sizey is the row count. Cells are addressed with stride sizex. */
   if (!_giza_check_contour_range (blank ? NULL : source, sizex, sizey,
@@ -228,7 +312,7 @@ _giza_draw_contours (const char *source, int sizex, int sizey,
   for (k = 0; k < ncont; ++k)
     {
       if (_giza_contour_level (trace, sizex, data, i1, i2, j1, j2, cont[k],
-                               blank, &mat))
+                               blank, straight, &mat))
         {
           _giza_error (source, "memory allocation failed");
           break;
@@ -265,7 +349,7 @@ giza_contour (int sizex, int sizey, const double* data, int i1,
     return;
 
   _giza_draw_contours ("giza_contour", sizex, sizey, data, i1, i2, j1, j2,
-                       ncont_in, cont, affine, NULL);
+                       ncont_in, cont, affine, NULL, 0);
 }
 
 void
@@ -321,7 +405,7 @@ giza_contour_blanked (int sizex, int sizey, const double* data, int i1,
     return;
 
   _giza_draw_contours ("giza_contour_blanked", sizex, sizey, data, i1, i2, j1,
-                       j2, ncont_in, cont, affine, &blank);
+                       j2, ncont_in, cont, affine, &blank, 0);
 }
 
 void
@@ -363,6 +447,68 @@ giza_contour_blanked_float (int sizex, int sizey, const float* data, int i1,
                         (double) blank);
   free(ddata);
   free(dcont);
+}
+
+/**
+ * PGCONS, or PGCONB if blank is not NULL. As in PGPLOT, the contours go straight from
+ * side to side of a cell and have the current line style, whatever the sign of ncont,
+ * and there is no warning if the range is not valid. They are joined to lines like
+ * the others, so that dashes go on around a contour.
+ */
+static void
+_giza_draw_pgplot_contours (int sizex, int sizey, const float *data, int i1, int i2,
+                            int j1, int j2, int ncont, const float *cont,
+                            const float *affine, const float *blank)
+{
+  char *source = blank ? "PGCONB" : "PGCONS";
+  double daffine[6], dblank = blank ? *blank : 0.;
+  double *ddata, *dcont;
+  int i, j;
+
+  if (!_giza_check_contour_range (NULL, sizex, sizey, i1, i2, j1, j2)
+      || ncont == 0)
+    return;
+  if (!_giza_check_device_ready (source))
+    return;
+
+  ddata = malloc (sizeof (*ddata) * sizex * sizey);
+  dcont = malloc (sizeof (*dcont) * abs (ncont));
+  if (!ddata || !dcont)
+    {
+      _giza_error (source, "memory allocation failed");
+      free (ddata);
+      free (dcont);
+      return;
+    }
+
+  for (j = j1; j <= j2; j++)
+    for (i = i1; i <= i2; i++)
+      ddata[(long) j*sizex + i] = data[(long) j*sizex + i];
+  for (i = 0; i < abs (ncont); i++)
+    dcont[i] = cont[i];
+  for (i = 0; i < 6; i++)
+    daffine[i] = affine[i];
+
+  _giza_draw_contours (source, sizex, sizey, ddata, i1, i2, j1, j2, -abs (ncont),
+                       dcont, daffine, blank ? &dblank : NULL, 1);
+  free (ddata);
+  free (dcont);
+}
+
+void
+_giza_draw_pgcons (int sizex, int sizey, const float *data, int i1, int i2, int j1, int j2,
+                   int ncont, const float *cont, const float *affine)
+{
+  _giza_draw_pgplot_contours (sizex, sizey, data, i1, i2, j1, j2, ncont, cont, affine,
+                              NULL);
+}
+
+void
+_giza_draw_pgconb (int sizex, int sizey, const float *data, int i1, int i2, int j1, int j2,
+                   int ncont, const float *cont, const float *affine, float blank)
+{
+  _giza_draw_pgplot_contours (sizex, sizey, data, i1, i2, j1, j2, ncont, cont, affine,
+                              &blank);
 }
 
 /*
@@ -724,7 +870,7 @@ giza_contour_labelled (int sizex, int sizey, const double* data, int i1,
   /* the points are in grid units, in which the labels are spaced */
   giza_trace_t *trace = _giza_trace_new (sizex, sizey);
   if (!trace || _giza_contour_level (trace, sizex, data, i1, i2, j1, j2, c,
-                                     NULL, NULL))
+                                     NULL, 0, NULL))
     {
       _giza_error ("giza_contour_labelled", "memory allocation failed");
       _giza_trace_free (trace);

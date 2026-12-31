@@ -303,18 +303,29 @@ end subroutine PGCLOS
 ! Module: PGCONB -- contour map of a 2D data array, with blanking
 ! Status: IMPLEMENTED
 !
-! The contours have the current line style, whatever the sign of NC.
+! The contours have the current line style, whatever the sign of NC. They go
+! straight from side to side of a cell.
 !------------------------------------------------------------------------
 subroutine PGCONB (A, IDIM, JDIM, I1, I2, J1, J2, C, NC, TR, BLANK)
- use giza,       only:giza_contour_blanked
+ use, intrinsic :: iso_c_binding, only:c_int,c_float
  use gizapgplot, only:convert_tr_to_affine
  implicit none
  integer, intent(in) :: IDIM, JDIM, I1, I2, J1, J2, NC
  real,    intent(in) :: A(IDIM,JDIM), C(*), TR(6), BLANK
  real                :: affine(6)
 
+ interface
+    subroutine draw_pgconb(sizex,sizey,data,i1,i2,j1,j2,ncont,cont,affine,blank) &
+       bind(C, name="_giza_draw_pgconb")
+      import
+      integer(kind=c_int), intent(in), value :: sizex,sizey,i1,i2,j1,j2,ncont
+      real(kind=c_float), intent(in) :: data(*),cont(*),affine(6)
+      real(kind=c_float), intent(in), value :: blank
+    end subroutine draw_pgconb
+ end interface
+
  call convert_tr_to_affine(tr,affine)
- call giza_contour_blanked(idim,jdim,a,i1-1,i2-1,j1-1,j2-1,-abs(nc),C,affine,blank)
+ call draw_pgconb(idim,jdim,a,i1-1,i2-1,j1-1,j2-1,nc,C,affine,blank)
 
 end subroutine PGCONB
 
@@ -358,22 +369,28 @@ end subroutine PGCONL
 ! Module: PGCONS -- contour map of a 2D data array (fast algorithm)
 ! Status: IMPLEMENTED
 !
-! The contours have the current line style, whatever the sign of NC.
+! The contours have the current line style, whatever the sign of NC. They go
+! straight from side to side of a cell.
 !------------------------------------------------------------------------
 subroutine PGCONS (A, IDIM, JDIM, I1, I2, J1, J2, C, NC, TR)
- use giza,       only:giza_contour
+ use, intrinsic :: iso_c_binding, only:c_int,c_float
  use gizapgplot, only:convert_tr_to_affine
  implicit none
  integer, intent(in) :: IDIM, JDIM, I1, I2, J1, J2, NC
  real,    intent(in) :: A(IDIM,JDIM), C(*), TR(6)
  real                :: affine(6)
 
- ! unlike PGCONT, there is no warning for an invalid range
- if (i1 < 1 .or. i2 > idim .or. i1 >= i2 .or. &
-     j1 < 1 .or. j2 > jdim .or. j1 >= j2) return
+ interface
+    subroutine draw_pgcons(sizex,sizey,data,i1,i2,j1,j2,ncont,cont,affine) &
+       bind(C, name="_giza_draw_pgcons")
+      import
+      integer(kind=c_int), intent(in), value :: sizex,sizey,i1,i2,j1,j2,ncont
+      real(kind=c_float), intent(in) :: data(*),cont(*),affine(6)
+    end subroutine draw_pgcons
+ end interface
 
  call convert_tr_to_affine(tr,affine)
- call giza_contour(idim,jdim,a,i1-1,i2-1,j1-1,j2-1,-abs(nc),C,affine)
+ call draw_pgcons(idim,jdim,a,i1-1,i2-1,j1-1,j2-1,nc,C,affine)
 
 end subroutine PGCONS
 

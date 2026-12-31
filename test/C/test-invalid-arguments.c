@@ -220,6 +220,45 @@ check_color_index (void)
   cpgclos ();
 }
 
+/* The number of lines with which a routine answers a range beyond the array */
+static int
+count_contour_messages (int routine, int i1, int i2)
+{
+  static const float a[4] = { 0.f, 1.f, 0.f, 1.f }, level = 0.5f;
+  static const float tr[6] = { 0.f, 1.f, 0.f, 0.f, 0.f, 1.f };
+  char *messages;
+  int n;
+
+  catch_messages ();
+  if (routine == 0)
+    cpgcont (a, 2, 2, i1, i2, 1, 2, &level, 1, tr);
+  else if (routine == 1)
+    cpgcons (a, 2, 2, i1, i2, 1, 2, &level, 1, tr);
+  else
+    cpgconb (a, 2, 2, i1, i2, 1, 2, &level, 1, tr, -1.f);
+  messages = caught_messages ();
+  n = count (messages, "\n");
+  free (messages);
+  return n;
+}
+
+/* Only PGCONT has a message if the range is not inside the array */
+static void
+check_contour_range (void)
+{
+  int routine;
+
+  CHECK (cpgopen ("contour.png/PNG") > 0);
+  for (routine = 0; routine < 3; routine++)
+    {
+      CHECK (count_contour_messages (routine, 1, 2) == 0);
+      CHECK (count_contour_messages (routine, 0, 2) == (routine == 0));
+      CHECK (count_contour_messages (routine, 1, 3) == (routine == 0));
+      CHECK (count_contour_messages (routine, 2, 2) == (routine == 0));
+    }
+  cpgclos ();
+}
+
 int
 main (void)
 {
@@ -244,6 +283,7 @@ main (void)
       check_scales ();
       check_fill ();
       check_color_index ();
+      check_contour_range ();
     }
   return failures != 0;
 }

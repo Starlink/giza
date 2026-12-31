@@ -263,6 +263,11 @@ void _giza_erase_page (void); /* PGERAS */
 void _giza_format_time (char *text, int size);
 void _giza_query_pgplot (const char *item, char *value, int size); /* PGQINF */
 int _giza_is_in_array (int sizex, int sizey, int i2, int j2); /* PGIMAG and PGGRAY */
+void _giza_draw_pgcons (int sizex, int sizey, const float *data, int i1, int i2, int j1,
+                        int j2, int ncont, const float *cont, const float *affine);
+void _giza_draw_pgconb (int sizex, int sizey, const float *data, int i1, int i2, int j1,
+                        int j2, int ncont, const float *cont, const float *affine,
+                        float blank);
 void _giza_set_pgplot_environment (float xmin, float xmax, float ymin, float ymax,
                                    int just, int axis); /* PGENV */
 /* giza_set_environment_float, or the same for PGENV */

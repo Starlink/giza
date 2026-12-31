@@ -18,14 +18,15 @@
 /*
  * Joins the pieces of a contour into lines.
  *
- * Contouring looks at each triangle of the grid on its own. A contour that
- * crosses a triangle does so in one straight piece, between two of its sides.
- * Each side has a key, and pieces are joined where their keys are equal.
- * Coordinates cannot be used for this: two triangles that share a side
+ * Contouring looks at each triangle of the grid, or each cell, on its own. A
+ * contour that crosses a triangle does so in one straight piece, between two of
+ * its sides, and one that crosses a cell in one or two, which have no side in
+ * common. Each side has a key, and pieces are joined where their keys are equal.
+ * Coordinates cannot be used for this: two triangles or cells that share a side
  * calculate where the contour crosses it from the same numbers in a different
  * order, and the results can differ in the last bit.
  *
- * A side belongs to at most two triangles, and so at most two pieces meet at a
+ * A side belongs to at most two of them, and so at most two pieces meet at a
  * point. A point with one piece is the end of an open line, which is at the edge
  * of the grid or of blanked data. When the open lines have been followed, the
  * points that remain are on closed lines.
@@ -39,7 +40,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* A place where a contour crosses the side of a triangle */
+/* A place where a contour crosses the side of a triangle or a cell */
 typedef struct
 {
   long key;
@@ -197,7 +198,7 @@ _giza_trace_new (int sizex, int sizey)
 /**
  * Adds a piece of a contour from (x1, y1) to (x2, y2).
  *
- * key1 and key2 identify the sides of the triangle that the ends lie on. They
+ * key1 and key2 identify the sides that the ends lie on. They
  * are different, and no more than two pieces have a key in common.
  *
  * Returns 0 if successful, or 1 if there is no memory for the piece
