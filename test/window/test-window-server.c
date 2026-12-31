@@ -241,7 +241,7 @@ draw_on (const char *name)
   printf ("listening\n");
   fflush (stdout);
   while (status == GIZA_SOCKET_FINE && _giza_seconds () < until)
-    status = _giza_message_send (fd, GIZA_MESSAGE_STEPS, &contents);
+    status = _giza_message_send (fd, GIZA_MESSAGE_STEPS, &contents, 0.);
   close (fd);
   free (contents.data);
   return status != GIZA_SOCKET_ENDED;
@@ -527,11 +527,11 @@ check_cursor (void)
   CHECK (is_cursor_refused (fds[0], NULL, "cannot read what the cursor"));
 
   /* a program that waits asks again */
-  CHECK (_giza_message_send (fds[1], GIZA_MESSAGE_CURSOR, &cursor) == GIZA_SOCKET_FINE);
+  CHECK (_giza_message_send (fds[1], GIZA_MESSAGE_CURSOR, &cursor, 0.) == GIZA_SOCKET_FINE);
   CHECK (is_cursor_refused (fds[1], &cursor, "waits for the cursor already"));
 
   /* nothing comes for the end of a wait that there is not */
-  CHECK (_giza_message_send (fds[2], GIZA_MESSAGE_CANCEL, NULL) == GIZA_SOCKET_FINE);
+  CHECK (_giza_message_send (fds[2], GIZA_MESSAGE_CANCEL, NULL, 0.) == GIZA_SOCKET_FINE);
   CHECK (_giza_screen_ask (fds[2], GIZA_MESSAGE_LIST, NULL, GIZA_MESSAGE_NAMES, NULL) == 0);
 
   /* a button in a private window */
@@ -541,7 +541,7 @@ check_cursor (void)
   event.x = 10.;
   event.y = 20.;
   _giza_put_screen_event (&click, &event);
-  CHECK (_giza_message_send (fds[2], GIZA_MESSAGE_CURSOR, &cursor) == GIZA_SOCKET_FINE);
+  CHECK (_giza_message_send (fds[2], GIZA_MESSAGE_CURSOR, &cursor, 0.) == GIZA_SOCKET_FINE);
   CHECK (_giza_screen_ask (fds[2], GIZA_MESSAGE_EVENT, &click, GIZA_MESSAGE_KEY, &answer) == 0);
   reader = _giza_message_contents (&answer);
   _giza_read_screen_key (&reader, &key);
@@ -1156,16 +1156,16 @@ check_wrong_messages (void)
   int fd = connect_with_window ("wrong");
 
   CHECK (send_lines (screen, 0, 1));
-  CHECK (_giza_message_send (fd, GIZA_MESSAGE_STEPS, &contents) == GIZA_SOCKET_FINE);
+  CHECK (_giza_message_send (fd, GIZA_MESSAGE_STEPS, &contents, 0.) == GIZA_SOCKET_FINE);
   contents.data[contents.length - 1] ^= 1;
-  CHECK (_giza_message_send (fd, GIZA_MESSAGE_STEPS, &contents) == GIZA_SOCKET_FINE);
+  CHECK (_giza_message_send (fd, GIZA_MESSAGE_STEPS, &contents, 0.) == GIZA_SOCKET_FINE);
   CHECK (is_ended (fd, "cannot read what is to be drawn"));
 
   /* the number of the version of the list follows its first eight bytes */
   contents.data[contents.length - 1] ^= 1;
   contents.data[8] = 99;
   fd = connect_with_window ("wrong");
-  CHECK (_giza_message_send (fd, GIZA_MESSAGE_STEPS, &contents) == GIZA_SOCKET_FINE);
+  CHECK (_giza_message_send (fd, GIZA_MESSAGE_STEPS, &contents, 0.) == GIZA_SOCKET_FINE);
   CHECK (is_ended (fd, "is from another version of giza"));
   free (contents.data);
 
@@ -1184,7 +1184,7 @@ check_wrong_messages (void)
     fd = socket (AF_UNIX, SOCK_STREAM, 0);
     CHECK (connect (fd, (struct sockaddr *) &address, sizeof (address)) == 0);
     CHECK (_giza_prepare_socket (fd) == 0);
-    CHECK (_giza_message_send (fd, GIZA_MESSAGE_LIST, NULL) == GIZA_SOCKET_FINE);
+    CHECK (_giza_message_send (fd, GIZA_MESSAGE_LIST, NULL, 0.) == GIZA_SOCKET_FINE);
     CHECK (is_ended (fd, "has to say its version"));
   }
   free (header.data);
@@ -1884,11 +1884,11 @@ check_measured (void)
 
   /* half of a size, and one that no page can have */
   _giza_put_32 (&contents, WIDTH);
-  CHECK (_giza_message_send (fd, GIZA_MESSAGE_MEASURE, &contents) == GIZA_SOCKET_FINE);
+  CHECK (_giza_message_send (fd, GIZA_MESSAGE_MEASURE, &contents, 0.) == GIZA_SOCKET_FINE);
   CHECK (is_ended (fd, "cannot measure a page for this message"));
   _giza_put_32 (&contents, 0);
   fd = connect_with_window ("measured");
-  CHECK (_giza_message_send (fd, GIZA_MESSAGE_MEASURE, &contents) == GIZA_SOCKET_FINE);
+  CHECK (_giza_message_send (fd, GIZA_MESSAGE_MEASURE, &contents, 0.) == GIZA_SOCKET_FINE);
   CHECK (is_ended (fd, "cannot measure a page for this message"));
   free (contents.data);
 

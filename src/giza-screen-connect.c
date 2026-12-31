@@ -641,14 +641,13 @@ _giza_get_answer (int fd, int wanted, giza_message_t *answer, double until)
 }
 
 /* Sends a message. If the other end is closed there can be a reason why, which comes after the
- * answer that is awaited from before, or NOTHING. Returns 0, or REFUSED if nothing was sent, or
- * OVER. */
+ * answer that is awaited from before, or NOTHING. It gives up at some time, unless that is 0.
+ * Returns 0, or REFUSED if nothing was sent, or OVER. */
 static int
-_giza_send_message (int fd, giza_message_type_t type, const giza_bytes_t *contents, int awaited)
+_giza_send_message (int fd, giza_message_type_t type, const giza_bytes_t *contents, int awaited,
+                    double until)
 {
-  double until;
-
-  switch (_giza_message_send (fd, type, contents))
+  switch (_giza_message_send (fd, type, contents, until))
     {
     case GIZA_SOCKET_FINE:
       return 0;
@@ -656,6 +655,9 @@ _giza_send_message (int fd, giza_message_type_t type, const giza_bytes_t *conten
       return _giza_fail_with ("There is not enough memory to draw in the window");
     case GIZA_SOCKET_BAD:
       return _giza_fail_with ("This is too much for a window");
+    case GIZA_SOCKET_SLOW:
+      _giza_fail_with ("The window program does not answer");
+      return OVER;
     default:
       until = _giza_seconds () + 1.;
       if (_giza_get_answer (fd, awaited, NULL, until) == 0)
@@ -671,7 +673,7 @@ int
 _giza_screen_ask (int fd, giza_message_type_t type, const giza_bytes_t *contents,
                   giza_message_type_t wanted, giza_message_t *answer)
 {
-  const int failed = _giza_send_message (fd, type, contents, NOTHING);
+  const int failed = _giza_send_message (fd, type, contents, NOTHING, 0.);
 
   return failed ? failed : _giza_get_answer (fd, wanted, answer, 0.);
 }
@@ -739,7 +741,7 @@ _giza_greet (const char *path, int how)
   memset (&answer, 0, sizeof (answer));
   _giza_put_32 (&version, GIZA_SCREEN_PROTOCOL);
   status = is_same_user < 0 ? GIZA_SOCKET_ENDED
-    : _giza_message_send (fd, GIZA_MESSAGE_HELLO, &version);
+    : _giza_message_send (fd, GIZA_MESSAGE_HELLO, &version, until);
   free (version.data);
   if (status == GIZA_SOCKET_FINE)
     status = _giza_message_receive (fd, &answer, until);
@@ -878,16 +880,17 @@ _giza_keep_reason (giza_screen_t *screen, int failed)
   return failed != 0;
 }
 
-/* Sends a message to a screen, after which it awaits an answer of some type, or NOTHING */
+/* Sends a message to a screen, after which it awaits an answer of some type, or NOTHING. It gives up
+ * at some time, unless that is 0. */
 static int
 _giza_tell (giza_screen_t *screen, giza_message_type_t type, const giza_bytes_t *contents,
-            int awaited)
+            int awaited, double until)
 {
   const int before = screen->awaited;
   int failed;
 
   screen->awaited = REST_OF_MESSAGE;
-  failed = _giza_send_message (screen->fd, type, contents, before);
+  failed = _giza_send_message (screen->fd, type, contents, before, until);
   if (failed != OVER)
     screen->awaited = failed ? before : awaited;
   return failed;
@@ -932,7 +935,7 @@ _giza_get_ready (giza_screen_t *screen, double until)
                        "window program");
       return _giza_keep_reason (screen, OVER);
     }
-  failed = _giza_tell (screen, GIZA_MESSAGE_CANCEL, NULL, screen->awaited);
+  failed = _giza_tell (screen, GIZA_MESSAGE_CANCEL, NULL, screen->awaited, until);
   if (!failed)
     failed = _giza_hear (screen, NULL, until);
   return failed == OVER && _giza_keep_reason (screen, failed);
@@ -943,7 +946,7 @@ static int
 _giza_ask_screen (giza_screen_t *screen, giza_message_type_t type, const giza_bytes_t *contents,
                   giza_message_type_t wanted)
 {
-  const int failed = _giza_tell (screen, type, contents, wanted);
+  const int failed = _giza_tell (screen, type, contents, wanted, 0.);
 
   return failed ? failed : _giza_hear (screen, NULL, 0.);
 }
@@ -1025,7 +1028,7 @@ _giza_screen_send (giza_screen_t *screen, const giza_drawing_t *steps, double wi
     default:
       return _giza_fail_with ("There is not enough memory to draw in the window");
     }
-  failed = _giza_tell (screen, GIZA_MESSAGE_STEPS, &contents, NOTHING);
+  failed = _giza_tell (screen, GIZA_MESSAGE_STEPS, &contents, NOTHING, 0.);
   free (contents.data);
   return _giza_keep_reason (screen, failed);
 }
@@ -1065,7 +1068,7 @@ _giza_screen_measure (giza_screen_t *screen, int width, int height, giza_screen_
     return 1;
   _giza_put_32 (&contents, (uint32_t) width);
   _giza_put_32 (&contents, (uint32_t) height);
-  failed = _giza_tell (screen, GIZA_MESSAGE_MEASURE, &contents, GIZA_MESSAGE_MEASURED);
+  failed = _giza_tell (screen, GIZA_MESSAGE_MEASURE, &contents, GIZA_MESSAGE_MEASURED, 0.);
   free (contents.data);
   if (!failed)
     failed = _giza_hear (screen, &answer, 0.);
@@ -1095,7 +1098,7 @@ _giza_wait_for_key (giza_screen_t *screen, const giza_cursor_request_t *request,
   if (_giza_get_ready (screen, 0.) != 0)
     return 1;
   _giza_put_cursor_request (&contents, request);
-  failed = _giza_tell (screen, GIZA_MESSAGE_CURSOR, &contents, GIZA_MESSAGE_KEY);
+  failed = _giza_tell (screen, GIZA_MESSAGE_CURSOR, &contents, GIZA_MESSAGE_KEY, 0.);
   free (contents.data);
   if (!failed && fd >= 0)
     {
@@ -1107,7 +1110,7 @@ _giza_wait_for_key (giza_screen_t *screen, const giza_cursor_request_t *request,
         ;
       is_cancelled = polled[0].revents == 0;
       if (is_cancelled)
-        failed = _giza_tell (screen, GIZA_MESSAGE_CANCEL, NULL, GIZA_MESSAGE_KEY);
+        failed = _giza_tell (screen, GIZA_MESSAGE_CANCEL, NULL, GIZA_MESSAGE_KEY, 0.);
     }
   if (!failed)
     failed = _giza_hear (screen, &answer, 0.);

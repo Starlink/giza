@@ -618,14 +618,14 @@ _giza_start_message (giza_bytes_t *bytes, giza_message_type_t type, size_t lengt
 
 /* Writes all of some bytes */
 static giza_socket_status_t
-_giza_send_bytes (int fd, const unsigned char *data, size_t length)
+_giza_send_bytes (int fd, const unsigned char *data, size_t length, double until)
 {
   giza_socket_status_t status;
   size_t written = 0;
 
   while ((status = _giza_write_bytes (fd, data, length, &written)) == GIZA_SOCKET_WAIT)
     {
-      status = _giza_wait_for_socket (fd, POLLOUT, 0.);
+      status = _giza_wait_for_socket (fd, POLLOUT, until);
       if (status != GIZA_SOCKET_FINE)
         break;
     }
@@ -634,10 +634,11 @@ _giza_send_bytes (int fd, const unsigned char *data, size_t length)
 
 /**
  * Sends a message, and waits until all of it has gone, which can take until the other program
- * has read earlier ones. The contents can be NULL if there are none.
+ * has read earlier ones. The contents can be NULL if there are none. If it gives up at a time,
+ * which is not 0 then, nothing more can be sent, as a part of the message can have gone.
  */
 giza_socket_status_t
-_giza_message_send (int fd, giza_message_type_t type, const giza_bytes_t *contents)
+_giza_message_send (int fd, giza_message_type_t type, const giza_bytes_t *contents, double until)
 {
   const size_t length = contents ? contents->length : 0;
   unsigned char header[GIZA_MESSAGE_HEADER];
@@ -650,9 +651,9 @@ _giza_message_send (int fd, giza_message_type_t type, const giza_bytes_t *conten
 
   _giza_set_32 (header, (uint32_t) type);
   _giza_set_32 (header + 4, (uint32_t) length);
-  status = _giza_send_bytes (fd, header, sizeof (header));
+  status = _giza_send_bytes (fd, header, sizeof (header), until);
   if (status == GIZA_SOCKET_FINE && length > 0)
-    status = _giza_send_bytes (fd, contents->data, length);
+    status = _giza_send_bytes (fd, contents->data, length, until);
   return status;
 }
 

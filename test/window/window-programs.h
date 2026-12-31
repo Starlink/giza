@@ -720,15 +720,15 @@ own (const char *window, int version)
           if (type == GIZA_MESSAGE_HELLO)
             {
               _giza_put_32 (&contents, (uint32_t) version);
-              _giza_message_send (fd, GIZA_MESSAGE_WELCOME, &contents);
+              _giza_message_send (fd, GIZA_MESSAGE_WELCOME, &contents, 0.);
             }
           else if (type == GIZA_MESSAGE_OPEN)
             {
               _giza_put_screen_page (&contents, &page);
-              _giza_message_send (fd, GIZA_MESSAGE_OPENED, &contents);
+              _giza_message_send (fd, GIZA_MESSAGE_OPENED, &contents, 0.);
             }
           else if (type != GIZA_MESSAGE_STEPS)
-            _giza_message_send (fd, GIZA_MESSAGE_DONE, NULL);
+            _giza_message_send (fd, GIZA_MESSAGE_DONE, NULL, 0.);
         }
       _giza_message_free (&message);
       free (contents.data);

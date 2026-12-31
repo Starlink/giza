@@ -167,6 +167,33 @@ jump_out (int signal_number)
   siglongjmp (way_out, 1);
 }
 
+/* Fills the sockets of this program that lead to a window program, which does not read them */
+static void
+fill_sockets (void)
+{
+  static const unsigned char bytes[4096];
+  const giza_socket_status_t wait = GIZA_SOCKET_WAIT;
+  int fd, n = 0;
+
+  for (fd = STDERR_FILENO + 1; fd < 100; fd++)
+    {
+      struct sockaddr_un address;
+      socklen_t length = sizeof (address);
+      size_t size, written;
+
+      if (getpeername (fd, (struct sockaddr *) &address, &length) != 0
+          || address.sun_family != AF_UNIX)
+        continue;
+      for (size = sizeof (bytes); size > 0; size /= 2)
+        do
+          written = 0;
+        while (_giza_write_bytes (fd, bytes, size, &written) != wait);
+      n++;
+    }
+  printf ("filled %d\n", n);
+  fflush (stdout);
+}
+
 static int do_action (const char *argument);
 
 /* Does something that never ends by itself, until SIGALRM comes. Then this program goes on after
@@ -213,6 +240,8 @@ do_action (const char *argument)
     cpgsci (atoi (value));
   else if (IS ("erase"))
     cpgeras ();
+  else if (IS ("fill"))
+    fill_sockets ();
   else if (IS ("char") || IS ("line") || IS ("ordered") || IS ("sorted")
            || IS ("unordered"))
     {
@@ -1217,6 +1246,35 @@ check_jump_out_of_close (void)
   cairo_surface_destroy (picture);
 }
 
+/* A program that has left a wait for the cursor by a jump is closed while the window program does not
+ * go on and has not read what was sent before. Then there is no room for the message that ends the
+ * wait, for which the program does not wait without end either. */
+static void
+check_jump_without_room (void)
+{
+  program_t program = PROGRAM ("open=full/GWM", "page", "pixels", "until-alarm=ask=30,40",
+                               "wait=full-1", "fill", "close", "say=closed");
+
+  CHECK (is_waited_for ("full", 1));
+  CHECK (send_signal (program.process, SIGALRM));
+  wait_until_said (program.output, "jump 1\n");
+  CHECK (send_signal (last_started (), SIGSTOP));
+  let_go ("full-1");
+  wait_until_said (program.output, "closed\n");
+  CHECK (send_signal (last_started (), SIGCONT));
+  CHECK (ends_with (&program, 0));
+  CHECK (count (said, "filled 1\n") == 1);
+  CHECK (count (said, "The window program does not answer") == 1);
+  unlink ("full-1");
+
+  /* others go on, and get the cursor */
+  program = PROGRAM ("open=full/GWM/APPEND", "pixels", "ask=60,70");
+  CHECK (is_waited_for ("full", 1));
+  type ("full", 'n');
+  CHECK (GETS (program, 1, 'n', 60., 70.));
+  CHECK (ends_with (&program, 0));
+}
+
 /* The user presses a key after a jump out of the wait for it, and then the window program ends */
 static void
 check_jump_and_end (void)
@@ -1481,8 +1539,8 @@ send_early (int fd, giza_screen_event_t event, int has_position, int only_clicks
   _giza_put_cursor_request (&contents, &request);
 
   memset (&message, 0, sizeof (message));
-  CHECK (_giza_message_send (fd, GIZA_MESSAGE_EVENT, &event_contents) == GIZA_SOCKET_FINE);
-  CHECK (_giza_message_send (fd, GIZA_MESSAGE_CURSOR, &contents) == GIZA_SOCKET_FINE);
+  CHECK (_giza_message_send (fd, GIZA_MESSAGE_EVENT, &event_contents, 0.) == GIZA_SOCKET_FINE);
+  CHECK (_giza_message_send (fd, GIZA_MESSAGE_CURSOR, &contents, 0.) == GIZA_SOCKET_FINE);
   CHECK (_giza_message_receive (fd, &message, 0.) == GIZA_SOCKET_FINE
          && message.type == GIZA_MESSAGE_DONE);
   _giza_message_free (&message);
@@ -2150,6 +2208,7 @@ main (int argc, char *argv[])
   check_jump_out_of_measure ();
   check_jump_in_message ();
   check_jump_out_of_close ();
+  check_jump_without_room ();
   check_jump_and_end ();
   check_two ();
   check_changes ();

@@ -200,10 +200,11 @@ giza_socket_status_t _giza_message_read (int fd, giza_message_t *message);
 giza_socket_status_t _giza_write_bytes (int fd, const unsigned char *data, size_t length,
                                         size_t *written);   /* counts what it writes */
 
-/* These wait until the message is complete. The second frees what the message has before, and
- * gives up at a time of _giza_seconds, or never if that is 0. */
+/* These wait until the message is complete, but give up at a time of _giza_seconds, or never if
+ * that is 0. The second frees what the message has before. */
 giza_socket_status_t _giza_message_send (int fd, giza_message_type_t type,
-                                         const giza_bytes_t *contents);  /* can be NULL */
+                                         const giza_bytes_t *contents,   /* can be NULL */
+                                         double until);
 giza_socket_status_t _giza_message_receive (int fd, giza_message_t *message, double until);
 giza_socket_status_t _giza_wait_for_socket (int fd, short events, double until);
 
