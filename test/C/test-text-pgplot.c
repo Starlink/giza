@@ -412,6 +412,118 @@ check_bytes (void)
     }
 }
 
+/* The heuristic for minus signs. An ASCII hyphen is one before a number if nothing is directly
+ * before it, or an operator, a bracket that opens, a blank, or \u or \d. */
+static void
+check_minus_signs (void)
+{
+  static const char *const signs[][2] = {
+    { "-1 %/cm", MINUS "1 %/cm" },
+    { "-30:15", MINUS "30:15" },
+    { "-.5", MINUS ".5" },
+    { "x = -1", "x = " MINUS "1" },
+    { "(-3,-4)", "(" MINUS "3," MINUS "4)" },
+    { "+/-5", "+/" MINUS "5" },
+    { "km s\\u-1\\d", "km s\\u" MINUS "1\\d" },
+    { "H\\d-1\\u", "H\\d" MINUS "1\\u" },
+    { "x10\\u-5\\d", "x10\\u" MINUS "5\\d" },
+    { "\\x10\\u-5\\d", "\\x10\\u" MINUS "5\\d" },
+    /* the exponent of a number, also in another font */
+    { "1.5E-3", "1.5E" MINUS "3" },
+    { "2e-07", "2e" MINUS "07" },
+    { "1.E-05", "1.E" MINUS "05" },
+    { "2\\fre\\fn-7", "2\\fre\\fn" MINUS "7" },
+    /* after an escape sequence that draws nothing it is what comes before that */
+    { "=\\fi-1", "=\\fi" MINUS "1" },
+    { "=\\b-1", "=\\b" MINUS "1" },
+    { "=\\(9999)-1", "=" MINUS "1" },
+    /* operators and arrows as escape sequences, symbols, UTF-8 and Latin-1 */
+    { "\\x-1", "\\x" MINUS "1" },
+    { "\\.-1", "\\." MINUS "1" },
+    { "\\(2233)-1", "\\(2233)" MINUS "1" },
+    { "\u00b1-1", "\u00b1" MINUS "1" },
+    { "\u00d7-1", "\u00d7" MINUS "1" },
+    { "\u00f7-1", "\u00f7" MINUS "1" },
+    { "\u2190-1", "\u2190" MINUS "1" },
+    { "\u22ff-1", "\u22ff" MINUS "1" },
+    { "\xb1-1", "\u00b1" MINUS "1" },
+    { "\\\\-1", "\\\\" MINUS "1" },
+    { "\\-1", "\\" MINUS "1" },
+    /* only the first one */
+    { "-1-2", MINUS "1-2" },
+    { "-10--5", MINUS "10--5" },
+    /* beside bytes that are not a whole character in UTF-8, of which 0x88 and 0x92 are blanks */
+    { "-1\xe2", MINUS "1\u00e2" },
+    { "\xe2\x88-1", "\u00e2 " MINUS "1" },
+    { "\x92-1", " " MINUS "1" },
+    /* a minus sign that a program writes itself */
+    { "\\(2231)5", MINUS "5" },
+    { "\\(1231)5 " MINUS "x a" MINUS "5", MINUS "5 " MINUS "x a" MINUS "5" },
+    /* a character that not every font has, before a hyphen */
+    { "\u2013-1", "\u2013\\m451" },
+    { "\u218f-1", "\u218f\\m451" },
+    { "\u2300-1", "\u2300\\m451" }
+  };
+  static const char *const hyphens[][2] = {
+    { "2026-12-31", "2026-12-31" },
+    { "10-20", "10-20" },
+    { "NGC-1068", "NGC-1068" },
+    { "3C-273", "3C-273" },
+    { "f(x)-1", "f(x)-1" },
+    { "a--5", "a--5" },
+    { "-", "-" },
+    { "- 5", "- 5" },
+    { "-x", "-x" },
+    { "K-band", "K-band" },
+    { "\\ga-1", "\u03b1-1" },
+    { "a_-1", "a_-1" },
+    { "x]-1", "x]-1" },
+    { "x}-1", "x}-1" },
+    { "3.-5", "3.-5" },
+    { "p.-5", "p.-5" },
+    { "-.x", "-.x" },
+    { "\\A-1", "\u00c5-1" },
+    { "\\g?-1", "\u00ff-1" },
+    { "\\(2001)-1", "A-1" },
+    { "\\(700)-1", "0-1" },
+    { "\u00e9-1", "\u00e9-1" },
+    { "\xe9-1", "\u00e9-1" },
+    /* not an exponent */
+    { "E-3", "E-3" },
+    { "Ne-3", "Ne-3" },
+    { "1ee-3", "1ee-3" },
+    { ".e-3", ".e-3" },
+    { "a.e-3", "a.e-3" },
+    /* an exponent as Fortran writes it in double precision, which the rule does not know */
+    { "1.2D-3", "1.2D-3" },
+    /* the code of a hyphen, and one that belongs to an escape sequence */
+    { "\\m451", "-1" },
+    { "\\g-1", "\u00ff1" },
+    /* at the ends of a string, and beside bytes that are not a whole character */
+    { "5-", "5-" },
+    { "-.", "-." },
+    { "\\-", "\\-" },
+    { "-\xe2", "-\u00e2" },
+    { "-\xe2\x88", "-\u00e2 " },
+    { "-.\xe2", "-.\u00e2" },
+    { "\xe2-1", "\u00e2-1" },
+    { "\xe2-", "\u00e2-" }
+  };
+  size_t i;
+
+  for (i = 0; i < sizeof (signs) / sizeof (signs[0]); i++)
+    SAME (signs[i][0], signs[i][1]);
+  for (i = 0; i < sizeof (hyphens) / sizeof (hyphens[0]); i++)
+    PLAIN (hyphens[i][0], hyphens[i][1]);
+
+  /* with escape sequences that change how the next characters are drawn */
+  SAME ("HD\\fr-1", "HD\\fr\\m451");
+  SAME ("8\\b-1", "8\\b\\m451");
+  SAME ("\\m2-1", "\\m2\\m451");
+  SAME ("2\\ue-7\\d", "2\\ue\\m457\\d");
+  SAME ("\\f-1", "\\fn1");
+}
+
 static void
 write_centered (const char *text)
 {
@@ -885,6 +997,8 @@ check_giza_style (void)
   CHECK (fabs (giza_length ("\\x") - giza_length ("\\") - giza_length ("x")) < 1.e-5);
   CHECK (fabs (giza_length ("\\\\") - 2. * giza_length ("\\")) < 1.e-5);
   CHECK (fabs (giza_length ("m ") - giza_length ("m") - giza_length (" ")) < 1.e-5);
+  /* a hyphen before a digit is as wide as one alone, which is never taken for a minus sign */
+  CHECK (fabs (giza_length ("-1") - giza_length ("-") - giza_length ("1")) < 1.e-5);
 
   /* a character that is not that of a font, a marker or a Greek letter stays whole */
   CHECK (giza_length ("\\f\u00e9") == giza_length ("\u00e9"));
@@ -921,6 +1035,7 @@ main (void)
   check_plain ();
   check_escapes ();
   check_bytes ();
+  check_minus_signs ();
   check_page_with_bytes ();
   check_blanks ();
   check_numbers ();

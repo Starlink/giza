@@ -234,6 +234,20 @@ make test-pgaxis test-pgncur
 ./test-pgncur
 ```
 
+On PGPLOT's pages, which `--enable-pgplot-pages` or `giza_set_page_style` chooses, text is read as PGPLOT reads it, but giza guesses which hyphens are minus signs.
+PGPLOT's own fonts draw every `-` as a line that is as long as a minus sign.
+In other fonts it is a short hyphen, which looks wrong in `-1`, so giza draws the character U+2212 where a `-` seems to be a minus sign.
+This is a heuristic with the following rule.
+A digit has to follow the `-`, or a point and a digit.
+Directly before it there can be no letter, no digit, no graph marker and none of `._-)]}`, but the `E` or `e` of a number such as `1.5E-3` is allowed.
+A character that is not ASCII counts as a letter, unless it is an arrow or a mathematical operator such as `×`.
+The sequences `\u` and `\d`, which begin and end a superscript or subscript, allow a minus sign after them.
+A sequence that draws nothing, such as `\fr`, is passed over, and what is before it counts.
+So `x = -1`, `(-3,-4)` and `10\u-5\d` have minus signs, and `2026-12-31`, `10-20` and `NGC-1068` have hyphens.
+If a hyphen is taken for a minus sign, as in the range `5 -10`, it is the long line that PGPLOT draws for every `-`.
+If a minus sign is not found, as in `x-1`, it stays short.
+A program can say what it wants: `\(2231)` or the character U+2212 in UTF-8 is always a minus sign, and `\m45` is always a hyphen.
+
 License
 -------
 Copyright (c) 2010-2026 Daniel Price, James Wetter and the contributors listed in AUTHORS.

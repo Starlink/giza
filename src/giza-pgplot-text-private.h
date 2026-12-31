@@ -24,13 +24,16 @@ typedef struct
   char text[12];    /* the last token as giza-scanner.l gives it: a character in
                      * UTF-8, the letter of a font or of a Greek letter, or the
                      * number of a symbol, with room for any int */
+  int last;         /* what the last character was, for the heuristic of minus signs: 0 at
+                     * the start of the string */
 } giza_pgplot_reader_t;
 
 /* Whether text is read by these rules: on the current device, or if that is not
  * open on the next one to be opened */
 int _giza_text_is_pgplot (void);
 
-/* The type of the next token, one of those in giza-text-private.h */
+/* The type of the next token, one of those in giza-text-private.h. A hyphen that is taken for a
+ * minus sign is returned as one. */
 int _giza_next_pgplot_token (giza_pgplot_reader_t *reader);
 
 /* Whether psdriv.f draws a string when there is a print family */

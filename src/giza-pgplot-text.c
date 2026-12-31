@@ -20,6 +20,9 @@
  *
  * PGPLOT knows nothing of UTF-8. Here a character in UTF-8 is one character, and
  * a byte that is not part of one is a character of Latin-1.
+ *
+ * One thing is a guess and not a rule of PGPLOT, which has no need for it: which hyphens are
+ * minus signs. See _giza_is_minus_sign.
  */
 #include "giza-private.h"
 #include "giza-pgplot-text-private.h"
@@ -185,11 +188,11 @@ _giza_read_letter (giza_pgplot_reader_t *reader, const char *letters)
 }
 
 /**
- * The next token of a string by the rules of grsyds.f. The tests are in the same
+ * Reads the next token of a string by the rules of grsyds.f. The tests are in the same
  * order.
  */
-int
-_giza_next_pgplot_token (giza_pgplot_reader_t *reader)
+static int
+_giza_read_token (giza_pgplot_reader_t *reader)
 {
   const char *start = reader->next;
   char letter;
@@ -256,6 +259,123 @@ _giza_next_pgplot_token (giza_pgplot_reader_t *reader)
   if (size > 1)
     return _giza_text_token (reader, start, size);
   return _giza_code_token (reader, (unsigned char) *start);
+}
+
+/* What a character is to a hyphen that comes directly after it */
+enum
+{
+  LAST_ALLOWS,   /* a minus sign can follow; also the start of the string */
+  LAST_REFUSES,
+  LAST_DIGIT,
+  LAST_POINT,    /* one after a digit */
+  LAST_EXPONENT  /* the letter E after a digit, or after a digit and a point */
+};
+
+static int
+_giza_is_digit (char character)
+{
+  return character >= '0' && character <= '9';
+}
+
+/* What a character in UTF-8 is, after one that was last */
+static int
+_giza_classify (const char *character, int last)
+{
+  const char c = *character;
+
+  if (_giza_is_digit (c))
+    return LAST_DIGIT;
+  if (c == '.' && last == LAST_DIGIT)
+    return LAST_POINT;
+  if ((c == 'e' || c == 'E') && (last == LAST_DIGIT || last == LAST_POINT))
+    return LAST_EXPONENT;
+  if ((unsigned char) c < 0x80)
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || strchr ("._-)]}", c)
+           ? LAST_REFUSES : LAST_ALLOWS;
+
+  /* the plus-minus, multiplication and division signs, arrows and mathematical operators. The
+   * order of characters is that of their bytes. */
+  if (strcmp (character, "\u00b1") == 0 || strcmp (character, "\u00d7") == 0
+      || strcmp (character, "\u00f7") == 0
+      || (strcmp (character, "\u2190") >= 0 && strcmp (character, "\u22ff") <= 0))
+    return LAST_ALLOWS;
+  return LAST_REFUSES;
+}
+
+/**
+ * This is a HEURISTIC: whether a token is a hyphen that is meant as a minus sign.
+ *
+ * A program writes "-" for both, and nothing in the string says which one it means. PGPLOT's own
+ * fonts draw each as a line that is as long as the plus sign. The fonts that Cairo draws with
+ * have a hyphen of about half that length, which is right in a name or a date, but not before a
+ * number. So this guesses by the characters around it. A hyphen is taken for a minus sign if
+ *
+ * - a digit follows directly, or a point and then a digit, and
+ * - directly before it is no letter, digit, marker or one of . _ - ) ] }, so that 10-20,
+ *   2026-12-31, NGC-1068 and f(x)-1 keep their hyphens. It can be the start of the string, \u, \d
+ *   or any other character of ASCII, U+00B1, U+00D7, U+00F7, or one from U+2190 to U+22FF. All
+ *   others count as letters. What is before an escape sequence that draws nothing, such as \f
+ *   or \b, counts in place of that.
+ *
+ * As an exception the letter E can be directly before it, if a digit, or a digit and a point, is
+ * directly before that letter: 1.5E-3 is a number.
+ *
+ * It is wrong for a difference without blanks, as in x-1, and for a number that Fortran writes in
+ * double precision, as in 1.2D-3, because only e and E count as the letter of an exponent. There
+ * the sign stays short. It is also wrong for a number that belongs to a name, as in "Abell -12" or
+ * NGC1068E-3, or to a range, as in "5 -10". There the line is as long as PGPLOT draws it for every
+ * hyphen.
+ *
+ * A program that writes \(2231) or U+2212 gets a minus sign, and one that writes \m45 gets a
+ * hyphen, whatever is around them.
+ *
+ * Call this once for each token, with where it starts in the string, as it keeps what the last
+ * character was.
+ */
+static int
+_giza_is_minus_sign (giza_pgplot_reader_t *reader, int token, const char *start)
+{
+  const int last = reader->last;
+  const char *character = reader->text;
+
+  switch (token)
+    {
+    case GIZA_TOKEN_RAISE:
+    case GIZA_TOKEN_LOWER:
+      reader->last = LAST_ALLOWS;
+      return 0;
+    case GIZA_TOKEN_MARKER:
+    case GIZA_TOKEN_GREEK:
+      reader->last = LAST_REFUSES;
+      return 0;
+    case GIZA_TOKEN_HERSHEY:
+      character = _giza_hershey_to_utf (atoi (reader->text));
+      break;
+    case GIZA_TOKEN_TEXT:
+      break;
+    default:
+      character = NULL;
+      break;
+    }
+
+  /* nothing is drawn */
+  if (!character)
+    return 0;
+
+  reader->last = _giza_classify (character, last);
+  return *start == '-' && (last == LAST_ALLOWS || last == LAST_EXPONENT)
+    && (_giza_is_digit (start[1]) || (start[1] == '.' && _giza_is_digit (start[2])));
+}
+
+int
+_giza_next_pgplot_token (giza_pgplot_reader_t *reader)
+{
+  const char *start = reader->next;
+  const int token = _giza_read_token (reader);
+
+  if (_giza_is_minus_sign (reader, token, start))
+    return _giza_text_token (reader, "\u2212", 3);
+  return token;
 }
 
 /**

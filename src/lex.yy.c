@@ -2190,6 +2190,13 @@ giza_hershey_to_utf_entry const* _giza_lookup_hershey(int number) {
     return (rv->hershey==-1 ? NULL : rv);
 }
 
+/* The character of a Hershey symbol, or NULL if there is no such symbol */
+char const* _giza_hershey_to_utf(int number) {
+    giza_hershey_to_utf_entry const* symbol = _giza_lookup_hershey(number);
+
+    return symbol ? symbol->utf : NULL;
+}
+
 giza_remapped_token_entry const* _giza_remap_token(char const* special) {
     giza_remapped_tokens_entry const* rv = giza_remappable_tokens;
 
@@ -2260,7 +2267,7 @@ _giza_parse_string (const char *text, double *width, double *height, void (*acti
   const int            drawn = *width < 0.;
   const int            print_font = Dev[id].numbered.print_font;
   giza_saved_font_t    first_font;
-  giza_pgplot_reader_t reader = { text, "" };
+  giza_pgplot_reader_t reader = { text, "", 0 };
   yyscan_t             scanner = NULL;
   int                  stop      = 0, token, oldTrans;
   int                  insuper   = 0, insub = 0;

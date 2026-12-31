@@ -60,6 +60,7 @@
 
 #define GIZA_TOKEN_TEXT        130
 
+const char *_giza_hershey_to_utf (int number);
 void _giza_parse_string (const char *text, double *width, double *height, void(*action)(const char *, double *, double *));
 void _giza_get_text_width (double *width, char *text);
 void _giza_set_default_font (void);
