@@ -12,6 +12,8 @@
 #include "giza-drivers-private.h"
 #include "giza-driver-xw-private.h"
 
+#include <locale.h>
+
 /* A plot in a file and in a window can differ in this part of the pixels */
 #define MAX_DIFFERENT 0.01
 
@@ -358,6 +360,43 @@ set_paper (const char *text)
     cpgpap (width, height);
 }
 
+/* PGPAP with the size that PGQINF gives for a page that fills the window */
+static void
+fill_window (void)
+{
+  char value[80];
+  int length = sizeof (value);
+  float width, height;
+
+  cpgqinf ("WINDOW SIZE", value, &length);
+  if (sscanf (value, "%f %f", &width, &height) == 2)
+    cpgpap (width, height / width);
+  else
+    printf ("not filled\n");
+}
+
+/* Sets a locale that writes numbers with a comma. Returns zero if this machine has none. */
+static int
+write_commas (void)
+{
+  static const char *const locales[] = {
+    "de_DE.UTF-8", "de_DE.utf8", "fr_FR.UTF-8", "fr_FR.utf8", "es_ES.UTF-8", "es_ES.utf8"
+  };
+  size_t i;
+
+  for (i = 0; i < sizeof (locales) / sizeof (locales[0]); i++)
+    if (setlocale (LC_ALL, locales[i]) && strcmp (localeconv ()->decimal_point, ",") == 0)
+      return 1;
+  setlocale (LC_ALL, "C");
+  return 0;
+}
+
+static void
+show_with_comma (void)
+{
+  printf ("commas [%d %.1f]\n", write_commas (), 0.5);
+}
+
 /* Lines that are drawn one by one */
 static void
 lines_across (const char *text)
@@ -378,11 +417,13 @@ static const action_t actions[] = {
   { "begin", cpgbbuf, NULL, NULL },
   { "close", cpgclos, NULL, NULL },
   { "color", NULL, cpgsci, NULL },
+  { "commas", show_with_comma, NULL, NULL },
   { "end", cpgebuf, NULL, NULL },
   { "erase", cpgeras, NULL, NULL },
   { "exit", leave_now, NULL, NULL },
   { "finish", cpgend, NULL, NULL },
   { "far", go_far_away, NULL, NULL },
+  { "fill", fill_window, NULL, NULL },
   { "font", NULL, NULL, set_font },
   { "giza", NULL, NULL, use_giza },
   { "huge", write_huge_text, NULL, NULL },
@@ -1043,6 +1084,200 @@ check_new_size (void)
   unlink ("1");
 }
 
+/* What a program is told about a window: the pixels of the screen that its page covers, and the
+ * size in inches of a page that would fill it. Both are 0 if it is told nothing. */
+#define ASK_SIZES "query=PAGE PIXELS", "query=WINDOW SIZE"
+#define SIZES(pixels, inches) "PAGE PIXELS [" pixels "]\nWINDOW SIZE [" inches "]\n"
+#define NO_SIZES SIZES ("?", "?")
+#define FIRST_SIZES SIZES ("780 512", "9.17647059 6.02352941")
+
+/* The sizes follow the window, and a program can ask for them at any time: with /APPEND or a new
+ * page, while it buffers, and before it has drawn. That changes nothing in the window, and what
+ * is drawn and not sent yet is not lost. */
+static void
+check_real_size (void)
+{
+  const char *const arguments[] = {
+    PGPLOT_PAGES, "open=real/GWM/APPEND", "pixels", "begin", "lines=2", ASK_SIZES, "say=ready",
+    "wait=1", ASK_SIZES, "say=again", "wait=2", "end", "finish", NULL
+  };
+  char output[100];
+  pid_t process;
+
+  CHECK (DRAWS ("real/GWM", "page", "pixels", "lines=0+2", ASK_SIZES, "finish"));
+  CHECK (says (FIRST_SIZES));
+  /* no new page begins */
+  CHECK (DRAWS ("real/GWM", ASK_SIZES, "finish"));
+  CHECK (says (FIRST_SIZES) && count_lines ("real") == 2);
+
+  unlink ("1");
+  unlink ("2");
+  process = start_and_wait (arguments, output, sizeof (output));
+  CHECK (says (FIRST_SIZES) && count_lines ("real") == 2);
+  /* a margin on both sides */
+  resize ("real", 1560, 900);
+  let_go ("1");
+  wait_until_said (output, "again\n");
+  CHECK (says (SIZES ("1372 900", "18.3529412 10.5882353")));
+  resize ("real", 780, 512);
+  CHECK (has_size_soon ("real", 780, 512) && count_lines ("real") == 2);
+  let_go ("2");
+  CHECK (ends_well (process, output));
+  CHECK (count (said, "giza") == 0);
+  CHECK (count_lines ("real") == 3);
+  unlink ("1");
+  unlink ("2");
+
+  /* margins above and below, and a window that is smaller than its page */
+  resize ("real", 1560, 1200);
+  CHECK (DRAWS ("real/GWM/APPEND", ASK_SIZES, "finish"));
+  CHECK (says (SIZES ("1560 1024", "18.3529412 14.1176471")));
+  resize ("real", 390, 512);
+  CHECK (DRAWS ("real/GWM/APPEND", ASK_SIZES, "finish"));
+  CHECK (says (SIZES ("390 256", "4.58823529 6.02352941")));
+
+  /* a page that the window does not have yet, but gets with its size when that begins */
+  CHECK (DRAWS ("real/GWM", "paper=400x300", ASK_SIZES, "page", ASK_SIZES, "finish"));
+  CHECK (says (SIZES ("400 300", "4.58823529 6.02352941")
+               SIZES ("400 300", "4.70588235 3.52941176")));
+
+  /* one that the user does not see is still as large */
+  CHECK (SAYS (0, "", "make", "icon", "--iconic", "--size", "600x450"));
+  CHECK (DRAWS ("icon/GWM", ASK_SIZES, "finish"));
+  CHECK (says (SIZES ("600 450", "7.05882353 5.29411765")));
+  CHECK (SAYS (0, "", "destroy", "icon"));
+
+#ifndef _GIZA_HAS_XW
+  CHECK (DRAWS ("/XWINDOW", ASK_SIZES, "finish"));
+  CHECK (says (SIZES ("867 669", "10.2 7.87058824")));
+#endif
+}
+
+/* PGPAP with the size that would fill a window, and a page that begins then. The window keeps its
+ * size, and has no margins. */
+static void
+check_filled (void)
+{
+  static const int sizes[][2] = { { 1560, 900 }, { 333, 777 }, { 1701, 1001 }, { 780, 512 } };
+  size_t i;
+
+  CHECK (DRAWS ("filled/GWM", "page", "pixels", "lines=0+2", "finish"));
+  for (i = 0; i < sizeof (sizes) / sizeof (sizes[0]); i++)
+    {
+      const int width = sizes[i][0], height = sizes[i][1];
+      char expected[100];
+
+      resize ("filled", width, height);
+      CHECK (DRAWS ("filled/GWM", "background=100", "fill", "page", "size", ASK_SIZES, "finish"));
+      snprintf (expected, sizeof (expected), "size [%d %d]\nPAGE PIXELS [%d %d]\n", width, height,
+                width, height);
+      CHECK (says (expected));
+      CHECK (is_size ("filled", width, height));
+      CHECK (count_other_pixels ("filled", 0xff0000) == 0);
+      /* the next program finds that page */
+      CHECK (DRAWS ("filled/GWM", "page", "pixels", "size", "lines=0+4", "finish"));
+      snprintf (expected, sizeof (expected), "size [%d %d]\n", width, height);
+      CHECK (says (expected) && is_size ("filled", width, height));
+      CHECK (count_lines ("filled") == 4);
+    }
+
+  /* A window that takes the whole screen, which is that of the dummy driver, keeps its size with
+   * every page. The dummy driver would change it if the page had another one, so that no such page
+   * begins here. */
+  CHECK (act (event_in ("filled", GIZA_EVENT_FULL_SCREEN)) == 0);
+  CHECK (DRAWS ("filled/GWM", "paper=400x300", ASK_SIZES, "finish"));
+  CHECK (says (SIZES ("1024 768", "12.0470588 9.03529412")));
+  CHECK (DRAWS ("filled/GWM", "background=100", "fill", "page", "size", "finish"));
+  CHECK (says ("size [1024 768]\n") && is_size ("filled", 1024, 768));
+  CHECK (count_other_pixels ("filled", 0xff0000) == 0);
+  /* when it gives the screen back it has the size from before */
+  close_window ("filled");
+  CHECK (DRAWS ("filled/GWM/APPEND", "size", ASK_SIZES, "finish"));
+  CHECK (says ("size [1024 768]\n" SIZES ("683 512", "9.17647059 6.02352941")));
+  CHECK (has_size_soon ("filled", 780, 512));
+}
+
+/* A window that is not there, or that cannot be asked, has no size. That is no error, but the next
+ * thing that is drawn is one if it cannot be. */
+static void
+check_no_size (void)
+{
+  static const char *const others[] = {
+    "open=/NULL", "open=size.png/PNG", "open=size.pdf/PDF", "open=size.ps/PS", "open=size.svg/SVG"
+  };
+  const char *const arguments[] = {
+    PGPLOT_PAGES, "open=away/GWM/APPEND", "pixels", "say=ready", "wait=1", ASK_SIZES, "fill",
+    "query=WRITE ERROR", "say=asked", "wait=2", "lines=2", "finish", NULL
+  };
+  char output[100];
+  pid_t process;
+  size_t i;
+  int j, private_ones, named, closed;
+
+  CHECK (RUNS (PGPLOT_PAGES, ASK_SIZES));
+  CHECK (says (NO_SIZES) && count (said, "giza") == 0);
+  for (i = 0; i < sizeof (others) / sizeof (others[0]); i++)
+    {
+      CHECK (RUNS (PGPLOT_PAGES, others[i], "page", ASK_SIZES, "finish", ASK_SIZES));
+      CHECK (says (NO_SIZES NO_SIZES) && count (said, "%giza") == 0);
+    }
+  unlink ("size.png");
+  unlink ("size.pdf");
+  unlink ("size.ps");
+  unlink ("size.svg");
+
+  /* the user closes it, or it is destroyed, or the window program is killed */
+  for (j = 0; j < 3; j++)
+    {
+      CHECK (DRAWS ("away/GWM", "page", "pixels", "lines=0+2", "finish"));
+      unlink ("1");
+      unlink ("2");
+      process = start_and_wait (arguments, output, sizeof (output));
+      if (j == 0)
+        close_window ("away");
+      else if (j == 1)
+        CHECK (SAYS (0, "", "destroy", "away"));
+      else
+        CHECK (send_signal (last_started (), SIGKILL) && ends_soon (last_started ()));
+      let_go ("1");
+      wait_until_said (output, "asked\n");
+      CHECK (says (NO_SIZES "not filled\nWRITE ERROR []\nasked\n"));
+      CHECK (count (said, "giza") == 0);
+      if (j == 0)
+        {
+          /* it stays closed */
+          count_windows (&private_ones, &named, &closed);
+          CHECK (closed == 1);
+        }
+      let_go ("2");
+      CHECK (ends_well (process, output));
+      CHECK (count (said, "%giza") == (j > 0));
+      if (j == 0)
+        CHECK (count_lines ("away") == 3);
+    }
+  unlink ("1");
+  unlink ("2");
+}
+
+/* A program with the locale of its user, which can write numbers with a comma, is told the same
+ * sizes and has the same picture */
+static void
+check_commas (void)
+{
+  if (!write_commas ())
+    {
+      fprintf (stderr, "There is no locale with a comma to try\n");
+      return;
+    }
+  setlocale (LC_ALL, "C");
+  CHECK (DRAWS ("points/GWM", "page", "plot", ASK_SIZES, "query=SPARE COLORS", "finish"));
+  CHECK (says (FIRST_SIZES "SPARE COLORS [272 272 335]\n"));
+  CHECK (DRAWS ("commas/GWM", "commas", "page", "plot", ASK_SIZES, "query=SPARE COLORS",
+                "finish"));
+  CHECK (says ("commas [1 0,5]\n" FIRST_SIZES "SPARE COLORS [272 272 335]\n"));
+  CHECK (are_same ("points", "commas"));
+}
+
 /* Color 0 is the paper of the next page, and PGERAS gives it to this one */
 static void
 check_background (void)
@@ -1313,6 +1548,10 @@ main (int argc, char *argv[])
   check_made ();
   check_added_size ();
   check_new_size ();
+  check_real_size ();
+  check_filled ();
+  check_no_size ();
+  check_commas ();
   check_background ();
   check_many ();
   check_messages ();

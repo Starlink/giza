@@ -595,6 +595,28 @@ _giza_change_page_screen (void)
 }
 
 /**
+ * How many pixels of the screen the current page covers, or will cover if the window does not have
+ * it yet, and the size in inches of a page that would fill the window. What is drawn is not sent
+ * for this, and no page begins.
+ *
+ * Returns nonzero if the user has closed the window or it cannot be asked. That is not reported: if
+ * the connection is lost, the next thing that is drawn is an error.
+ */
+int
+_giza_measure_screen (int *width, int *height, double *window_width, double *window_height)
+{
+  giza_screen_size_t size;
+
+  if (_giza_screen_measure (Dev[id].screen->connection, Dev[id].width, Dev[id].height, &size) != 0)
+    return 1;
+  *width = size.width;
+  *height = size.height;
+  *window_width = size.window_width / Dev[id].page.units_per_inch;
+  *window_height = size.window_height / Dev[id].page.units_per_inch;
+  return 0;
+}
+
+/**
  * Waits until all is painted that was sent, which comes before the device is closed
  */
 void

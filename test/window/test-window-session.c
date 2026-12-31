@@ -734,6 +734,14 @@ be_program (char **arguments, int n)
 
           cpgcurs (&x, &y, &key);
         }
+      else if (strcmp (argument, "size") == 0)
+        {
+          char size[80];
+          int length = sizeof (size);
+
+          cpgqinf ("PAGE PIXELS", size, &length);
+          printf ("size [%s]\n", size);
+        }
       else if (strcmp (argument, "plot") == 0)
         {
           draw_image_at (100.f, 100.f, 50.f, 50.f, 50, 1);
@@ -904,6 +912,7 @@ check_dragged (void)
   CHECK (RUNS ("open=dragged/GWM/APPEND", "line=2", "line=4"));
   CHECK (RUNS ("open=dragged/GWM", "page", "line=1", "line=5"));
   CHECK (count_lines ("dragged") == 2);
+  CHECK (RUNS ("open=dragged/GWM/APPEND", "size") && says ("size [780 512]\n"));
   CHECK (_giza_seconds () < start_of_drag + 0.5 * DRAG_SECONDS);
   CHECK (SAYS (0, "", "make", "new"));
   CHECK (_giza_seconds () > start_of_drag + 0.9 * DRAG_SECONDS);

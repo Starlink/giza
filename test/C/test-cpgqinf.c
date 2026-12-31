@@ -56,7 +56,8 @@ static void
 check_unknown (void)
 {
   static const char *const of_device[] = {
-    "DEVICE", "FILE", "TYPE", "DEV/TYPE", "HARDCOPY", "TERMINAL", "CURSOR", "SCROLL"
+    "DEVICE", "FILE", "TYPE", "DEV/TYPE", "HARDCOPY", "TERMINAL", "CURSOR", "SCROLL",
+    "PAGE PIXELS", "WINDOW SIZE"
   };
   int i;
 
@@ -71,6 +72,8 @@ check_unknown (void)
   CHECK (is_text ("FILE", "a.png") && is_text ("Dev/Type", "a.png/PNG"));
   CHECK (is_text ("HARDCOPY", "YES") && is_text ("CURSOR", "NO"));
   CHECK (is_text ("TERMINAL", "NO") && is_text ("SCROLL", "NO"));
+  /* only a window has these */
+  CHECK (is_text ("PAGE PIXELS", "?") && is_text ("Window Size", "?"));
   cpgclos ();
   CHECK (is_text ("TYPE", "?"));
 }

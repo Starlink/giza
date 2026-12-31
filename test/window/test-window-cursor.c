@@ -261,6 +261,15 @@ do_action (const char *argument)
     }
   else if (IS ("dashes"))
     cpgsls (2);
+  else if (IS ("query"))
+    {
+      char answer[80];
+      int size = sizeof (answer);
+
+      cpgqinf (value, answer, &size);
+      printf ("%s [%s]\n", value, answer);
+      fflush (stdout);
+    }
   else if (IS ("say"))
     {
       printf ("%s\n", value);
@@ -1118,6 +1127,40 @@ check_jumps (void)
   CHECK (count (said, "jump 7\n") == 1);
   CHECK (count (said, "giza") == 0);
   CHECK (count_waiting ("jumps") == 0);
+}
+
+/* A program jumps out of the question how large its page is on the screen, which the window program
+ * has not answered yet, and goes on. That answer is not taken for the next one. */
+static void
+check_jump_out_of_measure (void)
+{
+  const program_t program =
+    PROGRAM ("open=measured/GWM", "page", "pixels", "update", "say=drawn", "wait=measured-1",
+             "until-alarm=query=PAGE PIXELS", "wait=measured-2", "query=WINDOW SIZE", "plot",
+             "ask=50,60");
+  cairo_surface_t *picture;
+
+  wait_until_said (program.output, "drawn\n");
+  CHECK (send_signal (last_started (), SIGSTOP));
+  let_go ("measured-1");
+  wait_until_said (program.output, "until alarm\n");
+  pause_for (0.1);
+  CHECK (send_signal (program.process, SIGALRM));
+  wait_until_said (program.output, "jump 1\n");
+  CHECK (send_signal (last_started (), SIGCONT));
+  let_go ("measured-2");
+  CHECK (is_waited_for ("measured", 1));
+  type ("measured", 'g');
+  CHECK (GETS (program, 1, 'g', 50., 60.));
+  CHECK (ends_with (&program, 0));
+  CHECK (count (said, "PAGE PIXELS") == 0);
+  CHECK (count (said, "WINDOW SIZE [9.17647059 6.02352941]\n") == 1);
+  CHECK (count (said, "giza") == 0);
+  picture = get_picture ("measured");
+  CHECK (pixel (picture, 300, 200) == 0xffffff);
+  cairo_surface_destroy (picture);
+  unlink ("measured-1");
+  unlink ("measured-2");
 }
 
 /* A program that has drawn in a window jumps out of PGCLOS, which waits until all is painted, while
@@ -2104,6 +2147,7 @@ main (int argc, char *argv[])
   check_killed ();
   test_lost_connection ();
   check_jumps ();
+  check_jump_out_of_measure ();
   check_jump_in_message ();
   check_jump_out_of_close ();
   check_jump_and_end ();

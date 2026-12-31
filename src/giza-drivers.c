@@ -59,6 +59,7 @@
 #include <ctype.h>
 #include <string.h>
 #include <time.h>
+#include <locale.h>
 #include <unistd.h>
 
 #define GIZA_DEFAULT_MARGIN 0
@@ -964,6 +965,59 @@ _giza_current_type (char *type, int size)
   return 0;
 }
 
+#ifdef _GIZA_HAS_SCREEN
+/* Writes a number that a program is to read, with a point also where the user's language has a
+ * comma, which separates two numbers in Fortran */
+static void
+_giza_write_number (char *text, size_t size, double number)
+{
+  const char *mark = localeconv ()->decimal_point;
+  char *found;
+
+  snprintf (text, size, "%.9g", number);
+  found = strstr (text, mark);
+  if (found)
+    {
+      const char *rest = found + strlen (mark);
+
+      *found = '.';
+      memmove (found + 1, rest, strlen (rest) + 1);
+    }
+}
+#endif
+
+/* The pixels that the page of the current device covers on the screen, or the size in inches of a
+ * page that would fill its window. Returns nonzero if it has no window, or if that cannot say it. */
+static int
+_giza_query_screen (int is_window, char *text, size_t size)
+{
+#ifdef _GIZA_HAS_SCREEN
+  int width, height;
+  double window_width, window_height;
+
+  if (Dev[id].deviceOpen && Dev[id].screen
+      && _giza_measure_screen (&width, &height, &window_width, &window_height) == 0)
+    {
+      if (is_window)
+        {
+          char across[40], down[40];
+
+          _giza_write_number (across, sizeof (across), window_width);
+          _giza_write_number (down, sizeof (down), window_height);
+          snprintf (text, size, "%s %s", across, down);
+        }
+      else
+        snprintf (text, size, "%d %d", width, height);
+      return 0;
+    }
+#else
+  (void) is_window;
+  (void) size;
+#endif
+  text[0] = '\0';
+  return 1;
+}
+
 /**
  * Device: giza_query_device
  *
@@ -998,6 +1052,19 @@ _giza_current_type (char *type, int size)
  *                    colour indices above those of images, and between them the first one
  *                    whose colour has not been set since the device was opened, which is
  *                    one more than the last if all have; or nothing if no device is open
+ *  "page pixels" :- returns two numbers (e.g. 1560 1024), the width and the height in
+ *                   pixels of the screen that the page covers in its window now. The user
+ *                   can change them at any time, and there can be more than one pixel to a
+ *                   unit of the page. An image does not need more elements than that.
+ *  "window size" :- returns two numbers (e.g. 18.3529412 10.5882353), the width and the
+ *                   height in inches of a page that would fill the window as it is now,
+ *                   with a decimal point in all languages.
+ *                   After giza_set_paper_size with them the next page has the shape of the
+ *                   window, which keeps its size.
+ *                   Both ask the window program (/GWM, /XSERVE, and /XWINDOW if that
+ *                   belongs to it), and return nothing for other devices, for a window that
+ *                   the user has closed, and if that program does not run any more. PGQINF
+ *                   returns a question mark then. This changes nothing in the window.
  *
  */
 int
@@ -1115,6 +1182,15 @@ giza_query_device (const char *querytype, char *returnval, int* rlen)
        else
          ierr = 1;
     }
+  /* Query the size on the screen */
+  else if (!strcasecmp(querytype,"page pixels"))
+    {
+       ierr = _giza_query_screen (0, returnval, (size_t) max_chars + 1);
+    }
+  else if (!strcasecmp(querytype,"window size"))
+    {
+       ierr = _giza_query_screen (1, returnval, (size_t) max_chars + 1);
+    }
   returnval[max_chars] = '\0'; /* make sure string is null-terminated */
   return ierr;
 }
@@ -1179,6 +1255,11 @@ _giza_query_pgplot (const char *item, char *value, int size)
     {
       giza_query_device (item, found, &length);
       text = found;
+    }
+  else if (!strcasecmp (item, "PAGE PIXELS") || !strcasecmp (item, "WINDOW SIZE"))
+    {
+      if (giza_query_device (item, found, &length) == 0)
+        text = found;
     }
   else if (id >= 0 && id < GIZA_MAX_DEVICES && Dev[id].deviceOpen)
     for (i = 0; i < (int) (sizeof (of_device) / sizeof (of_device[0])); i++)

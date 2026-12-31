@@ -315,6 +315,12 @@ grep '^Usage: ' "$place/said" >/dev/null || fail "it does not say how it is used
 check_status 2 ssh -l -h
 check_status 2 ssh -p --help
 
+# A program on the other machine learns how large its window is on the screen of this one
+check_status 0 make large --size 600x450
+check_status 0 ssh host "'$PWD/test-window-device' 1 open=large/GWM 'query=PAGE PIXELS' finish"
+grep -x 'PAGE PIXELS \[600 450\]' "$place/said" >/dev/null || fail "it says: `cat "$place/said"`"
+check_status 0 destroy large
+
 # With these the windows could not be used on the other machine
 check_refused -f -f host true
 check_refused -f -vfp 22 host true
