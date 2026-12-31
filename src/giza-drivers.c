@@ -852,7 +852,7 @@ _giza_close_device_unchecked (void) {
   if (Dev[id].screen)
     _giza_finish_device_screen ();
 #endif
-  /* the colours of a device that could not be opened were never in use */
+  /* the colors of a device that could not be opened were never in use */
   if (Dev[id].deviceOpen)
     _giza_keep_colours ();
   Dev[id].deviceOpen = 0;
