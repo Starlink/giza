@@ -92,7 +92,8 @@ typedef struct {
 typedef struct {
   giza_step_kind_t kind;
   cairo_fill_rule_t rule;    /* fill, and line with an outline: which places are inside. That
-                                of letters is WINDING, and that of polygons EVEN_ODD */
+                                of letters and of the regions of errors is WINDING, and
+                                that of polygons EVEN_ODD */
   giza_step_pen_t *pen;
   giza_step_path_t *path;    /* line and fill */
   giza_step_path_t *outline; /* line: NULL, or only what is inside of it is drawn */
@@ -123,7 +124,8 @@ typedef struct giza_drawing {
 void _giza_ink_stroke (int keep_path);
 void _giza_ink_stroke_inside (const cairo_path_t *outline);  /* hatching */
 void _giza_keep_end_of_dashes (void);        /* after a dashed line */
-void _giza_ink_fill (int keep_path);
+void _giza_ink_fill (int keep_path);         /* a polygon */
+void _giza_ink_fill_around (void);           /* a region whose parts can overlap */
 void _giza_ink_text (const char *text);      /* moves the current point past it */
 /* the indices, which can be NULL, are freed or become part of the step */
 void _giza_ink_image (cairo_surface_t *image, uint16_t *indices, cairo_extend_t extend,

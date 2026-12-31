@@ -3,8 +3,9 @@
  * What is filled of a polygon that crosses itself: the points from which a line to the outside
  * crosses the outline an odd number of times, as in grfa.f, psdriv.f and pghtch.f. So the
  * middle of a star that is drawn with five lines is empty. The letters of a font are filled
- * where their outlines go around a point, so that parts which overlap have no gap. A list of
- * what is drawn says which rule each step has.
+ * where their outlines go around a point, so that parts which overlap have no gap, and so are
+ * the regions of errors where a curve crosses itself. A list of what is drawn says which rule
+ * each step has.
  */
 #include "check.h"
 #include "giza-private.h"
@@ -59,7 +60,7 @@ count_red (cairo_surface_t *image, double x, double y)
       {
         const uint32_t pixel = *(const uint32_t *) (data + row * stride + 4 * column);
 
-        n += ((pixel >> 16) & 255) > 60 + ((pixel >> 8) & 255);
+        n += ((pixel >> 16) & 255) > 20 + ((pixel >> 8) & 255);
       }
   return n;
 }
@@ -150,6 +151,54 @@ check_star (int style, int fill)
   cpgclos ();
 }
 
+/* The shaded region of errors around a curve with a loop, by both functions. The curve comes from
+ * the lower left, turns back at the top and goes on to the lower right, so that it crosses its
+ * first part from left to right too. What is shaded there twice is around the middle of the page,
+ * and the region of the top, which is there once, around (0, 0.5). */
+static void
+draw_loop (int dir, int is_float)
+{
+  static const double error = 0.3;
+  /* the region is above the curve, below it, or on both sides */
+  const double shift = dir == 7 ? -0.5 * error : dir == 8 ? 0.5 * error : 0.;
+  const double x[] = { -0.8, 0.6, -0.6, 0.8 };
+  const double y[] = { shift - 2. / 3., shift + 0.5, shift + 0.5, shift - 2. / 3. };
+  const double errors[] = { error, error, error, error };
+  float xs[4], ys[4], errors_s[4];
+  int i;
+
+  for (i = 0; i < 4; i++)
+    {
+      xs[i] = (float) x[i];
+      ys[i] = (float) y[i];
+      errors_s[i] = (float) errors[i];
+    }
+  cpgsvp (0., 1., 0., 1.);
+  cpgswin (-1., 1., -1., 1.);
+  cpgsci (2);
+  if (is_float)
+    cpgerrb (dir, 4, xs, ys, errors_s, 1.);
+  else
+    giza_error_bars (dir, 4, x, y, errors, 1.);
+}
+
+static void
+check_loop (int style, int dir, int is_float)
+{
+  CHECK (cpgopen ("a.png/PNG") > 0);
+  draw_loop (dir, is_float);
+  cpgclos ();
+  check_image (cairo_image_surface_create_from_png ("a.png"), 1);
+
+  if (style == GIZA_PAGE_STYLE_GIZA)
+    return;
+  CHECK (cpgopen ("b.svg/SVG") > 0);
+  draw_loop (dir, is_float);
+  CHECK (Dev[id].drawing->nsteps == 1);
+  check_lists (1, 1);
+  cpgclos ();
+}
+
 /* Each letter of the font is a cross of two bars. Both go around its middle in the same
  * direction. */
 static cairo_status_t
@@ -209,7 +258,7 @@ int
 main (void)
 {
   static const int styles[] = { GIZA_PAGE_STYLE_GIZA, GIZA_PAGE_STYLE_PGPLOT };
-  int style;
+  int style, dir;
 
   mkdir (DIR_NAME, 0777);
   if (chdir (DIR_NAME) != 0)
@@ -223,6 +272,11 @@ main (void)
       CHECK (giza_set_page_style (styles[style]) == 0);
       check_star (styles[style], 1);
       check_star (styles[style], 3);
+      for (dir = 7; dir <= 9; dir++)
+        {
+          check_loop (styles[style], dir, 0);
+          check_loop (styles[style], dir, 1);
+        }
     }
   check_letter ();
   return failures != 0;

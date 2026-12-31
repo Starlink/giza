@@ -709,6 +709,19 @@ _giza_ink_fill (int keep_path)
                       keep_path ? cairo_fill_preserve : cairo_fill);
 }
 
+/**
+ * Fills the current path, which is not kept, where it goes around a point more often in one
+ * direction than in the other. So a part that is covered twice in one direction has no gap.
+ */
+void
+_giza_ink_fill_around (void)
+{
+  if (Dev[id].drawing)
+    _giza_add_path (GIZA_STEP_FILL, CAIRO_FILL_RULE_WINDING, 0);
+  else
+    _giza_use_inside (Dev[id].context, CAIRO_FILL_RULE_WINDING, cairo_fill);
+}
+
 /* The font of the current device, which is that of the last step if it is the same,
  * or NULL if there is no memory for it */
 static giza_step_font_t *
