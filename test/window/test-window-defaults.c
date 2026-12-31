@@ -95,6 +95,34 @@ check_matching (void)
   CHECK (BACKGROUND ("giza*my plot*background: a", "my plot", "a"));
 }
 
+/* The lines that files have for the windows of GWM */
+static void
+check_gwm (void)
+{
+  CHECK (BACKGROUND ("Gwm*background: a", "xwindows", "a"));
+  CHECK (BACKGROUND ("gwm.xwindows.Background: a", "xwindows", "a"));
+  CHECK (gives ("gwm*xwindows*geometry: 600x450", "xwindows", "geometry", "Geometry", "600x450"));
+  CHECK (BACKGROUND ("gwm*xwindows*background: a", "xwindows2", NULL));
+  CHECK (BACKGROUND ("gwm.background: a", "xwindows", NULL));
+  CHECK (BACKGROUND ("GWM*background: a", "xwindows", NULL));
+
+  /* a line that names no program is worse */
+  CHECK (BACKGROUND ("*background: a\ngwm*background: b\n", "xwindows", "b"));
+  CHECK (BACKGROUND ("gwm*background: b\n*background: a\n", "xwindows", "b"));
+  CHECK (BACKGROUND ("Gwm*background: b\n?.xwindows.background: a\n", "xwindows", "b"));
+  CHECK (BACKGROUND ("gwm*background: a\nGwm*background: b\n", "xwindows", "a"));
+
+  /* giza is better than gwm, wherever its line is, if they are alike otherwise */
+  CHECK (BACKGROUND ("giza*background: a\ngwm*background: b\n", "xwindows", "a"));
+  CHECK (BACKGROUND ("gwm*background: b\ngiza*background: a\n", "xwindows", "a"));
+  CHECK (BACKGROUND ("Giza*background: a\nGwm*background: b\n", "xwindows", "a"));
+  CHECK (BACKGROUND ("Giza*background: a\ngwm*background: b\n", "xwindows", "b"));
+  CHECK (BACKGROUND ("giza*Background: a\ngwm*background: b\n", "xwindows", "b"));
+  CHECK (BACKGROUND ("gwm*xwindows*background: b\ngiza*background: a\n", "xwindows", "b"));
+  CHECK (BACKGROUND ("gwm*xwindows*background: b\ngiza*background: a\n", "xwindows2", "a"));
+  CHECK (BACKGROUND ("gwm*background: a\ngwm*background: b\n", "xwindows", "b"));
+}
+
 /* The syntax of a file, and of a value */
 static void
 check_syntax (void)
@@ -571,6 +599,7 @@ main (void)
     }
   setenv ("HOME", home, 1);
   check_matching ();
+  check_gwm ();
   check_syntax ();
   check_properties ();
   check_other_programs ();

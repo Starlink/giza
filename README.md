@@ -151,6 +151,8 @@ If several lines are for the same property, the one counts that X would choose.
 The full name of a property is `giza.WINDOW.PROPERTY`, or `Giza.WINDOW.Property` with the class of the program and of the property in place of their names.
 `*` stands for any number of parts, and `?` for one.
 Thus `*background` is for the windows of giza and for all programs of X.
+Lines for GWM, the window manager of Starlink, count too, such as `gwm*xwindows*geometry` or `Gwm*background`.
+If a line for each is as good as the other, that of giza counts.
 A private window of `/xw` has no name, and gets what is for all windows.
 
 Windows for programs on another machine

@@ -20,6 +20,9 @@
  * Functions" of the description of Xlib. A property of a window has the name that it would have in
  * a program "giza" of the class "Giza" that uses the X toolkit, such as giza.xwindows.background,
  * and the class Giza.xwindows.Background.
+ *
+ * Lines for GWM, a window manager of Starlink whose windows have the same properties, count too. It
+ * has the name "gwm" and the class "Gwm".
  */
 
 #ifdef HAVE_CONFIG_H
@@ -60,6 +63,9 @@
 
 /* The levels of a name: the program, the window, and the property */
 #define NLEVELS 3
+
+/* The names that the program can have */
+#define NPROGRAMS 2
 
 /* What X prefers at a level, the best first. A part of a line that has "*" before it comes after
  * the same one without that. The last is a level that has no part, as "*" stands for it. */
@@ -154,14 +160,25 @@ _giza_match (const giza_part_t *part, int nparts, const giza_level_t *level, int
   return best;
 }
 
-/* The same for a line and a property of a window */
+/* The same for a line and a property of a window. Of two lines that match equally well, one for
+ * each name of the program, that for the first name is better. */
 static int
 _giza_match_line (const giza_line_name_t *name, const char *window, const giza_level_t *property)
 {
-  const giza_level_t levels[NLEVELS] = { { "giza", "Giza" }, { window, window }, *property };
+  static const giza_level_t programs[NPROGRAMS] = { { "giza", "Giza" }, { "gwm", "Gwm" } };
+  int best = NO_MATCH, rank, i;
 
-  return name->nparts > NLEVELS ? NO_MATCH
-    : _giza_match (name->parts, name->nparts, levels, NLEVELS);
+  if (name->nparts > NLEVELS)
+    return NO_MATCH;
+  for (i = 0; i < NPROGRAMS; i++)
+    {
+      const giza_level_t levels[NLEVELS] = { programs[i], { window, window }, *property };
+
+      rank = _giza_match (name->parts, name->nparts, levels, NLEVELS);
+      if (rank != NO_MATCH)
+        best = MIN (best, NPROGRAMS * rank + i);
+    }
+  return best;
 }
 
 /*************************************************************
