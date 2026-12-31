@@ -41,6 +41,7 @@ typedef struct giza_screen_device {
 #ifdef _GIZA_HAS_SCREEN
 int  _giza_open_device_screen (double width, double height, int units);
 void _giza_flush_device_screen (void);    /* sends what is new, also while it is buffered */
+void _giza_flush_last_page_screen (void); /* before the device is closed */
 void _giza_end_page_screen (void);        /* the next one has the device's size */
 void _giza_change_page_screen (void);
 void _giza_close_device_screen (void);

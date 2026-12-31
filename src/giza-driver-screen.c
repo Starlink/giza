@@ -265,6 +265,17 @@ _giza_flush_device_screen (void)
   _giza_send_drawing ();
 }
 
+/**
+ * Does so before the device is closed. It does not wait for long if the program has left a wait
+ * before, such as one in here.
+ */
+void
+_giza_flush_last_page_screen (void)
+{
+  _giza_screen_end_wait (Dev[id].screen->connection);
+  _giza_flush_device_screen ();
+}
+
 /*************************************************************
  *
  *  The cursor

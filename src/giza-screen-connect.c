@@ -76,6 +76,9 @@
 #define REMOTE_START_SECONDS 60.
 #define MORE_LOCK_SECONDS 5.
 
+/* Seconds that it has at the end for an answer for which the program did not want to wait before */
+#define LAST_SECONDS 5.
+
 /* Nanoseconds between two attempts to get something */
 #define PAUSE 10000000
 
@@ -90,8 +93,13 @@
 struct giza_screen
 {
   int fd;
+  volatile sig_atomic_t awaited;       /* the type of the answer that is to come, NOTHING, or
+                                          REST_OF_MESSAGE */
   char reason[MAX_REASON];     /* why nothing more can be sent, or "" */
 };
+
+/* Not the type of an answer: a message is being sent or read, and any part of it may have been */
+#define REST_OF_MESSAGE 1
 
 /* Why the last function failed. Its address is also one that is inside of this library. */
 static char reason[MAX_REASON];
@@ -103,6 +111,9 @@ static char reason[MAX_REASON];
 /* What the functions return that send a message, besides 0 */
 #define REFUSED 1              /* the connection is as before */
 #define OVER 2                 /* nothing more can be sent, or understood */
+
+/* In place of the type of an answer: there is none */
+#define NOTHING 0
 
 /**
  * The reason why the last function of this file failed, as a sentence without its full stop
@@ -583,7 +594,7 @@ _giza_start_program (void)
  *
  *************************************************************/
 
-/* Waits for an answer, which has to have one type. With 0 for that every answer is an error,
+/* Waits for an answer, which has to have one type. With NOTHING every answer is an error,
  * whose reason is the one that the window program gives if there is one. Returns 0, REFUSED or
  * OVER. */
 static int
@@ -629,11 +640,14 @@ _giza_get_answer (int fd, int wanted, giza_message_t *answer, double until)
   return failed;
 }
 
-/* Sends a message. If the other end is closed there can be a reason why. Returns 0, or REFUSED
- * if nothing was sent, or OVER. */
+/* Sends a message. If the other end is closed there can be a reason why, which comes after the
+ * answer that is awaited from before, or NOTHING. Returns 0, or REFUSED if nothing was sent, or
+ * OVER. */
 static int
-_giza_send_message (int fd, giza_message_type_t type, const giza_bytes_t *contents)
+_giza_send_message (int fd, giza_message_type_t type, const giza_bytes_t *contents, int awaited)
 {
+  double until;
+
   switch (_giza_message_send (fd, type, contents))
     {
     case GIZA_SOCKET_FINE:
@@ -643,7 +657,9 @@ _giza_send_message (int fd, giza_message_type_t type, const giza_bytes_t *conten
     case GIZA_SOCKET_BAD:
       return _giza_fail_with ("This is too much for a window");
     default:
-      _giza_get_answer (fd, 0, NULL, _giza_seconds () + 1.);
+      until = _giza_seconds () + 1.;
+      if (_giza_get_answer (fd, awaited, NULL, until) == 0)
+        _giza_get_answer (fd, NOTHING, NULL, until);
       return OVER;
     }
 }
@@ -655,7 +671,7 @@ int
 _giza_screen_ask (int fd, giza_message_type_t type, const giza_bytes_t *contents,
                   giza_message_type_t wanted, giza_message_t *answer)
 {
-  const int failed = _giza_send_message (fd, type, contents);
+  const int failed = _giza_send_message (fd, type, contents, NOTHING);
 
   return failed ? failed : _giza_get_answer (fd, wanted, answer, 0.);
 }
@@ -853,14 +869,6 @@ _giza_screen_connect (const char *window, int how)
  *
  *************************************************************/
 
-/* Whether nothing more can be sent to a screen. That has the same reason each time, as only
- * the first function that fails can get it from the window program. */
-static int
-_giza_is_over (const giza_screen_t *screen)
-{
-  return screen->reason[0] && _giza_fail_with ("%s", screen->reason);
-}
-
 /* Keeps the reason if the connection is over. Returns nonzero if anything has failed. */
 static int
 _giza_keep_reason (giza_screen_t *screen, int failed)
@@ -868,6 +876,76 @@ _giza_keep_reason (giza_screen_t *screen, int failed)
   if (failed == OVER)
     strcpy (screen->reason, reason);
   return failed != 0;
+}
+
+/* Sends a message to a screen, after which it awaits an answer of some type, or NOTHING */
+static int
+_giza_tell (giza_screen_t *screen, giza_message_type_t type, const giza_bytes_t *contents,
+            int awaited)
+{
+  const int before = screen->awaited;
+  int failed;
+
+  screen->awaited = REST_OF_MESSAGE;
+  failed = _giza_send_message (screen->fd, type, contents, before);
+  if (failed != OVER)
+    screen->awaited = failed ? before : awaited;
+  return failed;
+}
+
+/* Waits for the answer that a screen awaits, but not after some time, unless that is 0 */
+static int
+_giza_hear (giza_screen_t *screen, giza_message_t *answer, double until)
+{
+  const int awaited = screen->awaited;
+  int failed;
+
+  _giza_wait_for_socket (screen->fd, POLLIN, until);
+  screen->awaited = REST_OF_MESSAGE;
+  failed = _giza_get_answer (screen->fd, awaited, answer, until);
+  if (failed != OVER)
+    screen->awaited = NOTHING;
+  return failed;
+}
+
+/* Has to come before each message to a screen. Returns nonzero if nothing more can be sent, which
+ * has the same reason each time, as only the first function that fails can get it from the window
+ * program.
+ *
+ * A program can leave any function of this file by a jump out of the handler of a signal, as some
+ * do that go on after control-C. What it has left ends here. An answer that it has not read is
+ * still to come, and that to CURSOR comes at once after CANCEL. It has until some time for that,
+ * unless that is 0. If the program was in the middle of a message, nobody knows where the next one
+ * starts. */
+static int
+_giza_get_ready (giza_screen_t *screen, double until)
+{
+  int failed;
+
+  if (screen->reason[0])
+    return _giza_fail_with ("%s", screen->reason);
+  if (screen->awaited == NOTHING)
+    return 0;
+  if (screen->awaited == REST_OF_MESSAGE)
+    {
+      _giza_fail_with ("A signal has stopped the program in the middle of a message to the "
+                       "window program");
+      return _giza_keep_reason (screen, OVER);
+    }
+  failed = _giza_tell (screen, GIZA_MESSAGE_CANCEL, NULL, screen->awaited);
+  if (!failed)
+    failed = _giza_hear (screen, NULL, until);
+  return failed == OVER && _giza_keep_reason (screen, failed);
+}
+
+/* Sends a message to a screen and waits for the answer */
+static int
+_giza_ask_screen (giza_screen_t *screen, giza_message_type_t type, const giza_bytes_t *contents,
+                  giza_message_type_t wanted)
+{
+  const int failed = _giza_tell (screen, type, contents, wanted);
+
+  return failed ? failed : _giza_hear (screen, NULL, 0.);
 }
 
 /**
@@ -930,7 +1008,7 @@ _giza_screen_send (giza_screen_t *screen, const giza_drawing_t *steps, double wi
   giza_bytes_t contents = { NULL, 0, 0, 0 };
   int failed;
 
-  if (_giza_is_over (screen))
+  if (_giza_get_ready (screen, 0.) != 0)
     return 1;
   if (steps->nsteps == 0)
     return 0;
@@ -947,7 +1025,7 @@ _giza_screen_send (giza_screen_t *screen, const giza_drawing_t *steps, double wi
     default:
       return _giza_fail_with ("There is not enough memory to draw in the window");
     }
-  failed = _giza_send_message (screen->fd, GIZA_MESSAGE_STEPS, &contents);
+  failed = _giza_tell (screen, GIZA_MESSAGE_STEPS, &contents, NOTHING);
   free (contents.data);
   return _giza_keep_reason (screen, failed);
 }
@@ -961,11 +1039,11 @@ _giza_screen_change_page (giza_screen_t *screen, int width, int height)
   giza_bytes_t contents = { NULL, 0, 0, 0 };
   int failed;
 
-  if (_giza_is_over (screen))
+  if (_giza_get_ready (screen, 0.) != 0)
     return 1;
   _giza_put_32 (&contents, (uint32_t) width);
   _giza_put_32 (&contents, (uint32_t) height);
-  failed = _giza_screen_ask (screen->fd, GIZA_MESSAGE_PAGE, &contents, GIZA_MESSAGE_DONE, NULL);
+  failed = _giza_ask_screen (screen, GIZA_MESSAGE_PAGE, &contents, GIZA_MESSAGE_DONE);
   free (contents.data);
   return _giza_keep_reason (screen, failed);
 }
@@ -982,10 +1060,10 @@ _giza_wait_for_key (giza_screen_t *screen, const giza_cursor_request_t *request,
   giza_reader_t reader;
   int is_cancelled = 0, failed;
 
-  if (_giza_is_over (screen))
+  if (_giza_get_ready (screen, 0.) != 0)
     return 1;
   _giza_put_cursor_request (&contents, request);
-  failed = _giza_send_message (screen->fd, GIZA_MESSAGE_CURSOR, &contents);
+  failed = _giza_tell (screen, GIZA_MESSAGE_CURSOR, &contents, GIZA_MESSAGE_KEY);
   free (contents.data);
   if (!failed && fd >= 0)
     {
@@ -997,10 +1075,10 @@ _giza_wait_for_key (giza_screen_t *screen, const giza_cursor_request_t *request,
         ;
       is_cancelled = polled[0].revents == 0;
       if (is_cancelled)
-        failed = _giza_send_message (screen->fd, GIZA_MESSAGE_CANCEL, NULL);
+        failed = _giza_tell (screen, GIZA_MESSAGE_CANCEL, NULL, GIZA_MESSAGE_KEY);
     }
   if (!failed)
-    failed = _giza_get_answer (screen->fd, GIZA_MESSAGE_KEY, &answer, 0.);
+    failed = _giza_hear (screen, &answer, 0.);
   if (failed)
     return _giza_keep_reason (screen, failed);
 
@@ -1052,6 +1130,17 @@ _giza_screen_click (giza_screen_t *screen, int fd, char *ch)
 }
 
 /**
+ * Has to come before the last steps are sent and the screen is closed. If the program has left a
+ * wait by a jump, the user does not want to wait for that answer again, and a window program that
+ * does not give it in some seconds is given up. What has been sent to it before still counts.
+ */
+void
+_giza_screen_end_wait (giza_screen_t *screen)
+{
+  _giza_get_ready (screen, _giza_seconds () + LAST_SECONDS);
+}
+
+/**
  * Waits until everything is painted, and ends the connection. The screen is freed, also after
  * an error, and can be NULL.
  */
@@ -1063,8 +1152,8 @@ _giza_screen_close (giza_screen_t *screen)
   if (!screen)
     return 0;
 
-  failed = _giza_is_over (screen)
-    || _giza_screen_ask (screen->fd, GIZA_MESSAGE_CLOSE, NULL, GIZA_MESSAGE_DONE, NULL) != 0;
+  failed = _giza_get_ready (screen, 0.) != 0
+    || _giza_ask_screen (screen, GIZA_MESSAGE_CLOSE, NULL, GIZA_MESSAGE_DONE) != 0;
   close (screen->fd);
   free (screen);
   return failed;

@@ -780,7 +780,7 @@ giza_close_device (void)
 
 #ifdef _GIZA_HAS_SCREEN
   if (Dev[id].screen)
-    _giza_flush_device_screen ();
+    _giza_flush_last_page_screen ();
 #endif
   /* as in pgclos.f, there is no question if the window stays */
   if (Dev[id].prompting && Dev[id].isInteractive && !(Dev[id].kind && Dev[id].kind->lasting))

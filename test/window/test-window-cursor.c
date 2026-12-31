@@ -12,6 +12,8 @@
 #define TEST_NAME "test-window-cursor"
 #include "window-programs.h"
 
+#include <setjmp.h>
+
 /* What SDL calls the keys and the modifiers of this test */
 #define KEY_RETURN '\r'
 #define KEY_ESCAPE 27
@@ -53,6 +55,7 @@ void giza_mark_line_char_float (int maxpts, int *npts, float *xpts, float *ypts,
 static int alarm_pipe[2];            /* it can be read after SIGUSR1 */
 static int nanswers;
 static int nmore = MAX_POINTS;       /* points that can be marked after those that are there */
+static sigjmp_buf way_out;           /* of an action, for SIGALRM */
 
 /* The coordinates of the world are the pixels of the page, with y downwards */
 static void
@@ -157,6 +160,34 @@ mark (const char *how, int npoints)
   fflush (stdout);
 }
 
+static void
+jump_out (int signal_number)
+{
+  (void) signal_number;
+  siglongjmp (way_out, 1);
+}
+
+static int do_action (const char *argument);
+
+/* Does something that never ends by itself, until SIGALRM comes. Then this program goes on after
+ * a jump, as those do that let the user stop a command with control-C. */
+static int
+do_until_alarm (const char *argument)
+{
+  static int njumps;
+
+  if (sigsetjmp (way_out, 1) == 0)
+    {
+      signal (SIGALRM, jump_out);
+      do_action (argument);
+      return 3;
+    }
+  signal (SIGALRM, SIG_IGN);
+  printf ("jump %d\n", ++njumps);
+  fflush (stdout);
+  return 0;
+}
+
 /* Does what an argument says: a name, and = and a value */
 static int
 do_action (const char *argument)
@@ -233,6 +264,8 @@ do_action (const char *argument)
     }
   else if (IS ("select"))
     cpgslct (atoi (value));
+  else if (IS ("until-alarm"))
+    return do_until_alarm (value);
   else if (IS ("update"))
     cpgupdt ();
   else if (IS ("wait"))
@@ -244,9 +277,10 @@ do_action (const char *argument)
 }
 
 /* Passes on what a program says to the window program, and the answers, as ssh does it between two
- * machines. Ends with the first of the two connections. */
+ * machines. Ends with the first of the two connections. If it stops once, that is in the middle of
+ * the first long message of the program, until SIGUSR1 comes. */
 static int
-relay (const char *path)
+relay (const char *path, int stops)
 {
   struct sockaddr_un here, there;
   struct pollfd ends[2];
@@ -278,6 +312,14 @@ relay (const char *path)
 
           if (n <= 0 || write (ends[1 - i].fd, part, (size_t) n) != n)
             return 0;
+          if (stops && n == sizeof (part))
+            {
+              stops = 0;
+              printf ("stopped\n");
+              fflush (stdout);
+              while (read (alarm_pipe[0], part, 1) < 0 && errno == EINTR)
+                ;
+            }
         }
   return 1;
 }
@@ -290,8 +332,8 @@ be_program (char **arguments, int n)
   if (pipe (alarm_pipe) != 0)
     return 1;
   signal (SIGUSR1, ring_alarm);
-  if (n == 2 && strcmp (arguments[0], "relay") == 0)
-    return relay (arguments[1]);
+  if (n == 2 && strncmp (arguments[0], "relay", 5) == 0)
+    return relay (arguments[1], strcmp (arguments[0], "relay-stops") == 0);
   for (i = 0; i < n && status == 0; i++)
     status = do_action (arguments[i]);
   if (status == 0)
@@ -974,6 +1016,151 @@ test_lost_connection (void)
   type ("lost", 'n');
   CHECK (GETS (next, 1, 'n', 60., 70.));
   CHECK (ends_with (&next, 0));
+}
+
+/* Whether a window soon has the cross hair of a program that waits with the cursor at some x. While
+ * another wait has not ended yet, this tells that the new one has begun. */
+static int
+has_cross_soon (const char *window, int x)
+{
+  const double until = _giza_seconds () + 2. * SOON;
+  int is_there;
+
+  do
+    {
+      cairo_surface_t *picture = get_picture (window);
+
+      is_there = pixel (picture, x, 20) + pixel (picture, x - 1, 20) > 0;
+      cairo_surface_destroy (picture);
+    }
+  while (!is_there && _giza_seconds () < until && (pause_for (0.005), 1));
+  return is_there;
+}
+
+/* A program jumps out of a wait for the cursor, or for a click, and goes on. The next thing that it
+ * does in the window ends that wait, and what the user has done for it does not count, also if that
+ * was to close the window. */
+static void
+check_jumps (void)
+{
+  const program_t program =
+    PROGRAM ("open=jumps/GWM", "page", "pixels",
+             "until-alarm=ask=30,40", "wait=jumps-1", "plot", "update", "wait=jumps-2", "ask=50,60",
+             "until-alarm=ask=30,40", "until-alarm=ask=7,1,0,0,200,200", "ask=7,1,0,0,50,60",
+             "until-alarm=ask=30,40", "wait=jumps-3", "ask=50,60",
+             "until-alarm=click", "ask=7,1,0,0,50,60",
+             "until-alarm=ask=30,40", "wait=jumps-4", "click", "ask=50,60",
+             "until-alarm=ask=30,40");
+  cairo_surface_t *picture;
+
+  CHECK (is_waited_for ("jumps", 1));
+  CHECK (send_signal (program.process, SIGALRM));
+  wait_until_said (program.output, "jump 1\n");
+  CHECK (count_waiting ("jumps") == 1);
+  let_go ("jumps-1");
+  CHECK (is_waited_for ("jumps", 0));
+  picture = get_picture ("jumps");
+  CHECK (pixel (picture, 300, 200) == 0xffffff);
+  cairo_surface_destroy (picture);
+  let_go ("jumps-2");
+  CHECK (is_waited_for ("jumps", 1));
+  type ("jumps", 'a');
+  CHECK (GETS (program, 1, 'a', 50., 60.));
+
+  /* out of two waits, one after the other */
+  CHECK (is_waited_for ("jumps", 1));
+  CHECK (send_signal (program.process, SIGALRM));
+  wait_until_said (program.output, "jump 2\n");
+  CHECK (has_cross_soon ("jumps", 200));
+  CHECK (send_signal (program.process, SIGALRM));
+  wait_until_said (program.output, "jump 3\n");
+  CHECK (has_cross_soon ("jumps", 50));
+  type ("jumps", 'b');
+  CHECK (GETS (program, 2, 'b', 50., 60.));
+
+  /* the key comes when nobody waits for it any more */
+  CHECK (is_waited_for ("jumps", 1));
+  CHECK (send_signal (program.process, SIGALRM));
+  wait_until_said (program.output, "jump 4\n");
+  type ("jumps", 'c');
+  CHECK (count_waiting ("jumps") == 0);
+  let_go ("jumps-3");
+  CHECK (is_waited_for ("jumps", 1));
+  type ("jumps", 'd');
+  CHECK (GETS (program, 3, 'd', 50., 60.));
+
+  CHECK (is_waited_for ("jumps", 1));
+  CHECK (send_signal (program.process, SIGALRM));
+  wait_until_said (program.output, "jump 5\n");
+  CHECK (has_cross_soon ("jumps", 50));
+  type ("jumps", 'e');
+  CHECK (GETS (program, 4, 'e', 50., 60.));
+
+  /* the window is closed, and then nobody can click in it, but the cursor shows it again */
+  CHECK (is_waited_for ("jumps", 1));
+  CHECK (send_signal (program.process, SIGALRM));
+  wait_until_said (program.output, "jump 6\n");
+  close_window ("jumps");
+  let_go ("jumps-4");
+  CHECK (gets_near (&program, 5, -1, 0, 0., 0., 0.));
+  CHECK (is_waited_for ("jumps", 1));
+  type ("jumps", 'f');
+  CHECK (GETS (program, 6, 'f', 50., 60.));
+
+  /* and the end of the program after a jump */
+  CHECK (is_waited_for ("jumps", 1));
+  CHECK (send_signal (program.process, SIGALRM));
+  CHECK (ends_with (&program, 0));
+  CHECK (count (said, "jump 7\n") == 1);
+  CHECK (count (said, "giza") == 0);
+  CHECK (count_waiting ("jumps") == 0);
+}
+
+/* The user presses a key after a jump out of the wait for it, and then the window program ends */
+static void
+check_jump_and_end (void)
+{
+  const program_t program = PROGRAM ("open=ended/GWM", "page", "pixels", "until-alarm=ask=30,40",
+                                     "wait=ended-1", "ask=50,60");
+
+  CHECK (is_waited_for ("ended", 1));
+  CHECK (send_signal (program.process, SIGALRM));
+  wait_until_said (program.output, "jump 1\n");
+  type ("ended", 'a');
+  stop_program ();
+  let_go ("ended-1");
+  CHECK (GETS_NOTHING (program, 1, 50., 60.));
+  CHECK (ends_with (&program, 0));
+  CHECK (count (said, "The window program has stopped") == 1);
+}
+
+/* A program jumps out of a message that is only half sent. Nothing that comes after it could be
+ * understood, so the window is lost for this program, which does not wait for it any more. */
+static void
+check_jump_in_message (void)
+{
+  program_t program = PROGRAM ("open=half/GWM", "page"), connection;
+  char path[100];
+
+  CHECK (ends_with (&program, 0));
+  snprintf (path, sizeof (path), "%s/relay", directory);
+  unlink (path);
+  connection = PROGRAM ("relay-stops", path);
+  wait_until_said (connection.output, "ready\n");
+  setenv ("GIZA_WINDOW_SOCKET", path, 1);
+  program = PROGRAM ("open=half/GWM", "begin", "page", "pixels", "lines=20000",
+                     "until-alarm=update", "ask=30,40", "plot", "ask=50,60");
+  unsetenv ("GIZA_WINDOW_SOCKET");
+  wait_until_said (connection.output, "stopped\n");
+  CHECK (send_signal (program.process, SIGALRM));
+  wait_until_said (program.output, "jump 1\n");
+  CHECK (send_signal (connection.process, SIGUSR1));
+  CHECK (GETS_NOTHING (program, 1, 30., 40.));
+  CHECK (GETS_NOTHING (program, 2, 50., 60.));
+  CHECK (ends_with (&program, 0));
+  CHECK (count (said, "Error drawing in window") == 1);
+  CHECK (says ("in the middle of a message"));
+  CHECK (ends_with (&connection, 0));
 }
 
 /* Two programs get the cursor in the order in which they ask, and each has its band */
@@ -1858,6 +2045,9 @@ main (int argc, char *argv[])
   check_closed ();
   check_killed ();
   test_lost_connection ();
+  check_jumps ();
+  check_jump_in_message ();
+  check_jump_and_end ();
   check_two ();
   check_changes ();
   check_buffered ();
