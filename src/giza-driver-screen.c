@@ -475,9 +475,10 @@ _giza_find_first_colour (const char *variable, double gray, double colour[3])
     colour[i] = rgb[i];
 }
 
-/* Opens the window of the current device. Returns nonzero, after a message, if that fails. */
+/* Opens the window of the current device, for which some of what a new one has was chosen. Returns
+ * nonzero, after a message, if that fails. */
 static int
-_giza_open_window (giza_screen_page_t *found)
+_giza_open_window (unsigned int chosen, giza_screen_page_t *found)
 {
   giza_screen_device_t *screen = Dev[id].screen;
   const giza_page_t *page = &Dev[id].page;
@@ -490,6 +491,7 @@ _giza_open_window (giza_screen_page_t *found)
   request.width = _giza_nint (page->width * page->units_per_inch);
   request.height = _giza_nint (page->height * page->units_per_inch);
   request.units_per_inch = page->units_per_inch;
+  request.chosen = chosen;
   /* a window is cleared when a page begins, and not when it is opened */
   request.append = 1;
 
@@ -523,8 +525,9 @@ _giza_open_window (giza_screen_page_t *found)
 
 /**
  * Opens a window, which is a new one with a page of the given or the usual size, or is there
- * with a page and colors of its own. What is in it stays until something is drawn or
- * giza_change_page is called, and with /APPEND until that is called again.
+ * with a page and colors of its own. The user's file can have another usual size, and colors, for
+ * a new one. What is in a window stays until something is drawn or giza_change_page is called, and
+ * with /APPEND until that is called again.
  *
  * Returns 0, or -1 after a message.
  */
@@ -533,6 +536,7 @@ _giza_open_device_screen (double width, double height, int units)
 {
   giza_page_t *page = &Dev[id].page;
   giza_screen_page_t found;
+  unsigned int chosen = GIZA_CHOSEN_WIDTH | GIZA_CHOSEN_HEIGHT;
   giza_screen_device_t *screen = calloc (1, sizeof (*screen));
 
   Dev[id].screen = screen;
@@ -549,9 +553,10 @@ _giza_open_device_screen (double width, double height, int units)
       width = _giza_is_gwm (Dev[id].kind) ? GWM_WIDTH : X_WIDTH;
       height = _giza_is_gwm (Dev[id].kind) ? GWM_HEIGHT : X_HEIGHT;
       units = GIZA_UNITS_PIXELS;
+      chosen = 0;
     }
   _giza_page_init (page, Dev[id].kind, width, height, units);
-  if (_giza_open_window (&found) != 0)
+  if (_giza_open_window (chosen, &found) != 0)
     return -1;
 
   page->units_per_inch = found.units_per_inch;

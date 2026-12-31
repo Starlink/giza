@@ -210,6 +210,7 @@ _giza_put_screen_request (giza_bytes_t *bytes, const giza_screen_request_t *requ
   _giza_put_text (bytes, request->title);
   _giza_put_byte (bytes, request->is_private != 0);
   _giza_put_byte (bytes, request->append != 0);
+  _giza_put_byte (bytes, (int) request->chosen);
   _giza_put_paper (bytes, &page);
 }
 
@@ -222,6 +223,7 @@ _giza_read_screen_request (giza_reader_t *reader, giza_screen_request_t *request
   _giza_read_text (reader, request->title, sizeof (request->title));
   request->is_private = _giza_read_byte (reader, 1);
   request->append = _giza_read_byte (reader, 1);
+  request->chosen = (unsigned int) _giza_read_byte (reader, GIZA_CHOSEN_ALL);
   _giza_read_paper (reader, &page);
   request->width = page.width;
   request->height = page.height;
@@ -495,7 +497,7 @@ _giza_is_sound_message (uint32_t type, size_t length)
     default:
       return length <= MAX_SHORT
         && ((type >= GIZA_MESSAGE_HELLO && type <= GIZA_MESSAGE_MEASURE)
-            || (type >= GIZA_MESSAGE_WELCOME && type <= GIZA_MESSAGE_MEASURED));
+            || (type >= GIZA_MESSAGE_WELCOME && type <= GIZA_MESSAGE_MADE));
     }
 }
 

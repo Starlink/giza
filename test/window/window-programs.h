@@ -727,6 +727,9 @@ own (const char *window, int version)
               _giza_put_screen_page (&contents, &page);
               _giza_message_send (fd, GIZA_MESSAGE_OPENED, &contents, 0.);
             }
+          else if (type == GIZA_MESSAGE_MAKE)
+            /* without the text that this answer has */
+            _giza_message_send (fd, GIZA_MESSAGE_MADE, NULL, 0.);
           else if (type != GIZA_MESSAGE_STEPS)
             _giza_message_send (fd, GIZA_MESSAGE_DONE, NULL, 0.);
         }
@@ -755,9 +758,9 @@ write_file (const char *name, const char *text)
   CHECK (file && fputs (text, file) >= 0 && fclose (file) == 0 && chmod (path, 0700) == 0);
 }
 
-/* Gives the programs that this test starts a place of their own, and stops them if it gets
- * stuck or ends. GIZA_TEST_RUNNER can be a command that runs the window program, such as one
- * that limits its memory. */
+/* Gives the programs that this test starts a place and a home directory of their own, and stops
+ * them if it gets stuck or ends. GIZA_TEST_RUNNER can be a command that runs the window program,
+ * such as one that limits its memory. */
 static inline void
 set_up (void)
 {
@@ -786,6 +789,7 @@ set_up (void)
   setenv ("GIZA_TEST_PROGRAM", WINDOW_PROGRAM, 1);
   setenv ("GIZA_WINDOW_PROGRAM", program, 1);
   setenv ("GIZA_WINDOW_DIR", directory, 1);
+  setenv ("HOME", directory, 1);
   setenv ("GIZA_WINDOW_TEST", "1", 1);
   setenv ("SDL_VIDEO_DRIVER", "dummy", 1);
   unsetenv ("GIZA_WINDOW_IDLE");

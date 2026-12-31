@@ -911,6 +911,14 @@ check_version (void)
   output = slurp (name);
   CHECK (output && strstr (output, "listening\n1 1 1 10 "));
   free (output);
+
+  /* one of this version that does not say what became of a new window */
+  snprintf (version, sizeof (version), "%d", GIZA_SCREEN_PROTOCOL);
+  process = start_other ("pretend", version, name, sizeof (name));
+  CHECK (SAYS (1, "giza-window: The window program sent something that cannot be read\n", "make",
+               "version"));
+  CHECK (SAYS (0, "", "stop"));
+  CHECK (wait_for (process) == 0);
 }
 
 /* Whether no window can be opened, for some reason */
@@ -1191,6 +1199,21 @@ is_ended (int fd, const char *why)
   return ended;
 }
 
+/* A socket that is connected with the window program, which has got no message */
+static int
+connect_without_greeting (void)
+{
+  struct sockaddr_un address;
+  const int fd = socket (AF_UNIX, SOCK_STREAM, 0);
+
+  memset (&address, 0, sizeof (address));
+  address.sun_family = AF_UNIX;
+  CHECK (_giza_screen_socket (NULL, address.sun_path, sizeof (address.sun_path)) == 0);
+  CHECK (connect (fd, (struct sockaddr *) &address, sizeof (address)) == 0);
+  CHECK (_giza_prepare_socket (fd) == 0);
+  return fd;
+}
+
 /* Messages that are wrong end their connection, and no other */
 static void
 check_wrong_messages (void)
@@ -1219,23 +1242,38 @@ check_wrong_messages (void)
   CHECK (is_ended (fd, "is longer than one can be"));
 
   /* a program that says something else before its version */
-  {
-    struct sockaddr_un address;
-
-    memset (&address, 0, sizeof (address));
-    address.sun_family = AF_UNIX;
-    CHECK (_giza_screen_socket (NULL, address.sun_path, sizeof (address.sun_path)) == 0);
-    fd = socket (AF_UNIX, SOCK_STREAM, 0);
-    CHECK (connect (fd, (struct sockaddr *) &address, sizeof (address)) == 0);
-    CHECK (_giza_prepare_socket (fd) == 0);
-    CHECK (_giza_message_send (fd, GIZA_MESSAGE_LIST, NULL, 0.) == GIZA_SOCKET_FINE);
-    CHECK (is_ended (fd, "has to say its version"));
-  }
+  fd = connect_without_greeting ();
+  CHECK (_giza_message_send (fd, GIZA_MESSAGE_LIST, NULL, 0.) == GIZA_SOCKET_FINE);
+  CHECK (is_ended (fd, "has to say its version"));
   free (header.data);
 
   CHECK (send_lines (screen, 1, 1));
   CHECK (close_screen (screen) == 0);
   CHECK (count_lines ("wrong") == 2);
+}
+
+/* A program of an older version hears what to do, and other windows stay as they are */
+static void
+check_old_program (void)
+{
+  const giza_screen_request_t request = request_for ("old", 1);
+  giza_bytes_t version = { NULL, 0, 0, 0 }, contents = { NULL, 0, 0, 0 };
+  giza_message_t answer;
+  int fd;
+
+  CHECK (draw ("new", 1, 0, 2) == 0);
+  fd = connect_without_greeting ();
+  memset (&answer, 0, sizeof (answer));
+  _giza_put_32 (&version, GIZA_SCREEN_PROTOCOL - 1);
+  _giza_put_screen_request (&contents, &request);
+  CHECK (_giza_screen_ask (fd, GIZA_MESSAGE_HELLO, &version, GIZA_MESSAGE_WELCOME, &answer) == 0);
+  CHECK (answer.length == 4 && _giza_get_32 (answer.contents.data) == GIZA_SCREEN_PROTOCOL);
+  CHECK (_giza_message_send (fd, GIZA_MESSAGE_OPEN, &contents, 0.) == GIZA_SOCKET_FINE);
+  CHECK (is_ended (fd, GIZA_OTHER_VERSION));
+  _giza_message_free (&answer);
+  free (version.data);
+  free (contents.data);
+  CHECK (count_lines ("new") == 2);
 }
 
 /* Programs that stop in the middle of a message, say nothing, or do not read what they asked
@@ -1447,6 +1485,118 @@ check_commands (void)
   CHECK (COMMAND (output, "list") == 0 && output && strcmp (output, "icon\npaper\n") == 0);
   free (output);
 
+  stop_program ();
+}
+
+/* The page that a window has for a program which opens it, asks for the usual one, and has chosen
+ * some of that. The colors are three bytes. */
+static int
+has_page (const char *name, unsigned int chosen, int width, int height, uint32_t background,
+          uint32_t foreground)
+{
+  giza_screen_request_t request = request_for (name, 1);
+  giza_screen_page_t page;
+  giza_screen_t *screen;
+  uint32_t colours[2] = { 0, 0 };
+  int i;
+
+  memset (&page, 0, sizeof (page));
+  request.chosen = chosen;
+  screen = _giza_screen_open (&request, &page);
+  if (!screen)
+    fprintf (stderr, "%s\n", _giza_screen_error ());
+  for (i = 0; i < 3; i++)
+    {
+      colours[0] = 256 * colours[0] + (uint32_t) (255. * page.background[i] + 0.5);
+      colours[1] = 256 * colours[1] + (uint32_t) (255. * page.foreground[i] + 0.5);
+    }
+  if (close_screen (screen) == 0 && screen && page.width == width && page.height == height
+      && colours[0] == background && colours[1] == foreground)
+    return 1;
+  fprintf (stderr, "\"%s\" has %d by %d pixels, #%06x and #%06x\n", name, page.width, page.height,
+           (unsigned int) colours[0], (unsigned int) colours[1]);
+  return 0;
+}
+
+/* A new window has what the user's file says of it, unless the program or a command has chosen
+ * something else */
+static void
+check_defaults (void)
+{
+  static const char lines[] = "*background: yellow\ngiza*foreground: #0000ff\n"
+    "giza*geometry: 600x450+40+30\ngiza*second*geometry: 400x300\n"
+    "giza*second*background: white\n";
+  const unsigned int size = GIZA_CHOSEN_WIDTH | GIZA_CHOSEN_HEIGHT;
+  char other[100], *output;
+
+  stop_program ();
+  write_file (".Xdefaults", lines);
+  CHECK (has_page ("first", 0, 600, 450, 0xffff00, 0x0000ff));
+  CHECK (has_size_soon ("first", 600, 450));
+  CHECK (has_page ("second", 0, 400, 300, 0xffffff, 0x0000ff));
+  CHECK (has_page ("", 0, 600, 450, 0xffff00, 0x0000ff));
+  CHECK (has_page ("sized", size, WIDTH, HEIGHT, 0xffff00, 0x0000ff));
+  CHECK (has_page ("colored", GIZA_CHOSEN_BACKGROUND | GIZA_CHOSEN_FOREGROUND, 600, 450, 0,
+                   0xffffff));
+
+  CHECK (SAYS (0, "", "make", "a", "--size", "700x500"));
+  CHECK (has_page ("a", 0, 700, 500, 0xffff00, 0x0000ff));
+  CHECK (SAYS (0, "", "make", "b", "--background", "#336699"));
+  CHECK (has_page ("b", 0, 600, 450, 0x336699, 0x0000ff));
+  CHECK (SAYS (0, "", "make", "c", "--foreground", "rgb:f/0/0"));
+  CHECK (has_page ("c", 0, 600, 450, 0xffff00, 0xff0000));
+  /* one side of the size */
+  CHECK (SAYS (0, "", "make", "d", "--width", "900"));
+  CHECK (has_page ("d", 0, 900, 450, 0xffff00, 0x0000ff));
+  CHECK (SAYS (0, "", "make", "e", "--height", "900"));
+  CHECK (has_page ("e", 0, 600, 900, 0xffff00, 0x0000ff));
+  CHECK (SAYS (0, "", "make", "f", "--width", "900", "--size", "500x400"));
+  CHECK (has_page ("f", 0, 900, 400, 0xffff00, 0x0000ff));
+  CHECK (SAYS (0, "", "make", "g", "--size", "500x400", "--height", "300"));
+  CHECK (has_page ("g", 0, 500, 300, 0xffff00, 0x0000ff));
+  CHECK (SAYS (2, "--width cannot be 0", "make", "h", "--width", "0"));
+  CHECK (SAYS (2, "--width cannot be 9x", "make", "h", "--width", "9x"));
+  CHECK (SAYS (2, "--height cannot be 16001", "make", "h", "--height", "16001"));
+  CHECK (SAYS (2, "16000 by 16000 pixels", "make", "h", "--width", "16000", "--height", "16000"));
+  CHECK (SAYS (2, "--height is no option, or has no value", "make", "h", "--height"));
+
+  /* the environment counts only for what the file does not have. A change of the file is for new
+   * windows. */
+  write_file (".Xdefaults", "giza*foreground: red\n");
+  setenv ("PGPLOT_BACKGROUND", "blue", 1);
+  setenv ("PGPLOT_FOREGROUND", "blue", 1);
+  CHECK (SAYS (0, "", "make", "environment"));
+  unsetenv ("PGPLOT_BACKGROUND");
+  unsetenv ("PGPLOT_FOREGROUND");
+  CHECK (has_page ("environment", 0, WIDTH, HEIGHT, 0x0000ff, 0xff0000));
+  CHECK (has_page ("first", 0, 600, 450, 0xffff00, 0x0000ff));
+
+  /* the other file, and the home directory of a program that is on another machine */
+  write_file (".Xresources", "giza*geometry: 300x200\n");
+  CHECK (has_page ("resources", 0, WIDTH, HEIGHT, 0, 0xff0000));
+  snprintf (other, sizeof (other), "%s/.Xdefaults", directory);
+  CHECK (unlink (other) == 0);
+  setenv ("HOME", "/no such directory", 1);
+  CHECK (has_page ("others", 0, 300, 200, 0, 0xffffff));
+  setenv ("HOME", directory, 1);
+  snprintf (other, sizeof (other), "%s/.Xresources", directory);
+  CHECK (unlink (other) == 0);
+
+  /* values that cannot be used stop nobody, and who makes a window hears of them */
+  write_file (".Xdefaults", "giza*geometry: 80x99999999\ngiza*background: no such color\n"
+              "giza*foreground: red\ngiza*background\n");
+  CHECK (has_page ("wrong", 0, WIDTH, HEIGHT, 0, 0xff0000));
+  CHECK (COMMAND (output, "make", "heard") == 0 && output);
+  CHECK (count (output, "giza-window: The value \"80x99999999\" of geometry in ") == 1);
+  CHECK (count (output, "giza-window: The value \"no such color\" of background in ") == 1);
+  CHECK (count (output, "/.Xdefaults cannot be used\n") == 2 && count (output, "\n") == 2);
+  free (output);
+  CHECK (has_page ("heard", 0, WIDTH, HEIGHT, 0, 0xff0000));
+  CHECK (COMMAND (output, "make", "quiet", "--size", "300x200", "--background", "blue") == 0
+         && output && output[0] == '\0');
+  free (output);
+
+  write_file (".Xdefaults", "");
   stop_program ();
 }
 
@@ -2055,6 +2205,7 @@ main (int argc, char *argv[])
   check_reasons ();
   check_killed ();
   check_wrong_messages ();
+  check_old_program ();
   check_stuck ();
   check_many_messages ();
   check_busy ();
@@ -2067,6 +2218,7 @@ main (int argc, char *argv[])
   check_no_tests ();
   check_help ();
   check_commands ();
+  check_defaults ();
   check_idle ();
   check_closed ();
   check_surface ();

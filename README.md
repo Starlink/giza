@@ -92,6 +92,7 @@ giza-window stop
 giza-window ssh HOST
 giza-window help
 ```
+`--width 780` and `--height 512` give one side of the size, and are stronger than `--size`.
 The list has the name of a window on each line, and after a tab the word `closed` if the user has closed it.
 `giza-window ssh` is described below.
 On macOS Command-W closes a window, Command-M minimizes it, and Command-Q ends `giza-window` and all windows.
@@ -103,6 +104,54 @@ These environment variables change how it is found and when it ends:
 - `GIZA_WINDOW_IDLE` is the number of seconds after which it ends, in place of an hour, or of a minute in a session of `ssh`.
 - `GIZA_WINDOW_MEMORY` is the number of megabytes that the drawing of one window can take, in place of 500.
   There is no limit for all windows together.
+
+Defaults for new windows
+------------------------
+The file `.Xdefaults` in the home directory can say how large the windows are, where they are and which colors they have:
+```
+! all windows
+giza*geometry: 600x450
+giza*background: white
+giza*foreground: #336699
+
+! the window x2windows, which a second /gwm without a name opens
+giza*x2windows*geometry: 1000x700+50+80
+giza*x2windows*background: black
+giza*x2windows*foreground: yellow
+```
+Without `.Xdefaults` the file `.Xresources` is read.
+It is a file for programs of X, but `giza-window` reads it itself, also on Wayland and macOS.
+What was loaded with `xrdb` does not count.
+`giza-window` reads the file on the machine with the windows whenever it makes one, and a window that is there stays as it is.
+
+These are the properties of a window:
+
+- `geometry` is `WIDTHxHEIGHT+X+Y` in pixels, or a part of that.
+  If there is only a place the size is 800x600.
+  With `-` in place of a `+` the window system chooses the place.
+- `background` and `foreground` are the name of a color, `#` with 3, 6, 9 or 12 digits, or `rgb:RR/GG/BB`.
+  A light background needs a line for the foreground too, which is white without one.
+- `title` is the title of the window.
+- `iconic` is `true` if the window is minimized at first.
+
+What a program or an option of `giza-window make` chooses is stronger than the file.
+The file is stronger than `PGPLOT_BACKGROUND` and `PGPLOT_FOREGROUND`, and without any of these a window is white on black.
+A value that cannot be used is left out.
+`giza-window make NAME` writes which one that is, but a program that opens a device does not.
+
+These names of colors are always known: `black`, `white`, `red`, `green`, `blue`, `cyan`, `magenta`, `yellow`, `orange`, `gray`, `darkgray`, `lightgray`, `brown`, `pink`, `purple`, `darkgreen` and `skyblue`, also with `grey` for `gray`.
+All others, such as `wheat`, are known if there is a file `rgb.txt` with them.
+PGPLOT's file is looked at first, and can have another color for a name above.
+`PGPLOT_RGB` is its path, or `PGPLOT_DIR` its directory, and else it is in `/usr/local/pgplot`.
+The file of X11 comes last, and is in `/usr/share/X11`, `/opt/X11/share/X11`, `/etc/X11` or `/usr/lib/X11`.
+`giza-window` has these variables from the program that started it.
+For its options `giza-window make` has them from its user, and also looks for `rgb.txt` in the current directory.
+
+If several lines are for the same property, the one counts that X would choose.
+The full name of a property is `giza.WINDOW.PROPERTY`, or `Giza.WINDOW.Property` with the class of the program and of the property in place of their names.
+`*` stands for any number of parts, and `?` for one.
+Thus `*background` is for the windows of giza and for all programs of X.
+A private window of `/xw` has no name, and gets what is for all windows.
 
 Windows for programs on another machine
 ---------------------------------------

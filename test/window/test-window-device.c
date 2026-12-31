@@ -334,6 +334,13 @@ use_giza (const char *name)
   giza_close_device ();
 }
 
+/* Opens a device with a size of its own */
+static void
+open_sized (const char *name)
+{
+  printf ("opened [%d]\n", giza_open_device_size (name, "giza", 400., 300., GIZA_UNITS_PIXELS));
+}
+
 static void
 say (const char *text)
 {
@@ -446,6 +453,7 @@ static const action_t actions[] = {
   { "say", NULL, NULL, say },
   { "select", NULL, cpgslct, NULL },
   { "size", show_size, NULL, NULL },
+  { "sized", NULL, NULL, open_sized },
   { "steps", draw_steps, NULL, NULL },
   { "style", NULL, cpgsls, NULL },
   { "text", NULL, NULL, write_text },
@@ -1006,6 +1014,28 @@ check_made (void)
   CHECK (count_lines ("made") == 1);
 }
 
+/* A new window gets what the user's file has for it, but not the size if the program has one */
+static void
+check_defaults (void)
+{
+  write_file (".Xdefaults", "giza*geometry: 600x450\ngiza*background: blue\n"
+              "giza*x2windows*foreground: yellow\n");
+  CHECK (SAYS (0, "", "stop"));
+  CHECK (DRAWS ("/GWM", "size", "rgb=0", "rgb=1", "open=/GWM", "rgb=0", "rgb=1", "sized=third/GWM",
+                "size", "rgb=0", "finish"));
+  CHECK (says ("size [600 450]\ncolor 0 [0 0 1]\ncolor 1 [1 1 1]\n"
+               "opened [2]\ncolor 0 [0 0 1]\ncolor 1 [1 1 0]\n"
+               "opened [3]\nsize [400 300]\ncolor 0 [0 0 1]\n"));
+  CHECK (is_size ("xwindows", 600, 450) && is_size ("third", 400, 300));
+  CHECK (count_other_pixels ("third", 0x0000ff) == 0);
+#ifndef _GIZA_HAS_XW
+  CHECK (DRAWS ("/XWINDOW", "size", "rgb=0", "finish"));
+  CHECK (says ("size [600 450]\ncolor 0 [0 0 1]\n"));
+#endif
+  write_file (".Xdefaults", "");
+  CHECK (SAYS (0, "", "stop"));
+}
+
 /* PGPAP on a device that adds to a window: whether the window has the new size */
 static int
 can_be_resized (const char *open)
@@ -1546,6 +1576,7 @@ main (int argc, char *argv[])
   check_waiting ();
   check_two ();
   check_made ();
+  check_defaults ();
   check_added_size ();
   check_new_size ();
   check_real_size ();

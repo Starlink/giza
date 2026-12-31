@@ -22,6 +22,7 @@
 #include "giza-private.h"
 #include "giza-window-connections.h"
 #include "giza-window-cursor.h"
+#include "giza-window-defaults.h"
 #include "giza-pgplot-text-private.h"
 #include <errno.h>
 #include <math.h>
@@ -429,7 +430,10 @@ _giza_do_open (giza_server_t *server, giza_connection_t *connection, giza_reader
         _giza_refuse_picture (server, connection, "opened", reason);
     }
   else
-    window = _giza_make_window (server, connection, &make, "opened");
+    {
+      _giza_apply_window_defaults (&make);
+      window = _giza_make_window (server, connection, &make, "opened");
+    }
   if (!window || reason)
     return;
 
@@ -570,6 +574,7 @@ _giza_do_cursor (giza_server_t *server, giza_connection_t *connection, giza_read
 static void
 _giza_do_make (giza_server_t *server, giza_connection_t *connection, giza_reader_t *reader)
 {
+  giza_bytes_t contents = { NULL, 0, 0, 0 };
   giza_screen_make_t make;
 
   memset (&make, 0, sizeof (make));
@@ -581,8 +586,16 @@ _giza_do_make (giza_server_t *server, giza_connection_t *connection, giza_reader
                   make.window.name);
   else if (_giza_find_window (server, make.window.name))
     _giza_refuse (server, connection, 0, "There is already a window %s", make.window.name);
-  else if (_giza_make_window (server, connection, &make, "made"))
-    _giza_answer (server, connection, GIZA_MESSAGE_DONE, NULL, 0);
+  else
+    {
+      _giza_apply_window_defaults (&make);
+      if (_giza_make_window (server, connection, &make, "made"))
+        {
+          _giza_put_text (&contents, _giza_unusable_defaults ());
+          _giza_answer (server, connection, GIZA_MESSAGE_MADE, &contents, 0);
+          free (contents.data);
+        }
+    }
 }
 
 static void

@@ -24,9 +24,9 @@
 
 #include "giza-private.h"
 #include "giza-window-cursor.h"
+#include "giza-window-defaults.h"
 #include "giza-window-macos.h"
 #include "giza-window-ssh.h"
-#include "giza-colour-private.h"
 #include "giza-screen-connect-private.h"
 #include "giza-version.h"
 #include <SDL3/SDL.h>
@@ -1068,7 +1068,7 @@ static int
 asks_for_help (const char *command, int n, char **arguments)
 {
   static const char *const with_value[] = {
-    "--size", "--position", "--title", "--background", "--foreground"
+    "--size", "--width", "--height", "--position", "--title", "--background", "--foreground"
   };
   const int is_make = strcmp (command, "make") == 0;
   size_t option;
@@ -1098,16 +1098,19 @@ static int
 write_usage (FILE *file, int status)
 {
   fprintf (file,
-           "Usage: " PROGRAM " make NAME [--size WIDTHxHEIGHT] [--position X,Y]\n"
-           "                   [--title TITLE] [--background COLOR] [--foreground COLOR]\n"
-           "                   [--iconic]\n"
+           "Usage: " PROGRAM " make NAME [--size WIDTHxHEIGHT] [--width N] [--height N]\n"
+           "                   [--position X,Y] [--title TITLE] [--background COLOR]\n"
+           "                   [--foreground COLOR] [--iconic]\n"
            "       " PROGRAM " destroy NAME\n"
            "       " PROGRAM " list\n"
            "       " PROGRAM " stop\n"
            "       " PROGRAM " ssh [OPTION-OF-SSH]... HOST [COMMAND]\n"
            "       " PROGRAM " help\n"
            "\n"
-           "Sizes and positions are in pixels. A color is a name or #RRGGBB.\n"
+           "Sizes and positions are in pixels. A color is a name, #RRGGBB or rgb:RR/GG/BB.\n"
+           "What is not given for a new window is taken from the file ~/.Xdefaults, if it has\n"
+           "a line for it such as giza*background: blue or giza*NAME*geometry: 600x450\n"
+           "\n"
            "The list has the name of a window on each line, and after a tab the word closed\n"
            "if the user has closed it.\n"
            "\n"
@@ -1132,38 +1135,13 @@ show_usage (const char *format, ...)
   return write_usage (stderr, 2);
 }
 
-/* Reads a color: its name, as in PGPLOT_BACKGROUND, or # and six digits. Returns nonzero if it
- * is neither. */
-static int
-read_colour (const char *text, double colour[3])
-{
-  unsigned int part[3];
-  float rgb[3];
-  int i;
-
-  if (text[0] == '#')
-    {
-      if (strlen (text) != 7 || strspn (text + 1, "0123456789abcdefABCDEF") != 6
-          || sscanf (text + 1, "%2x%2x%2x", &part[0], &part[1], &part[2]) != 3)
-        return 1;
-      for (i = 0; i < 3; i++)
-        colour[i] = part[i] / 255.;
-      return 0;
-    }
-  if (_giza_find_colour (text, 1, rgb, NULL) != 0)
-    return 1;
-  for (i = 0; i < 3; i++)
-    colour[i] = rgb[i];
-  return 0;
-}
-
 /* The color that a variable of the environment names, if there is one */
 static void
 read_colour_of (const char *variable, double colour[3])
 {
   const char *name = _giza_environment (variable);
 
-  if (name && read_colour (name, colour) != 0)
+  if (name && _giza_read_window_colour (name, colour) != 0)
     fprintf (stderr, PROGRAM ": No color has the name \"%s\" of %s\n", name, variable);
 }
 
@@ -1176,12 +1154,21 @@ read_pair (const char *text, char between, int *first, int *second)
   return sscanf (text, "%d%c%d%c", first, &found, second, &more) != 3 || found != between;
 }
 
+/* The width or the height of a page, and nothing else */
+static int
+read_side (const char *text, int *side)
+{
+  char more;
+
+  return sscanf (text, "%d%c", side, &more) != 1 || !_giza_is_screen_size (*side, 1);
+}
+
 /* Reads what a new window is to be. Returns nonzero, after a message, if that is wrong. */
 static int
 read_options (int n, char **arguments, giza_screen_make_t *make)
 {
   giza_screen_request_t *window = &make->window;
-  int i;
+  int width = 0, height = 0, i;
 
   for (i = 0; i < n; i++)
     {
@@ -1202,6 +1189,12 @@ read_options (int n, char **arguments, giza_screen_make_t *make)
           if (read_pair (value, 'x', &window->width, &window->height) != 0
               || !_giza_is_screen_size (window->width, window->height))
             return show_usage ("The value of --size cannot be %s", value);
+          window->chosen |= GIZA_CHOSEN_WIDTH | GIZA_CHOSEN_HEIGHT;
+        }
+      else if (strcmp (option, "--width") == 0 || strcmp (option, "--height") == 0)
+        {
+          if (read_side (value, option[2] == 'w' ? &width : &height) != 0)
+            return show_usage ("The value of %s cannot be %s", option, value);
         }
       else if (strcmp (option, "--position") == 0)
         {
@@ -1214,13 +1207,29 @@ read_options (int n, char **arguments, giza_screen_make_t *make)
       else if (strcmp (option, "--background") == 0
                || strcmp (option, "--foreground") == 0)
         {
-          if (read_colour (value, option[2] == 'b' ? window->background
-                           : window->foreground) != 0)
+          if (_giza_read_window_colour (value, option[2] == 'b' ? window->background
+                                        : window->foreground) != 0)
             return show_usage ("No color has the name \"%s\"", value);
+          window->chosen |= option[2] == 'b' ? GIZA_CHOSEN_BACKGROUND : GIZA_CHOSEN_FOREGROUND;
         }
       else
         return show_usage ("There is no option %s", option);
     }
+
+  /* these are stronger than --size, wherever they are */
+  if (width > 0)
+    {
+      window->width = width;
+      window->chosen |= GIZA_CHOSEN_WIDTH;
+    }
+  if (height > 0)
+    {
+      window->height = height;
+      window->chosen |= GIZA_CHOSEN_HEIGHT;
+    }
+  if (!_giza_is_screen_size (window->width, window->height))
+    return show_usage ("A window cannot have a page of %d by %d pixels", window->width,
+                       window->height);
   return 0;
 }
 
@@ -1243,11 +1252,36 @@ ask (const char *window, int how, giza_message_type_t type, const giza_bytes_t *
   return 0;
 }
 
+/* Writes what the window program says about the defaults of a window that it has made. These are on
+ * the machine with the window, and the error output of that program is seen by nobody. Returns the
+ * status of the command. */
+static int
+write_lines (giza_message_t *answer)
+{
+  giza_reader_t reader = _giza_message_contents (answer);
+  char *lines = malloc (answer->length + 1);
+  int is_read = 0;
+
+  if (lines)
+    {
+      _giza_read_text (&reader, lines, answer->length + 1);
+      is_read = !reader.error;
+    }
+  if (is_read)
+    fputs (lines, stderr);
+  else
+    fprintf (stderr, PROGRAM ": The window program sent something that cannot be read\n");
+  free (lines);
+  _giza_message_free (answer);
+  return !is_read;
+}
+
 static int
 make_window (const char *name, int n, char **arguments)
 {
   giza_bytes_t contents = { NULL, 0, 0, 0 };
   giza_screen_make_t make;
+  giza_message_t answer;
   int status, i;
 
   memset (&make, 0, sizeof (make));
@@ -1268,10 +1302,10 @@ make_window (const char *name, int n, char **arguments)
     return status;
 
   _giza_put_screen_make (&contents, &make);
-  status = ask (name, GIZA_SCREEN_MAY_START, GIZA_MESSAGE_MAKE, &contents, GIZA_MESSAGE_DONE,
-                NULL);
+  status = ask (name, GIZA_SCREEN_MAY_START, GIZA_MESSAGE_MAKE, &contents, GIZA_MESSAGE_MADE,
+                &answer);
   free (contents.data);
-  return status;
+  return status == 0 ? write_lines (&answer) : status;
 }
 
 static int

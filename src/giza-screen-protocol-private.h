@@ -29,7 +29,7 @@
  * From the first release of giza with giza-window on, a giza-window with a new number still works
  * with the programs of older releases: it answers a HELLO that has the number of a released
  * version with that number, and serves the program as that version does. */
-#define GIZA_SCREEN_PROTOCOL 3
+#define GIZA_SCREEN_PROTOCOL 4
 
 /* What a program gets from the library or the window program if the other one has another
  * protocol. The window program goes on when its windows are closed. */
@@ -66,7 +66,8 @@ typedef enum {
   GIZA_MESSAGE_PNG,          /* the painted picture as a file */
   GIZA_MESSAGE_FAILED,       /* a sentence for the user, and a byte that is 1 if the connection
                               * ends after this */
-  GIZA_MESSAGE_MEASURED      /* giza_screen_size_t; FAILED if the user has closed the window */
+  GIZA_MESSAGE_MEASURED,     /* giza_screen_size_t; FAILED if the user has closed the window */
+  GIZA_MESSAGE_MADE          /* lines for the user about defaults that cannot be used, or "" */
 } giza_message_type_t;
 
 /* The bytes before the contents */
@@ -77,6 +78,14 @@ typedef enum {
 #define GIZA_MAX_SCREEN_SIDE 16000
 #define GIZA_MAX_SCREEN_PIXELS 67108864
 
+/* What of a new window the user or the program has chosen. The rest of a request is what the window
+ * has if the user has no default for it in a file. A title is chosen if it is not "". */
+#define GIZA_CHOSEN_WIDTH 1
+#define GIZA_CHOSEN_HEIGHT 2
+#define GIZA_CHOSEN_BACKGROUND 4
+#define GIZA_CHOSEN_FOREGROUND 8
+#define GIZA_CHOSEN_ALL 15
+
 typedef struct {
   char name[GIZA_MAX_DEVSTRING];      /* "" with is_private */
   int is_private;                     /* the window goes when the connection ends */
@@ -85,6 +94,7 @@ typedef struct {
   double units_per_inch;
   double background[3], foreground[3]; /* of a new window */
   char title[GIZA_MAX_DEVSTRING];     /* "" for the name */
+  unsigned int chosen;                /* a sum of those above */
 } giza_screen_request_t;
 
 typedef struct {                      /* what OPENED says */

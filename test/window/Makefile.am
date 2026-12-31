@@ -5,14 +5,16 @@ AM_LDFLAGS = -no-install -lm
 
 CLEANFILES = *.pdf
 
-window_tests = test-window-sheet test-window-server test-window-device test-window-cursor \
-	test-window-minimized test-window-session
+window_tests = test-window-sheet test-window-defaults test-window-server test-window-device \
+	test-window-cursor test-window-minimized test-window-session
 TESTS = $(window_tests) test-window-ssh test-window-x11 test-wrapper
 check_PROGRAMS = $(window_tests)
 dist_check_SCRIPTS = test-window-ssh test-window-x11 test-wrapper
 
 test_window_sheet_LDADD = ../../window/libsheet.la ../../src/libcpgplot.la \
 	../../src/libgiza.la $(CAIRO_LIBS)
+
+test_window_defaults_LDADD = ../../window/libsheet.la ../../src/libgiza.la $(CAIRO_LIBS)
 
 test_window_server_CPPFLAGS = $(AM_CPPFLAGS) \
 	-DWINDOW_PROGRAM='"$(abs_top_builddir)/window/giza-window"'
