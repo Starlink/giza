@@ -118,7 +118,8 @@ am__EXEEXT_2 = test-2D$(EXEEXT) test-fortran$(EXEEXT) \
 	test-pgwedg$(EXEEXT) test-array-places$(EXEEXT) \
 	test-pgcurs$(EXEEXT) test-pgqpos$(EXEEXT) \
 	test-pgpnts-symbols$(EXEEXT) test-pghist-arguments$(EXEEXT) \
-	test-pgrnd$(EXEEXT) test-pgfunctions$(EXEEXT) $(am__EXEEXT_1)
+	test-pgrnd$(EXEEXT) test-pgfunctions$(EXEEXT) \
+	test-pgtbox$(EXEEXT) $(am__EXEEXT_1)
 am__EXEEXT_3 = test-pgaxis$(EXEEXT)
 test_2D_SOURCES = test-2D.f90
 test_2D_OBJECTS = test-2D.$(OBJEXT)
@@ -204,6 +205,9 @@ test_pgscrl_LDADD = $(LDADD)
 test_pgshls_SOURCES = test-pgshls.f90
 test_pgshls_OBJECTS = test-pgshls.$(OBJEXT)
 test_pgshls_LDADD = $(LDADD)
+test_pgtbox_SOURCES = test-pgtbox.f90
+test_pgtbox_OBJECTS = test-pgtbox.$(OBJEXT)
+test_pgtbox_LDADD = $(LDADD)
 test_pgwedg_SOURCES = test-pgwedg.f90
 test_pgwedg_OBJECTS = test-pgwedg.$(OBJEXT)
 test_pgwedg_LDADD = $(LDADD)
@@ -248,6 +252,7 @@ test_pgqvp_DEPENDENCIES = ../../src/libpgplot.la ../../src/libgiza.la
 test_pgrnd_DEPENDENCIES = ../../src/libpgplot.la ../../src/libgiza.la
 test_pgscrl_DEPENDENCIES = ../../src/libpgplot.la ../../src/libgiza.la
 test_pgshls_DEPENDENCIES = ../../src/libpgplot.la ../../src/libgiza.la
+test_pgtbox_DEPENDENCIES = ../../src/libpgplot.la ../../src/libgiza.la
 test_pgwedg_DEPENDENCIES = ../../src/libpgplot.la ../../src/libgiza.la
 test_pgwindow_DEPENDENCIES = ../../src/libpgplot.la \
 	../../src/libgiza.la
@@ -290,8 +295,8 @@ SOURCES = test-2D.f90 test-array-places.f90 test-fortran.f90 \
 	test-pghi2d.f90 test-pghist-arguments.f90 test-pglen.f90 \
 	test-pgpnts.f90 test-pgpnts-symbols.f90 test-pgqinf.f90 \
 	test-pgqpos.f90 test-pgqvp.f90 test-pgrnd.f90 test-pgscrl.f90 \
-	test-pgshls.f90 test-pgwedg.f90 test-pgwindow.f90 \
-	test-unicode.f90
+	test-pgshls.f90 test-pgtbox.f90 test-pgwedg.f90 \
+	test-pgwindow.f90 test-unicode.f90
 DIST_SOURCES = test-2D.f90 test-array-places.f90 test-fortran.f90 \
 	test-page-style.f90 test-pgaxis.f90 test-pgbeg.f90 \
 	test-pgbin.f90 test-pgconb.f90 test-pgconf.f90 test-pgconl.f90 \
@@ -300,8 +305,8 @@ DIST_SOURCES = test-2D.f90 test-array-places.f90 test-fortran.f90 \
 	test-pghi2d.f90 test-pghist-arguments.f90 test-pglen.f90 \
 	test-pgpnts.f90 test-pgpnts-symbols.f90 test-pgqinf.f90 \
 	test-pgqpos.f90 test-pgqvp.f90 test-pgrnd.f90 test-pgscrl.f90 \
-	test-pgshls.f90 test-pgwedg.f90 test-pgwindow.f90 \
-	test-unicode.f90
+	test-pgshls.f90 test-pgtbox.f90 test-pgwedg.f90 \
+	test-pgwindow.f90 test-unicode.f90
 am__can_run_installinfo = \
   case $$AM_UPDATE_INFO_DIR in \
     n|no|NO) false;; \
@@ -706,7 +711,7 @@ auto_ftests = test-2D test-fortran test-unicode test-pgpnts \
 	test-pgcons test-pgbeg test-page-style test-pgbin test-pgshls \
 	test-pgdefaults test-pgqinf test-pgwedg test-array-places \
 	test-pgcurs test-pgqpos test-pgpnts-symbols \
-	test-pghist-arguments test-pgrnd test-pgfunctions \
+	test-pghist-arguments test-pgrnd test-pgfunctions test-pgtbox \
 	$(am__append_1)
 
 # Tests that need an X display
@@ -862,6 +867,10 @@ test-pgscrl$(EXEEXT): $(test_pgscrl_OBJECTS) $(test_pgscrl_DEPENDENCIES) $(EXTRA
 test-pgshls$(EXEEXT): $(test_pgshls_OBJECTS) $(test_pgshls_DEPENDENCIES) $(EXTRA_test_pgshls_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-pgshls$(EXEEXT)
 	$(AM_JOBSERVER)$(AM_V_FCLD)$(FCLINK) $(test_pgshls_OBJECTS) $(test_pgshls_LDADD) $(LIBS)
+
+test-pgtbox$(EXEEXT): $(test_pgtbox_OBJECTS) $(test_pgtbox_DEPENDENCIES) $(EXTRA_test_pgtbox_DEPENDENCIES) 
+	$(AM_JOBSERVER)@rm -f test-pgtbox$(EXEEXT)
+	$(AM_JOBSERVER)$(AM_V_FCLD)$(FCLINK) $(test_pgtbox_OBJECTS) $(test_pgtbox_LDADD) $(LIBS)
 
 test-pgwedg$(EXEEXT): $(test_pgwedg_OBJECTS) $(test_pgwedg_DEPENDENCIES) $(EXTRA_test_pgwedg_DEPENDENCIES) 
 	$(AM_JOBSERVER)@rm -f test-pgwedg$(EXEEXT)
@@ -1306,6 +1315,13 @@ test-pgrnd.log: test-pgrnd$(EXEEXT)
 test-pgfunctions.log: test-pgfunctions$(EXEEXT)
 	@p='test-pgfunctions$(EXEEXT)'; \
 	b='test-pgfunctions'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test-pgtbox.log: test-pgtbox$(EXEEXT)
+	@p='test-pgtbox$(EXEEXT)'; \
+	b='test-pgtbox'; \
 	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
 	--log-file $$b.log --trs-file $$b.trs \
 	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
