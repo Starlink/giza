@@ -60,8 +60,8 @@ _giza_error_bar_end (double own)
  *  -4 :- -y
  *  -5 :- +x and -x
  *  -6 :- +y and -y
- *  -7 :- -y but instead of drawing bars use a semi-transparent shaded region
- *  -8 :- +y using a semi-transparent shaded region
+ *  -7 :- +y but instead of drawing bars use a semi-transparent shaded region
+ *  -8 :- -y using a semi-transparent shaded region
  *  -9 :- +y and -y using a semi-transparent shaded region
  */
 void
