@@ -63,8 +63,10 @@
  * the shell of the user as sshd does it. Without them that shell is one for a login. sh goes on after
  * a signal such as that of Control-C, which is for the command, as it has to remove the socket at the
  * end. Without SHLVL bash is the first shell, which reads ~/.bashrc for a command that comes from
- * ssh. */
+ * ssh. The chmod is first, as sshd can let others use the socket: that is up to its
+ * StreamLocalBindMask. */
 static const char far_script[] =
+  "chmod 600 \"$GIZA_WINDOW_SOCKET\"; "
   "trap : 1 2 3 15; unset SHLVL; "
   "if test $# -gt 0; "
   "then c=$(printf \"%s\\n\" \"$@\"); \"${SHELL:-/bin/sh}\" -c \"$c\"; "

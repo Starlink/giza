@@ -47,6 +47,8 @@ if test -n "$forward"; then
   echo "$remote" >>"$PLACE/remotes"
   # as in ssh a backslash takes the meaning from what follows it
   ln -s "`printf '%s\n' "${forward#*:}" | sed 's/\\\\\(.\)/\1/g'`" "$remote" || exit 255
+  # what an sshd does whose StreamLocalBindMask lets everybody use the socket
+  chmod 666 "$remote" || exit 255
 fi
 
 # The other machine has a directory for windows of its own, and a window program that must not start
@@ -260,6 +262,10 @@ for name in sh bash zsh tcsh fish; do
   check_status 0 ssh host 'giza-window destroy another; giza-window destroy there'
   check_windows ""
   check_status 7 ssh host exit 7
+
+  # nobody else on the other machine can use the socket
+  check_status 0 ssh host 'ls -lL "$GIZA_WINDOW_SOCKET"'
+  grep '^srw-------' "$place/said" >/dev/null || fail "the other socket is `cat "$place/said"`"
 
   # the socket of the other machine is that of a third one
   check_status 0 ssh host giza-window ssh other giza-window make chained
