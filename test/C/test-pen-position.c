@@ -471,6 +471,13 @@ tiny_circle (void)
   return circle_with (radius_of (4.), 45.);
 }
 
+/* pgcirc.f gives one with a negative radius 8 points, the first of which is on the other side */
+static place_t
+negative_circle (void)
+{
+  return circle_with (-radius_of (75.), 45.);
+}
+
 /* pgarro.f: the head */
 static place_t
 arrow (void)
@@ -1085,6 +1092,7 @@ static const case_t cases[] = {
   { "PGCIRC, hollow", hollow_circle },
   { "PGCIRC, small", small_circle },
   { "PGCIRC, tiny", tiny_circle },
+  { "PGCIRC, negative", negative_circle },
   { "PGARRO", arrow },
   { "PGARRO without length", arrow_without_length },
   { "PGVECT", vectors },

@@ -37,17 +37,19 @@
  * Input:
  *  -x    :- the world x-coord of the centre of the circle
  *  -y    :- the world y-coord of the centre of the circle
- *  -r    :- the radius of the circle in world coords
+ *  -r    :- the radius of the circle in world coords. A negative one gives the same circle.
  */
 void
 giza_circle (double x, double y, double r)
 {
+  /* for a negative one cairo draws nothing */
+  const double radius = fabs (r);
   int oldTrans = _giza_get_trans ();
 
   _giza_set_trans (GIZA_TRANS_WORLD);
 
-  cairo_move_to (Dev[id].context, x+r, y);
-  cairo_arc (Dev[id].context, x, y, r, 0., 2 * M_PI);
+  cairo_move_to (Dev[id].context, x + radius, y);
+  cairo_arc (Dev[id].context, x, y, radius, 0., 2 * M_PI);
 
   _giza_fill_polygon ();
   _giza_put_pen_after_circle (x, y, r);

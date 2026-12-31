@@ -525,6 +525,38 @@ check_hatching (const char *device)
   cpgclos ();
 }
 
+/* A circle with a negative radius is that with the positive one, in each fill style */
+static void
+check_negative_radius (const char *device)
+{
+  int style, column, row, i;
+
+  for (style = 1; style <= 4; style++)
+    {
+      cairo_surface_t *images[2];
+      int drawn = 0, different = 0;
+
+      for (i = 0; i < 2; i++)
+        {
+          open_device (device);
+          cpgwnad (0.f, 1.f, 0.f, 1.f);
+          cpgsfs (style);
+          cpgcirc (0.5f, 0.5f, i == 0 ? 0.2f : -0.2f);
+          images[i] = replay (100.);
+          cpgclos ();
+        }
+      for (row = 0; row < cairo_image_surface_get_height (images[0]); row++)
+        for (column = 0; column < cairo_image_surface_get_width (images[0]); column++)
+          {
+            drawn += get_pixel (images[0], column, row) != 0;
+            different += get_pixel (images[0], column, row) != get_pixel (images[1], column, row);
+          }
+      CHECK (drawn > 0 && different == 0);
+      cairo_surface_destroy (images[0]);
+      cairo_surface_destroy (images[1]);
+    }
+}
+
 /* A step keeps the color that it was drawn in, and the style of its line */
 static void
 check_pens (const char *device)
@@ -745,6 +777,7 @@ main (void)
       check_erased (device, devices[i].name);
       check_clip (device);
       check_hatching (device);
+      check_negative_radius (device);
       check_pens (device);
       check_missing (device, devices[i].name);
       check_many_dashes (device, devices[i].name);
