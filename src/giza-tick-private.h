@@ -32,7 +32,12 @@ void _giza_tick_label_style (double theta_deg, double disp, double angle,
                              double *label_angle, double *justification,
                              double *displacement);
 
-/* the number beside a tick */
+/* changes each hyphen of a label to a minus sign, in the array of the label, whose size is given.
+ * A hyphen stays if the longer sign has no room there. */
+void _giza_put_minus_signs (char *label, int size);
+
+/* the number beside a tick, or another one of an axis, with a minus sign and not a hyphen */
+void _giza_format_label (int mantissa, int power, int form, char *string, int maxchar);
 void _giza_format_tick (int i, double interval, int form, char *string, int maxchar);
 void _giza_format_log_tick (int power, int form, char *string, int maxchar);
 

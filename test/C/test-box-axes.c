@@ -29,6 +29,9 @@
  * more than the errors of single precision and less than anybody could see */
 #define SAME_PLACE 0.02
 
+/* What stands before a negative number, which is not the hyphen of ASCII */
+#define MINUS "\u2212"
+
 /* Sides of the frame, where PGBOX writes numbers with options N and M */
 enum { CONVENTIONAL, OTHER, N_SIDES };
 
@@ -270,10 +273,11 @@ check_directions (void)
     { 0., "0" }, { 2., "2" }, { 4., "4" }, { 6., "6" }, { 8., "8" }, { 10., "10" }, { 0., NULL }
   };
   static const number_t around_zero[] = {
-    { -4., "-4" }, { -2., "-2" }, { 0., "0" }, { 2., "2" }, { 4., "4" }, { 6., "6" }, { 0., NULL }
+    { -4., MINUS "4" }, { -2., MINUS "2" }, { 0., "0" }, { 2., "2" }, { 4., "4" }, { 6., "6" },
+    { 0., NULL }
   };
   static const number_t below_zero[] = {
-    { -40., "-40" }, { -30., "-30" }, { -20., "-20" }, { 0., NULL }
+    { -40., MINUS "40" }, { -30., MINUS "30" }, { -20., MINUS "20" }, { 0., NULL }
   };
   /* logarithms */
   static const number_t decade[] = {
@@ -297,10 +301,11 @@ check_directions (void)
   };
   /* powers of ten are written differently in the two styles */
   static const number_t powers[] = {
-    { -5., "10^{-5}" }, { -4., "10^{-4}" }, { -3., "10^{-3}" }, { 0., NULL }
+    { -5., "10^{" MINUS "5}" }, { -4., "10^{" MINUS "4}" }, { -3., "10^{" MINUS "3}" }, { 0., NULL }
   };
   static const number_t pgplot_powers[] = {
-    { -5., "10\\u-5\\d" }, { -4., "10\\u-4\\d" }, { -3., "10\\u-3\\d" }, { 0., NULL }
+    { -5., "10\\u" MINUS "5\\d" }, { -4., "10\\u" MINUS "4\\d" },
+    { -3., "10\\u" MINUS "3\\d" }, { 0., NULL }
   };
   static const axis_t power_axes[] = {
     { "L", -5.25, -2.75, 0., powers }, { "L", -2.75, -5.25, 0., powers },
@@ -337,7 +342,7 @@ check_ends (void)
     { 0., "0" }, { 0.3, "0.3" }, { 0.6, "0.6" }, { 0.9, "0.9" }, { 0., NULL }
   };
   static const number_t negative[] = {
-    { -0.6, "-0.6" }, { -0.4, "-0.4" }, { -0.2, "-0.2" }, { 0., NULL }
+    { -0.6, MINUS "0.6" }, { -0.4, MINUS "0.4" }, { -0.2, MINUS "0.2" }, { 0., NULL }
   };
   static const number_t between_two_and_ten[] = {
     { 4., "4" }, { 6., "6" }, { 8., "8" }, { 0., NULL }
@@ -346,7 +351,8 @@ check_ends (void)
     { 0., "1" }, { 0.301030, "2" }, { 0.698970, "5" }, { 0., NULL }
   };
   static const number_t from_14[] = {
-    { -1.4, "-1.4" }, { -1.5, "-1.5" }, { -1.6, "-1.6" }, { -1.7, "-1.7" }, { 0., NULL }
+    { -1.4, MINUS "1.4" }, { -1.5, MINUS "1.5" }, { -1.6, MINUS "1.6" }, { -1.7, MINUS "1.7" },
+    { 0., NULL }
   };
   static const number_t two_decades[] = {
     { 0., "1" }, { 1., "10" }, { 0.301030, "2" }, { 0.698970, "5" }, { 1.301030, "20" },
@@ -833,8 +839,8 @@ check_times (void)
   };
   static const number_t around_zero[] = {
     { 3600., "01\\uh\\d00\\um\\d" }, { 2400., "40\\um\\d" }, { 1200., "20\\um\\d" },
-    { 0., "-00\\uh\\d00\\um\\d" }, { -1200., "20\\um\\d" }, { -2400., "40\\um\\d" },
-    { -3600., "-01\\uh\\d00\\um\\d" }, { 0., NULL }
+    { 0., MINUS "00\\uh\\d00\\um\\d" }, { -1200., "20\\um\\d" }, { -2400., "40\\um\\d" },
+    { -3600., MINUS "01\\uh\\d00\\um\\d" }, { 0., NULL }
   };
   /* up to five minutes there are seconds in the labels */
   static const number_t seconds[] = {
@@ -904,13 +910,13 @@ check_decimal_limits (void)
   };
   /* the interval is 0.200000003 */
   static const number_t before_zero[] = {
-    { -59., "-00\\uh\\d00\\um\\d59.\\b\\us\\d0" }, { -58.8, "58.\\b\\us\\d8" },
+    { -59., MINUS "00\\uh\\d00\\um\\d59.\\b\\us\\d0" }, { -58.8, "58.\\b\\us\\d8" },
     { -58.6, "58.\\b\\us\\d6" }, { -58.4, "58.\\b\\us\\d4" }, { -58.2, "58.\\b\\us\\d2" },
     { -58., "58.\\b\\us\\d0" }, { 0., NULL }
   };
   /* 0.6 / 0.2 is 2.9999999999999996 in double precision */
   static const number_t around_zero[] = {
-    { -0.6, "-00\\uh\\d00\\um\\d00.\\b\\us\\d6" }, { -0.4, "00.\\b\\us\\d4" },
+    { -0.6, MINUS "00\\uh\\d00\\um\\d00.\\b\\us\\d6" }, { -0.4, "00.\\b\\us\\d4" },
     { -0.2, "00.\\b\\us\\d2" }, { 0., "00\\uh\\d00\\um\\d00.\\b\\us\\d0" },
     { 0.2, "00.\\b\\us\\d2" }, { 0.4, "00.\\b\\us\\d4" }, { 0.6, "00.\\b\\us\\d6" }, { 0., NULL }
   };
@@ -1064,6 +1070,199 @@ check_decimal_limits (void)
     }
 }
 
+/* Close the page, and return the characters that are drawn on it one after the other, which the
+ * caller frees */
+static char *
+get_characters (void)
+{
+  giza_drawing_t *list = close_page ();
+  char *characters = calloc (1, 1);
+  size_t size = 1;
+  int i, k;
+
+  for (i = 0; i < list->nsteps; i++)
+    for (k = 0; characters && k < list->steps[i].npieces; k++)
+      {
+        const char *text = list->steps[i].text + list->steps[i].pieces[k].start;
+
+        characters = realloc (characters, size + strlen (text));
+        if (characters)
+          strcpy (characters + size - 1, text);
+        size += strlen (text);
+      }
+  _giza_drawing_destroy (list);
+  return characters;
+}
+
+/* Whether the numbers of an axis along x or y are drawn with these characters. A character that
+ * the font does not have, such as a minus sign, has the same replacement in them as in other
+ * text. */
+static int
+has_characters (void (*draw_axis) (int vertical, const axis_t *axis), int vertical,
+                const axis_t *axis, const char *expected)
+{
+  char *characters, *wanted;
+  int good;
+
+  open_page (vertical, axis);
+  start_list ();
+  draw_axis (vertical, axis);
+  characters = get_characters ();
+
+  open_page (vertical, axis);
+  start_list ();
+  cpgmtxt ("B", 1., 0.5, 0.5, expected);
+  wanted = get_characters ();
+
+  good = characters && wanted && strcmp (characters, wanted) == 0;
+  if (!good)
+    fprintf (stderr, "%s axis, options %s, from %g to %g: '%s' and not '%s'\n",
+             vertical ? "y" : "x", axis->options, axis->first, axis->last,
+             characters ? characters : "", wanted ? wanted : "");
+  free (characters);
+  free (wanted);
+  return good;
+}
+
+/* The numbers of PGBOX, or of PGTBOX with option Z */
+static void
+draw_numbers_of_box (int vertical, const axis_t *axis)
+{
+  draw_box (vertical, axis, axis->options, 0);
+}
+
+static void
+draw_numbers_of_axis (int vertical, const axis_t *axis)
+{
+  cpgaxis (axis->options, vertical ? 0. : axis->first, vertical ? axis->first : 0.,
+           vertical ? 0. : axis->last, vertical ? axis->last : 0., axis->first, axis->last,
+           axis->interval, 0, 0., 0., 0., 0.5, 0.);
+}
+
+/* A negative number has a minus sign and not a hyphen, which is shorter in most fonts. The
+ * characters are the same in both page styles, which write a superscript differently. */
+static void
+check_minus_signs (void)
+{
+  static const struct
+  {
+    axis_t axis;
+    const char *characters;
+  } boxes[] = {
+    { { "N", -5., 5., 5., NULL }, MINUS "5" "0" "5" },
+    { { "N", -0.5, 0.5, 0.5, NULL }, MINUS "0.5" "0" "0.5" },
+    { { "N2", -200., 200., 200., NULL }, MINUS "2\u00d7" "102" "0" "2\u00d7" "102" },
+    { { "N2", -2.e-5, 2.e-5, 2.e-5, NULL },
+      MINUS "2\u00d7" "10" MINUS "5" "0" "2\u00d7" "10" MINUS "5" },
+    { { "N", -2.e7, 0., 2.e7, NULL }, MINUS "2\u00d7" "107" "0" },
+    { { "NL", -6.1, -2.9, 0., NULL },
+      "10" MINUS "6" "10" MINUS "5" "10" MINUS "4" "10" MINUS "3" },
+    /* with the numbers between powers of ten */
+    { { "NLS", -4.2, -3.6, 0., NULL }, "10" MINUS "4" "2\u00d7" "10" MINUS "4" },
+    { { "NL2", 3.9, 7.1, 0., NULL }, "104" "105" "106" "107" }
+  };
+  static const struct
+  {
+    axis_t axis;
+    const char *characters;
+  } times[] = {
+    { { "NZYH", -7200., 7200., 7200., NULL }, MINUS "02h" "00h" "02h" },
+    { { "NZYHO", -7200., 7200., 7200., NULL }, MINUS "2h" "0h" "2h" },
+    /* only a label with the first field has a sign. The zero has it if the time gets negative
+     * there. */
+    { { "NZYH", 1800., -1800., 1800., NULL }, "00h30m" MINUS "00h00m" "30m" },
+    { { "NZYH", -0.5, 0.5, 0.5, NULL }, MINUS "00h00m00.s5" "00h00m00.s0" "00.s5" },
+    { { "NZH", -172800., 172800., 172800., NULL }, MINUS "2d" "0d" "2d" },
+    { { "NZH", -172800., -86400., 43200., NULL }, MINUS "2d00h" MINUS "1d00h" "12h" },
+    { { "NZYH", 0., 14400., 7200., NULL }, "00h" "02h" "04h" }
+  };
+  int style, vertical, i;
+
+  for (style = 0; style < 2; style++)
+    {
+      CHECK (giza_set_page_style (styles[style]) == 0);
+      for (vertical = 0; vertical < 2; vertical++)
+        {
+          for (i = 0; i < (int) (sizeof (boxes) / sizeof (boxes[0])); i++)
+            {
+              CHECK (has_characters (draw_numbers_of_box, vertical, &boxes[i].axis,
+                                     boxes[i].characters));
+              CHECK (has_characters (draw_numbers_of_axis, vertical, &boxes[i].axis,
+                                     boxes[i].characters));
+            }
+          for (i = 0; i < (int) (sizeof (times) / sizeof (times[0])); i++)
+            CHECK (has_characters (draw_numbers_of_box, vertical, &times[i].axis,
+                                   times[i].characters));
+        }
+    }
+}
+
+/* A minus sign is longer than a hyphen, which stays if the array is too small */
+static void
+check_room_for_signs (void)
+{
+  static const struct
+  {
+    const char *label;
+    int size; /* of the array */
+    const char *expected;
+  } labels[] = {
+    { "-10", 4, "-10" }, { "-10", 5, "-10" }, { "-10", 6, MINUS "10" },
+    { "-1.2\\x10\\u-5\\d", 18, MINUS "1.2\\x10\\u-5\\d" },
+    { "-1.2\\x10\\u-5\\d", 19, MINUS "1.2\\x10\\u" MINUS "5\\d" },
+    { "10^{-5}", 100, "10^{" MINUS "5}" }, { "-", 4, MINUS }, { "10", 100, "10" }, { "", 1, "" }
+  };
+  int i;
+
+  for (i = 0; i < (int) (sizeof (labels) / sizeof (labels[0])); i++)
+    {
+      char *label = malloc ((size_t) labels[i].size);
+
+      CHECK (label != NULL);
+      if (!label)
+        return;
+      strcpy (label, labels[i].label);
+      _giza_put_minus_signs (label, labels[i].size);
+      CHECK (strcmp (label, labels[i].expected) == 0);
+      free (label);
+    }
+}
+
+/* Upright labels of PGTBOX at the right are as far from the frame as the first label is long,
+ * with a minus sign if another label has one, as they end at the same place */
+static void
+check_longest_time (void)
+{
+  static const axis_t axis = { "Z", 3600., -3600., 3600., NULL };
+  static const struct { double place; const char *text; } labels[] = {
+    { 0., "01\\uh\\d" }, { 0.5, MINUS "00\\uh\\d" }, { 1., MINUS "01\\uh\\d" }
+  };
+  giza_drawing_t *lists[2];
+  float length, width, height;
+  int style, i;
+
+  for (style = 0; style < 2; style++)
+    {
+      CHECK (giza_set_page_style (styles[style]) == 0);
+      open_page (1, &axis);
+      start_list ();
+      draw_box (1, &axis, "MZYHV", 0);
+      lists[0] = close_page ();
+
+      open_page (1, &axis);
+      start_list ();
+      cpglen (0, " " MINUS "01\\uh\\d", &length, &height);
+      cpgqcs (0, &width, &height);
+      for (i = 0; i < 3; i++)
+        cpgmtxt ("RV", length / width, labels[i].place, 1., labels[i].text);
+      lists[1] = close_page ();
+
+      CHECK (same_texts (lists[0], lists[1]));
+      _giza_drawing_destroy (lists[0]);
+      _giza_drawing_destroy (lists[1]);
+    }
+}
+
 /* The list of a box of PGTBOX with an interval and a number of parts of it on both axes, of
  * which one goes from first to last and the other back */
 static giza_drawing_t *
@@ -1157,6 +1356,9 @@ main (void)
   check_automatic_interval ();
   check_times ();
   check_decimal_limits ();
+  check_minus_signs ();
+  check_room_for_signs ();
+  check_longest_time ();
   check_choice ();
   return failures != 0;
 }

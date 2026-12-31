@@ -55,6 +55,9 @@
  * An exponent is written as text that the current device draws as a superscript: as PGPLOT
  * does, 1.2\x10\u6\d, on one with GIZA_PAGE_STYLE_PGPLOT, and otherwise 1.2\times10^{6}.
  * If the current device is not open it is for the next one to be opened.
+ *
+ * A negative number starts with a hyphen, which is one byte that a program can read. The axes
+ * of giza have the minus sign U+2212 in its place.
  */
 void
 giza_format_number (int mantissa, int power, int form, char *string, int maxchar)
@@ -181,6 +184,39 @@ giza_format_number (int mantissa, int power, int form, char *string, int maxchar
 }
 
 /**
+ * Puts the minus sign U+2212 in the place of each hyphen of a label that giza has made from a
+ * number, where a hyphen can be nothing else. It is as long as the plus sign, and the hyphen of
+ * most fonts is much shorter. All labels of axes go through this. The sign has three bytes, and
+ * a hyphen stays if size, that of the array, has no room for them.
+ */
+void
+_giza_put_minus_signs (char *label, int size)
+{
+  static const char sign[] = "\u2212";
+  const int longer = (int) sizeof (sign) - 2; /* than a hyphen */
+  int left = size - (int) strlen (label) - 1;
+  char *hyphen;
+
+  for (hyphen = strchr (label, '-'); hyphen && left >= longer; hyphen = strchr (hyphen, '-'))
+    {
+      memmove (hyphen + 1 + longer, hyphen + 1, strlen (hyphen));
+      memcpy (hyphen, sign, sizeof (sign) - 1);
+      left -= longer;
+    }
+}
+
+/**
+ * Writes a number of an axis as giza_format_number does, but with a minus sign if it is negative,
+ * and before a negative power of ten.
+ */
+void
+_giza_format_label (int mantissa, int power, int form, char *string, int maxchar)
+{
+  giza_format_number (mantissa, power, form, string, maxchar);
+  _giza_put_minus_signs (string, maxchar);
+}
+
+/**
  * Writes the number beside the major tick of an axis that is i intervals from zero.
  */
 void
@@ -192,7 +228,7 @@ _giza_format_tick (int i, double interval, int form, char *string, int maxchar)
   if (!_giza_text_is_pgplot ())
     {
       power = (int) floor (log10 (fabs (interval)));
-      giza_format_number (i * _giza_nint (interval / pow (10., power)), power,
+      _giza_format_label (i * _giza_nint (interval / pow (10., power)), power,
                           form, string, maxchar);
       return;
     }
@@ -207,7 +243,7 @@ _giza_format_tick (int i, double interval, int form, char *string, int maxchar)
       mantissa /= 10.;
       ++power;
     }
-  giza_format_number (_giza_nint (mantissa), power, form, string, maxchar);
+  _giza_format_label (_giza_nint (mantissa), power, form, string, maxchar);
 }
 
 /**
@@ -218,13 +254,16 @@ _giza_format_log_tick (int power, int form, char *string, int maxchar)
 {
   /* pgbox.f and pgaxlg.f write it as any other number */
   if (_giza_text_is_pgplot ())
-    giza_format_number (1, power, form, string, maxchar);
+    _giza_format_label (1, power, form, string, maxchar);
   else if (power == 1)
     snprintf (string, maxchar, "10");
   else if (power == 0)
     snprintf (string, maxchar, "1");
   else
-    snprintf (string, maxchar, "10^{%i}", power);
+    {
+      snprintf (string, maxchar, "10^{%i}", power);
+      _giza_put_minus_signs (string, maxchar);
+    }
 }
 
 /**

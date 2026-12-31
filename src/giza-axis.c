@@ -342,7 +342,7 @@ giza_axis (const char *opt, double x1, double y1, double x2, double y2,
                   if (val <= v2 && val >= v1)
                     {
                       ratio = (val - v1) / (v2 - v1);
-                      giza_format_number (j+1, _giza_nint (i * intervalMin), number_format, tmp, sizeof(tmp));
+                      _giza_format_label (j+1, _giza_nint (i * intervalMin), number_format, tmp, sizeof(tmp));
 
                       _giza_draw_tick_mark (x1, y1, x2, y2, ratio, 0., 0., disp, angle, tmp,
                                             theta_deg, tick_perp_x, tick_perp_y);

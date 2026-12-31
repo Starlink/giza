@@ -682,7 +682,7 @@ giza_box (const char *xopt, double xtick, int nxsub,
              if (_giza_tick_is_on_axis (&xaxis, &xval))
               {
                 xratio = (xval - win_x_left) / (win_x_right - win_x_left);
-                giza_format_number (j+1, i, xnumber_format, tmp, sizeof(tmp));
+                _giza_format_label (j+1, i, xnumber_format, tmp, sizeof(tmp));
 
                   if (xlabel_unconventional)
                     giza_annotate ("T", disp_top, xratio, 0.5, tmp);
@@ -870,7 +870,7 @@ giza_box (const char *xopt, double xtick, int nxsub,
              if (_giza_tick_is_on_axis (&yaxis, &yval))
               {
                 yratio = (yval - win_y_bottom) / (win_y_top - win_y_bottom);
-                giza_format_number (j+1, i, ynumber_format, tmp, sizeof(tmp));
+                _giza_format_label (j+1, i, ynumber_format, tmp, sizeof(tmp));
 
                   if (ylabel_unconventional)
                     {

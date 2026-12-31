@@ -24,6 +24,7 @@
 
 #include "giza-private.h"
 #include "giza-io-private.h"
+#include "giza-tick-private.h"
 #include "giza.h"
 
 #include <stdio.h>
@@ -846,6 +847,7 @@ void _giza_tbx4(int doday, char const* suptyp, char axis, int convtl, int first,
                     snprintf(tmp, sizeof(tmp), " -%s", text);
                 else
                     snprintf(tmp, sizeof(tmp), " %s", text);
+                _giza_put_minus_signs(tmp, sizeof(tmp));
                 /* Can be either unit below because only interested in
                    ratio. So be sure to call with SAME unit */
                 giza_qtextlen_float(GIZA_UNITS_NORMALIZED, tmp, &xl, &yl);
@@ -1170,6 +1172,12 @@ void _giza_tbx7(char const* suptyp, char signf, char asign, int ival[3], double 
 
     char const** suppnt;
     char field[80];
+    char sign[4] = {0,}; /* what stands before the field SIGNF, with room for a minus sign */
+
+    if( asign!=' ' ) {
+        sign[0] = asign;
+        _giza_put_minus_signs(sign, sizeof(sign));
+    }
 
     if( strcmp(suptyp, "DHMS")==0 )
         suppnt = super[0];
@@ -1183,24 +1191,18 @@ void _giza_tbx7(char const* suptyp, char signf, char asign, int ival[3], double 
 
     /* C   Days field */
     if( writ[0] ) {
-        /* depending on wether to print the sign or not choose the correct
-         * format */
-        char const* fmt = (signf=='D' && asign!=' ') ? "%3$c%1$d%2$s" : "%1$d%2$s" ;
-        *last  = *tlen;
-        snprintf (field, sizeof(field), fmt, ival[0], suppnt[0], asign);
+        *last = *tlen;
+        if( signf=='D' )
+            _giza_tbx_append (text, tlen, sign);
+        snprintf (field, sizeof(field), "%d%s", ival[0], suppnt[0]);
         _giza_tbx_append (text, tlen, field);
     }
 
     /* C   Hours field */
     if( writ[1] ) {
         *last = *tlen;
-
-        /* print it in two parts because all combinations of sign field yes/no and/or the leading
-         * zeroes yes/no must be handled */
-        if( signf=='H' && asign!=' ' ) {
-            text[ *tlen ] = asign;
-            *tlen         = *tlen + 1;
-        }
+        if( signf=='H' )
+            _giza_tbx_append (text, tlen, sign);
         /* print the number with or without fill zeroes */
         snprintf (field, sizeof(field), do2 ? "%02d%s" : "%d%s", ival[1], suppnt[1]);
         _giza_tbx_append (text, tlen, field);
@@ -1208,12 +1210,8 @@ void _giza_tbx7(char const* suptyp, char signf, char asign, int ival[3], double 
     /* C   Minutes field */
     if( writ[2] ) {
         *last = *tlen;
-        /* print it in two parts because all combinations of sign field yes/no and/or the leading
-         * zeroes yes/no must be handled */
-        if( signf=='M' && asign!=' ' ) {
-            text[ *tlen ] = asign;
-            *tlen         = *tlen + 1;
-        }
+        if( signf=='M' )
+            _giza_tbx_append (text, tlen, sign);
         /* print the number with or without fill zeroes */
         snprintf (field, sizeof(field), do2 ? "%02d%s" : "%d%s", ival[2], suppnt[2]);
         _giza_tbx_append (text, tlen, field);
@@ -1241,10 +1239,8 @@ void _giza_tbx7(char const* suptyp, char signf, char asign, int ival[3], double 
         }
         /* number was formatted according to spec, now write to output
          * label, first honouring the sign, if any */
-        if( signf=='S' && asign!=' ' ) {
-            text[ *tlen ] = asign;
-            *tlen         = *tlen + 1;
-        }
+        if( signf=='S' )
+            _giza_tbx_append (text, tlen, sign);
         _giza_tbx_append (text, tlen, tmp);
     }
     /* C   A trailing blank will occur if no superscripting wanted */

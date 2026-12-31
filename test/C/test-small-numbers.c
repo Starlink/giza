@@ -4,6 +4,8 @@
  */
 #include "check.h"
 #include "drawn-lines.h"
+#include "giza-set-font-private.h"
+#include "giza-text-private.h"
 
 #include <cpgplot.h>
 #include <giza.h>
@@ -30,12 +32,28 @@ count_pieces (float scale, char *numbers, size_t size)
   return get_pieces (step, pieces);
 }
 
+/* What a minus sign is drawn as on the current page, in the usual font or the one that it is
+ * borrowed from: a hyphen if no font has it */
+static const char *
+get_minus_sign (void)
+{
+  static const char sign[] = "\u2212";
+  giza_saved_font_t own;
+  const int borrowed = _giza_borrow_font (sign, &own);
+  const int is_there = _giza_font_has_glyph (0x2212);
+
+  if (borrowed)
+    _giza_return_font (&own);
+  return is_there ? sign : "-";
+}
+
 /* The numbers of a window from 0 to 4.E-28, if that is the exponent, in the order in which they
  * are drawn: those of x and then those of y. On PGPLOT's pages x has a number at each half, and
  * a power of ten has no factor. */
 static void
 expect_text (int style, int exponent, char *text, size_t size)
 {
+  const char *minus = get_minus_sign ();
   int length = 0, axis, half;
 
   for (axis = 0; axis < 2; axis++)
@@ -47,11 +65,11 @@ expect_text (int style, int exponent, char *text, size_t size)
         if (exponent == 0 || half == 0)
           length += snprintf (end, left, "%g", 0.5 * half);
         else if (half == 1)
-          length += snprintf (end, left, "5\303\22710-%d", exponent + 1);
+          length += snprintf (end, left, "5\303\22710%s%d", minus, exponent + 1);
         else if (half == 2 && style == GIZA_PAGE_STYLE_PGPLOT)
-          length += snprintf (end, left, "10-%d", exponent);
+          length += snprintf (end, left, "10%s%d", minus, exponent);
         else
-          length += snprintf (end, left, "%g\303\22710-%d", 0.5 * half, exponent);
+          length += snprintf (end, left, "%g\303\22710%s%d", 0.5 * half, minus, exponent);
       }
 }
 
