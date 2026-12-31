@@ -45,8 +45,9 @@
 int
 _giza_open_device_null (double width, double height, int units)
 {
-  Dev[id].deviceUnitsPermm = GIZA_DEVICE_UNITS_PER_MM;
-  Dev[id].isInteractive    = GIZA_DEVICE_INTERACTIVE;
+  Dev[id].deviceUnitsPermm    = GIZA_DEVICE_UNITS_PER_MM;
+  Dev[id].deviceUnitsPerPixel = GIZA_DEVICE_UNITS_PER_PIXEL;
+  Dev[id].isInteractive       = GIZA_DEVICE_INTERACTIVE;
 
   if (width > 0. && height > 0. && units > 0)
     {

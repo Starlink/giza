@@ -82,14 +82,12 @@ check_queries (const char *device, int nx, int ny)
 {
   static const limits_t whole = { 0., 1., 0., 1. };
   static const limits_t fractions = { 0.1, 0.4, 0.6, 0.9 }, in_inches = { 0.5, 1.2, 0.3, 0.9 };
-  /* an image that is only in memory has no size in pixels */
-  const int n_units = strcmp (device, "/NULL") == 0 ? PIXELS : N_UNITS;
   limits_t page[N_UNITS], panel[N_UNITS];
   double width, height;
   int units, i;
 
   CHECK (cpgopen (device) > 0);
-  for (units = 0; units < n_units; units++)
+  for (units = 0; units < N_UNITS; units++)
     {
       page[units] = panel[units] = view_surface (units);
       if (units == FRACTIONS)
@@ -109,7 +107,7 @@ check_queries (const char *device, int nx, int ny)
       snprintf (where, sizeof (where), "%s, panel %d of %d by %d", device, i + 1, nx, ny);
 
       cpgsvp (fractions.x1, fractions.x2, fractions.y1, fractions.y2);
-      for (units = 0; units < n_units; units++)
+      for (units = 0; units < N_UNITS; units++)
         {
           expect (where, "view surface", units, view_surface (units), panel[units]);
           expect (where, "viewport", units, viewport (units), part (panel[units], fractions));
