@@ -38,6 +38,9 @@
 /* More points than a program sends with a band */
 #define MANY_POINTS 9000
 
+/* After so many bytes a program that passes them on is in the first long message */
+#define LONG_MESSAGE 4096
+
 /* The most of a second that waiting programs may work in a second. One that looks for something to
  * do all the time takes all of it. The dummy driver of SDL looks about a thousand times a second,
  * which takes up to 0.05 of it. */
@@ -167,7 +170,36 @@ jump_out (int signal_number)
   siglongjmp (way_out, 1);
 }
 
-/* Fills the sockets of this program that lead to a window program, which does not read them */
+/* The next socket of this program after some file that leads to a window program, or -1 */
+static int
+next_socket (int fd)
+{
+  while (++fd < 100)
+    {
+      struct sockaddr_un address;
+      socklen_t length = sizeof (address);
+
+      if (getpeername (fd, (struct sockaddr *) &address, &length) == 0
+          && address.sun_family == AF_UNIX)
+        return fd;
+    }
+  return -1;
+}
+
+/* Sets how many bytes these sockets take before somebody reads them. Without that it depends on
+ * the system: about 200000 on Linux, and 8000 on macOS. Linux doubles the number. */
+static void
+limit_sockets (int size)
+{
+  int fd, n = 0;
+
+  for (fd = next_socket (STDERR_FILENO); fd >= 0; fd = next_socket (fd))
+    n += setsockopt (fd, SOL_SOCKET, SO_SNDBUF, &size, sizeof (size)) == 0;
+  printf ("limited %d\n", n);
+  fflush (stdout);
+}
+
+/* Fills these sockets, while the window program does not read them */
 static void
 fill_sockets (void)
 {
@@ -175,15 +207,10 @@ fill_sockets (void)
   const giza_socket_status_t wait = GIZA_SOCKET_WAIT;
   int fd, n = 0;
 
-  for (fd = STDERR_FILENO + 1; fd < 100; fd++)
+  for (fd = next_socket (STDERR_FILENO); fd >= 0; fd = next_socket (fd))
     {
-      struct sockaddr_un address;
-      socklen_t length = sizeof (address);
       size_t size, written;
 
-      if (getpeername (fd, (struct sockaddr *) &address, &length) != 0
-          || address.sun_family != AF_UNIX)
-        continue;
       for (size = sizeof (bytes); size > 0; size /= 2)
         do
           written = 0;
@@ -242,6 +269,8 @@ do_action (const char *argument)
     cpgeras ();
   else if (IS ("fill"))
     fill_sockets ();
+  else if (IS ("limit"))
+    limit_sockets (atoi (value));
   else if (IS ("char") || IS ("line") || IS ("ordered") || IS ("sorted")
            || IS ("unordered"))
     {
@@ -320,7 +349,8 @@ do_action (const char *argument)
 
 /* Passes on what a program says to the window program, and the answers, as ssh does it between two
  * machines. Ends with the first of the two connections. If it stops once, that is in the middle of
- * the first long message of the program, until SIGUSR1 comes. */
+ * the first long message of the program, until SIGUSR1 comes. The short ones before it have much
+ * less than LONG_MESSAGE bytes together, and it has much more. */
 static int
 relay (const char *path, int stops)
 {
@@ -328,6 +358,7 @@ relay (const char *path, int stops)
   struct pollfd ends[2];
   const int listener = socket (AF_UNIX, SOCK_STREAM, 0);
   char part[4096];
+  size_t nread = 0;
   int i;
 
   memset (&here, 0, sizeof (here));
@@ -354,7 +385,9 @@ relay (const char *path, int stops)
 
           if (n <= 0 || write (ends[1 - i].fd, part, (size_t) n) != n)
             return 0;
-          if (stops && n == sizeof (part))
+          if (i == 0)
+            nread += (size_t) n;
+          if (stops && nread >= LONG_MESSAGE)
             {
               stops = 0;
               printf ("stopped\n");
@@ -1294,7 +1327,9 @@ check_jump_and_end (void)
 }
 
 /* A program jumps out of a message that is only half sent. Nothing that comes after it could be
- * understood, so the window is lost for this program, which does not wait for it any more. */
+ * understood, so the window is lost for this program, which does not wait for it any more. The
+ * lines are one message of about 40000 bytes. The socket has no room for it while the other end
+ * does not read, so the program is still in it when the signal comes. */
 static void
 check_jump_in_message (void)
 {
@@ -1307,7 +1342,7 @@ check_jump_in_message (void)
   connection = PROGRAM ("relay-stops", path);
   wait_until_said (connection.output, "ready\n");
   setenv ("GIZA_WINDOW_SOCKET", path, 1);
-  program = PROGRAM ("open=half/GWM", "begin", "page", "pixels", "lines=20000",
+  program = PROGRAM ("open=half/GWM", "limit=4096", "begin", "page", "pixels", "lines=1000",
                      "until-alarm=update", "ask=30,40", "plot", "ask=50,60");
   unsetenv ("GIZA_WINDOW_SOCKET");
   wait_until_said (connection.output, "stopped\n");
@@ -1317,6 +1352,7 @@ check_jump_in_message (void)
   CHECK (GETS_NOTHING (program, 1, 30., 40.));
   CHECK (GETS_NOTHING (program, 2, 50., 60.));
   CHECK (ends_with (&program, 0));
+  CHECK (count (said, "limited 1\n") == 1);
   CHECK (count (said, "Error drawing in window") == 1);
   CHECK (says ("in the middle of a message"));
   CHECK (ends_with (&connection, 0));

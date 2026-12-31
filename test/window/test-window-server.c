@@ -107,6 +107,44 @@ make_line (int number)
   return drawing;
 }
 
+/* An image of random colors that fills the page, with the pen of a line. Its pixels cannot be
+ * packed into less than about three bytes for each. */
+static giza_drawing_t *
+make_noise (void)
+{
+  giza_drawing_t *drawing = make_line (0);
+  giza_step_t *step = &drawing->steps[0];
+  cairo_surface_t *pixels = cairo_image_surface_create (CAIRO_FORMAT_ARGB32, WIDTH, HEIGHT);
+  const int stride = cairo_image_surface_get_stride (pixels);
+  uint32_t noise = 1;
+  int i, j;
+
+  for (i = 0; i < HEIGHT; i++)
+    {
+      uint32_t *row = (uint32_t *) (void *) (cairo_image_surface_get_data (pixels) + i * stride);
+
+      for (j = 0; j < WIDTH; j++)
+        {
+          noise ^= noise << 13;
+          noise ^= noise >> 17;
+          noise ^= noise << 5;
+          row[j] = 0xff000000u | noise >> 8;
+        }
+    }
+  cairo_surface_mark_dirty (pixels);
+
+  free (step->path->cairo.data);
+  free (step->path);
+  step->path = NULL;
+  step->kind = GIZA_STEP_IMAGE;
+  step->image = calloc (1, sizeof (*step->image));
+  step->image->references = 1;
+  step->image->pixels = pixels;
+  step->image->extend = CAIRO_EXTEND_NONE;
+  step->image->filter = CAIRO_FILTER_NEAREST;
+  return drawing;
+}
+
 /* Lines that have a place on the page */
 #define NLINES 20
 
@@ -148,18 +186,24 @@ connect_with_window (const char *name)
   return fd;
 }
 
-/* A line as the bytes of a STEPS message */
+/* What a message has to draw something, which is freed */
 static giza_bytes_t
-encode_line (int number)
+encode (giza_drawing_t *drawing)
 {
-  giza_drawing_t *line = make_line (number);
-  giza_saved_page_t page = { WIDTH / UNITS_PER_INCH, HEIGHT / UNITS_PER_INCH, line };
+  giza_saved_page_t page = { WIDTH / UNITS_PER_INCH, HEIGHT / UNITS_PER_INCH, drawing };
   const giza_saved_file_t file = { 1, &page };
   giza_bytes_t contents = { NULL, 0, 0, 0 };
 
   CHECK (_giza_saved_encode (&file, &contents.data, &contents.length) == 0);
-  _giza_drawing_destroy (line);
+  _giza_drawing_destroy (drawing);
   return contents;
+}
+
+/* A line as the bytes of a STEPS message */
+static giza_bytes_t
+encode_line (int number)
+{
+  return encode (make_line (number));
 }
 
 /* Draws lines in a window as a program does. Returns 0 if everything went well. */
@@ -1199,36 +1243,34 @@ check_wrong_messages (void)
 static void
 check_stuck (void)
 {
-  giza_bytes_t contents = encode_line (0), name = name_contents ("large"), message;
+  giza_bytes_t contents = encode_line (0), noise = encode (make_noise ());
+  giza_bytes_t name = name_contents ("noise"), message = { NULL, 0, 0, 0 };
   const int half = connect_with_window ("stuck"), silent = connect_with_window ("stuck");
-  const int deaf = connect_with_window ("large");
+  const int deaf = connect_with_window ("noise");
+  giza_socket_status_t status;
   double time;
   size_t written = 0;
 
-  /* a picture of this page has more bytes than a socket takes at once */
-  memset (&message, 0, sizeof (message));
-  _giza_put_32 (&message, 2400);
-  _giza_put_32 (&message, 1600);
-  CHECK (_giza_screen_ask (deaf, GIZA_MESSAGE_PAGE, &message, GIZA_MESSAGE_DONE, NULL) == 0);
-
-  message.length = 0;
   _giza_start_message (&message, GIZA_MESSAGE_STEPS, contents.length);
   _giza_put_bytes (&message, contents.data, contents.length / 2);
   CHECK (_giza_write_bytes (half, message.data, message.length, &written) == GIZA_SOCKET_FINE);
 
-  /* requests for pictures, as long as there is room for them */
+  /* The picture of this window has about 1200000 bytes, which is more than a socket takes: about
+   * 200000 on Linux. When some of it can be read the window program still has the rest, and takes
+   * no more requests until that is read. So there is no room for them after some time. */
+  CHECK (_giza_message_send (deaf, GIZA_MESSAGE_STEPS, &noise, 0.) == GIZA_SOCKET_FINE);
+  CHECK (_giza_message_send (deaf, GIZA_MESSAGE_PICTURE, &name, 0.) == GIZA_SOCKET_FINE);
+  CHECK (_giza_wait_for_socket (deaf, POLLIN, _giza_seconds () + 5. * SOON) == GIZA_SOCKET_FINE);
   message.length = 0;
   _giza_start_message (&message, GIZA_MESSAGE_PICTURE, name.length);
   _giza_put_bytes (&message, name.data, name.length);
-  time = _giza_seconds ();
-  while (_giza_seconds () < time + 0.3)
+  do
     {
       written = 0;
-      while (written < message.length
-             && _giza_write_bytes (deaf, message.data, message.length, &written)
-             == GIZA_SOCKET_WAIT && _giza_seconds () < time + 0.3)
-        pause_for (0.01);
+      status = _giza_write_bytes (deaf, message.data, message.length, &written);
     }
+  while (status == GIZA_SOCKET_FINE);
+  CHECK (status == GIZA_SOCKET_WAIT);
 
   time = _giza_seconds ();
   CHECK (draw ("stuck", 1, 0, 6) == 0);
@@ -1239,6 +1281,7 @@ check_stuck (void)
   close (deaf);
   CHECK (count_lines ("stuck") == 6);
   free (contents.data);
+  free (noise.data);
   free (name.data);
   free (message.data);
 }
