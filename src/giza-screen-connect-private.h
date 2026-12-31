@@ -31,6 +31,8 @@ int  _giza_screen_send (giza_screen_t *screen, const giza_drawing_t *steps,
                         double width, double height);             /* inches */
 #define GIZA_SCREEN_TOO_MUCH 2      /* not sent, as it could take too much to draw them */
 int  _giza_screen_change_page (giza_screen_t *screen, int width, int height);
+int  _giza_screen_measure (giza_screen_t *screen, int width, int height,
+                           giza_screen_size_t *size);             /* changes nothing */
 /* These wait for the user. They return GIZA_SCREEN_CLOSED if the user has closed the window. */
 int  _giza_screen_cursor (giza_screen_t *screen, const giza_cursor_request_t *request,
                           double *x, double *y, char *ch);

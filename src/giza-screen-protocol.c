@@ -177,6 +177,26 @@ _giza_read_screen_page (giza_reader_t *reader, giza_screen_page_t *page)
 }
 
 void
+_giza_put_screen_size (giza_bytes_t *bytes, const giza_screen_size_t *size)
+{
+  _giza_put_32 (bytes, (uint32_t) size->width);
+  _giza_put_32 (bytes, (uint32_t) size->height);
+  _giza_put_32 (bytes, (uint32_t) size->window_width);
+  _giza_put_32 (bytes, (uint32_t) size->window_height);
+}
+
+void
+_giza_read_screen_size (giza_reader_t *reader, giza_screen_size_t *size)
+{
+  size->width = _giza_read_int (reader);
+  size->height = _giza_read_int (reader);
+  size->window_width = _giza_read_int (reader);
+  size->window_height = _giza_read_int (reader);
+  if (size->width < 1 || size->height < 1 || size->window_width < 1 || size->window_height < 1)
+    _giza_reject (reader, GIZA_SAVED_DAMAGED);
+}
+
+void
 _giza_put_screen_request (giza_bytes_t *bytes, const giza_screen_request_t *request)
 {
   giza_screen_page_t page;
@@ -474,8 +494,8 @@ _giza_is_sound_message (uint32_t type, size_t length)
       return length <= MAX_PNG;
     default:
       return length <= MAX_SHORT
-        && ((type >= GIZA_MESSAGE_HELLO && type <= GIZA_MESSAGE_CANCEL)
-            || (type >= GIZA_MESSAGE_WELCOME && type <= GIZA_MESSAGE_FAILED));
+        && ((type >= GIZA_MESSAGE_HELLO && type <= GIZA_MESSAGE_MEASURE)
+            || (type >= GIZA_MESSAGE_WELCOME && type <= GIZA_MESSAGE_MEASURED));
     }
 }
 

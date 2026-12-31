@@ -1832,6 +1832,73 @@ check_refused (void)
   end_frames ();
 }
 
+/* Whether the window program says that a page has a size on the screen, and its window another one */
+static int
+is_measured (giza_screen_t *screen, int page_width, int page_height, int width, int height,
+             int window_width, int window_height)
+{
+  giza_screen_size_t size = { 0, 0, 0, 0 };
+  const int failed = _giza_screen_measure (screen, page_width, page_height, &size);
+
+  if (!failed && size.width == width && size.height == height
+      && size.window_width == window_width && size.window_height == window_height)
+    return 1;
+  fprintf (stderr, "%s, a page of %d by %d in a window of %d by %d\n",
+           failed ? _giza_screen_error () : "measured", size.width, size.height, size.window_width,
+           size.window_height);
+  return 0;
+}
+
+/* A program asks how large its page is on the screen, and its window */
+static void
+check_measured (void)
+{
+  giza_screen_t *screen = open_window ("measured", 1), *other = open_window ("measured", 1);
+  giza_screen_size_t size;
+  giza_bytes_t contents = { NULL, 0, 0, 0 };
+  int fd = connect_with_window ("measured"), private_ones, named, closed;
+
+  CHECK (send_lines (screen, 0, 1));
+  CHECK (is_measured (screen, WIDTH, HEIGHT, WIDTH, HEIGHT, WIDTH, HEIGHT));
+  /* a page that has not begun is that with its window */
+  CHECK (is_measured (screen, 400, 300, 400, 300, WIDTH, HEIGHT));
+
+  /* the page has margins now, but a new one would not have any */
+  resize ("measured", 1000, 400);
+  CHECK (is_measured (screen, WIDTH, HEIGHT, 610, 400, 1000, 400));
+  CHECK (is_measured (screen, 400, 300, 400, 300, 1000, 400));
+  CHECK (is_measured (screen, 1000, 400, 1000, 400, 1000, 400));
+  resize ("measured", WIDTH, HEIGHT);
+  CHECK (has_size_soon ("measured", WIDTH, HEIGHT));
+  CHECK (count_lines ("measured") == 1);
+
+  /* one that is closed is not shown for this, and that is no end of the connection */
+  close_window ("measured");
+  CHECK (_giza_screen_measure (screen, WIDTH, HEIGHT, &size) != 0);
+  CHECK (strcmp (_giza_screen_error (), "The window measured is closed") == 0);
+  count_windows (&private_ones, &named, &closed);
+  CHECK (named == 1 && closed == 1);
+  CHECK (send_lines (screen, 1, 1));
+  CHECK (close_screen (screen) == 0);
+  CHECK (count_lines ("measured") == 2);
+
+  /* half of a size, and one that no page can have */
+  _giza_put_32 (&contents, WIDTH);
+  CHECK (_giza_message_send (fd, GIZA_MESSAGE_MEASURE, &contents) == GIZA_SOCKET_FINE);
+  CHECK (is_ended (fd, "cannot measure a page for this message"));
+  _giza_put_32 (&contents, 0);
+  fd = connect_with_window ("measured");
+  CHECK (_giza_message_send (fd, GIZA_MESSAGE_MEASURE, &contents) == GIZA_SOCKET_FINE);
+  CHECK (is_ended (fd, "cannot measure a page for this message"));
+  free (contents.data);
+
+  CHECK (SAYS (0, "", "destroy", "measured"));
+  CHECK (_giza_screen_measure (other, WIDTH, HEIGHT, &size) != 0);
+  CHECK (strcmp (_giza_screen_error (), "The window measured was destroyed") == 0);
+  _giza_screen_free (other);
+  stop_program ();
+}
+
 /* A window that takes the whole screen gives it back when it is closed, and has its size from
  * before when it is shown again */
 static void
@@ -1961,6 +2028,7 @@ main (int argc, char *argv[])
   check_closed ();
   check_surface ();
   check_refused ();
+  check_measured ();
   check_full_screen ();
   check_hidden ();
   end_slow ();

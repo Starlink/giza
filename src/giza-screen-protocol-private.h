@@ -25,7 +25,7 @@
 
 /* Changes with any change of a message, and with the format of the list of what is drawn, which
  * STEPS has */
-#define GIZA_SCREEN_PROTOCOL 2
+#define GIZA_SCREEN_PROTOCOL 3
 
 /* What a program gets from the library or the window program if the other one has another
  * protocol. The window program goes on when its windows are closed. */
@@ -53,14 +53,16 @@ typedef enum {
   GIZA_MESSAGE_PICTURE,      /* for tests: name, or "" for that of the connection */
   GIZA_MESSAGE_EVENT,        /* for tests: giza_screen_event_t */
   GIZA_MESSAGE_CANCEL,       /* KEY comes at once, if it has not come yet */
+  GIZA_MESSAGE_MEASURE,      /* width, height of a page: how large it is on the screen */
   GIZA_MESSAGE_WELCOME = 101,   /* version */
   GIZA_MESSAGE_OPENED,       /* giza_screen_page_t */
   GIZA_MESSAGE_DONE,
   GIZA_MESSAGE_KEY,          /* giza_screen_key_t */
   GIZA_MESSAGE_NAMES,        /* giza_screen_name_t for each window */
   GIZA_MESSAGE_PNG,          /* the painted picture as a file */
-  GIZA_MESSAGE_FAILED        /* a sentence for the user, and a byte that is 1 if the connection
+  GIZA_MESSAGE_FAILED,       /* a sentence for the user, and a byte that is 1 if the connection
                               * ends after this */
+  GIZA_MESSAGE_MEASURED      /* giza_screen_size_t; FAILED if the user has closed the window */
 } giza_message_type_t;
 
 /* The bytes before the contents */
@@ -87,6 +89,11 @@ typedef struct {                      /* what OPENED says */
   double background[3], foreground[3];
   int has_plot;                       /* there is something on the page */
 } giza_screen_page_t;
+
+typedef struct {                      /* what MEASURED says */
+  int width, height;                  /* of the page without margins, in pixels of the screen */
+  int window_width, window_height;    /* in units of the page, of which one can be more pixels */
+} giza_screen_size_t;
 
 typedef struct {
   giza_screen_request_t window;
@@ -148,6 +155,8 @@ void _giza_put_screen_request (giza_bytes_t *bytes, const giza_screen_request_t 
 void _giza_read_screen_request (giza_reader_t *reader, giza_screen_request_t *request);
 void _giza_put_screen_page (giza_bytes_t *bytes, const giza_screen_page_t *page);
 void _giza_read_screen_page (giza_reader_t *reader, giza_screen_page_t *page);
+void _giza_put_screen_size (giza_bytes_t *bytes, const giza_screen_size_t *size);
+void _giza_read_screen_size (giza_reader_t *reader, giza_screen_size_t *size);
 void _giza_put_screen_make (giza_bytes_t *bytes, const giza_screen_make_t *make);
 void _giza_read_screen_make (giza_reader_t *reader, giza_screen_make_t *make);
 void _giza_put_screen_name (giza_bytes_t *bytes, const giza_screen_name_t *name);

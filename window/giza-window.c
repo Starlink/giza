@@ -540,10 +540,37 @@ is_window_hidden (const giza_shown_t *window)
   return (SDL_GetWindowFlags (window->display) & SDL_WINDOW_HIDDEN) != 0;
 }
 
-/* Waits for the window manager, but not for long, as the page is painted at the new size next */
+/* Whether a window can get another size now. SDL gives one that fills the screen its new size later,
+ * or not at all. */
+static int
+can_fit_window (const giza_shown_t *window)
+{
+  return (SDL_GetWindowFlags (window->display)
+          & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MAXIMIZED)) == 0;
+}
+
+static void
+measure_units (const giza_shown_t *window, int *width, int *height)
+{
+  if (!SDL_GetWindowSize (window->display, width, height) || *width < 1 || *height < 1)
+    {
+      *width = window->page.width;
+      *height = window->page.height;
+    }
+}
+
+/* Waits for the window manager, but not for long, as the page is painted at the new size next. A
+ * window that fills the screen and has the size already does not get it again, as it would have that
+ * size also when the user makes it smaller. For any other window SDL can say a size that is about to
+ * change, as the one before has not come yet. */
 static void
 fit_window (giza_shown_t *window)
 {
+  int width, height;
+
+  measure_units (window, &width, &height);
+  if (!can_fit_window (window) && width == window->page.width && height == window->page.height)
+    return;
   SDL_SetWindowSize (window->display, window->page.width, window->page.height);
   SDL_SyncWindow (window->display);
 }
@@ -839,9 +866,9 @@ wake_up (void)
 }
 
 static const giza_display_t display = {
-  create_window, destroy_window, is_window_hidden, show_window, fit_window, measure_window,
-  paint_window, settle_window, begin_input, end_input, place_pointer, leave_window, act_in_window,
-  wake_up
+  create_window, destroy_window, is_window_hidden, show_window, fit_window, can_fit_window,
+  measure_window, measure_units, paint_window, settle_window, begin_input, end_input,
+  place_pointer, leave_window, act_in_window, wake_up
 };
 
 /* While the user drags the edge of a window on macOS, SDL does not return from the look for events.

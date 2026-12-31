@@ -499,6 +499,45 @@ _giza_do_page (giza_server_t *server, giza_connection_t *connection, giza_reader
   _giza_answer (server, connection, GIZA_MESSAGE_DONE, NULL, 0);
 }
 
+/* Says how large a page is on the screen, and its window. The page can be one that the program has
+ * not begun yet. That gives a window its size, if this is not the size of the page before. */
+static void
+_giza_do_measure (giza_server_t *server, giza_connection_t *connection, giza_reader_t *reader)
+{
+  const int width = (int) (int32_t) _giza_read_32 (reader);
+  const int height = (int) (int32_t) _giza_read_32 (reader);
+  giza_shown_t *window = _giza_window_of (server, connection);
+  giza_bytes_t contents = { NULL, 0, 0, 0 };
+  giza_screen_size_t size;
+  int pixels_across, pixels_down;
+
+  if (!window)
+    return;
+  if (!_giza_is_read (reader) || !_giza_is_screen_size (width, height))
+    {
+      END_WITH (server, connection, "The window program cannot measure a page for this message");
+      return;
+    }
+  if (window->is_closed)
+    {
+      _giza_refuse (server, connection, 0, "The window %s is closed", window->name);
+      return;
+    }
+
+  server->display->measure (window, &pixels_across, &pixels_down);
+  server->display->measure_units (window, &size.window_width, &size.window_height);
+  if ((window->page.width != width || window->page.height != height)
+      && server->display->can_fit (window))
+    {
+      pixels_across = (int) ceil ((double) width * pixels_across / size.window_width);
+      pixels_down = (int) ceil ((double) height * pixels_down / size.window_height);
+    }
+  _giza_cover_picture (width, height, pixels_across, pixels_down, &size.width, &size.height);
+  _giza_put_screen_size (&contents, &size);
+  _giza_answer (server, connection, GIZA_MESSAGE_MEASURED, &contents, 0);
+  free (contents.data);
+}
+
 static void
 _giza_do_cursor (giza_server_t *server, giza_connection_t *connection, giza_reader_t *reader)
 {
@@ -681,6 +720,9 @@ _giza_do_message (giza_server_t *server, giza_connection_t *connection,
     case GIZA_MESSAGE_PAGE:
       _giza_do_page (server, connection, &reader);
       break;
+    case GIZA_MESSAGE_MEASURE:
+      _giza_do_measure (server, connection, &reader);
+      break;
     case GIZA_MESSAGE_CURSOR:
       _giza_do_cursor (server, connection, &reader);
       break;
@@ -747,6 +789,7 @@ _giza_only_draws (const giza_server_t *server, const giza_shown_t *window,
     case GIZA_MESSAGE_CLOSE:
     case GIZA_MESSAGE_LIST:
     case GIZA_MESSAGE_PICTURE:
+    case GIZA_MESSAGE_MEASURE:
       return 1;
     case GIZA_MESSAGE_OPEN:
       memset (&request, 0, sizeof (request));

@@ -56,6 +56,10 @@ cairo_surface_t *_giza_sheet_picture (const giza_sheet_t *sheet);
  * on */
 cairo_t *_giza_sheet_context (const giza_sheet_t *sheet, cairo_surface_t *picture);
 
+/* The pixels that a page of some size covers on a picture of another size, without the margins */
+void _giza_cover_picture (int width, int height, int picture_width, int picture_height,
+                          int *covered_width, int *covered_height);
+
 /* From a place on the picture, in pixels, to one on the page in its units, and back */
 void _giza_sheet_to_page (const giza_sheet_t *sheet, double *x, double *y);
 void _giza_sheet_to_picture (const giza_sheet_t *sheet, double *x, double *y);

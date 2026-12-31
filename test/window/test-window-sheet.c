@@ -450,6 +450,50 @@ check_places (void)
   _giza_sheet_destroy (NULL);
 }
 
+/* The pixels that a page covers are those that differ from the margins. There can be two to a unit,
+ * as on a Retina screen, which the dummy driver of SDL does not have, so that no other test has
+ * that. */
+static void
+check_covered (void)
+{
+  static const struct
+  {
+    int picture[2], covered[2];
+  } cases[] = {
+    { { WIDTH, HEIGHT }, { WIDTH, HEIGHT } },
+    { { 2 * WIDTH, 2 * HEIGHT }, { 2 * WIDTH, 2 * HEIGHT } },
+    { { 2 * WIDTH + 400, 2 * HEIGHT }, { 2 * WIDTH, 2 * HEIGHT } },
+    { { 1560, 900 }, { 1372, 900 } },
+    { { 390, 512 }, { 390, 256 } },
+    { { 1, 1 }, { 1, 1 } }
+  };
+  size_t i;
+
+  for (i = 0; i < sizeof (cases) / sizeof (cases[0]); i++)
+    {
+      const int *size = cases[i].picture;
+      giza_sheet_t *sheet = _giza_sheet_create (WIDTH, HEIGHT, UNITS_PER_INCH, background);
+      cairo_surface_t *picture = cairo_image_surface_create (CAIRO_FORMAT_ARGB32, size[0], size[1]);
+      cairo_t *context;
+      int width, height, x, y, n = 0;
+
+      _giza_cover_picture (WIDTH, HEIGHT, size[0], size[1], &width, &height);
+      CHECK (width == cases[i].covered[0] && height == cases[i].covered[1]);
+
+      CHECK (_giza_sheet_resize (sheet, size[0], size[1]) == 0);
+      context = _giza_sheet_context (sheet, picture);
+      cairo_set_source_rgb (context, 1., 1., 1.);
+      cairo_paint (context);
+      cairo_destroy (context);
+      for (y = 0; y < size[1]; y++)
+        for (x = 0; x < size[0]; x++)
+          n += pixel (picture, x, y) != 0;
+      CHECK (n == width * height);
+      cairo_surface_destroy (picture);
+      _giza_sheet_destroy (sheet);
+    }
+}
+
 int
 main (void)
 {
@@ -468,6 +512,7 @@ main (void)
   check_long_line ();
   check_line_in_outline ();
   check_places ();
+  check_covered ();
   free (list);
   return failures;
 }

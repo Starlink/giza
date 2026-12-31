@@ -67,14 +67,38 @@ _giza_new_picture (int width, int height)
   return NULL;
 }
 
+/* The pixels for a unit of a page that is as large as it can be on a picture */
+static double
+_giza_find_scale (int width, int height, int picture_width, int picture_height)
+{
+  return MIN ((double) picture_width / width, (double) picture_height / height);
+}
+
+/* The pixels on which a side of a page is, the last of which it can cover in part */
+static double
+_giza_cover_side (double scale, int side)
+{
+  return ceil (scale * side - ROUNDING);
+}
+
+void
+_giza_cover_picture (int width, int height, int picture_width, int picture_height,
+                     int *covered_width, int *covered_height)
+{
+  const double scale = _giza_find_scale (width, height, picture_width, picture_height);
+
+  *covered_width = (int) _giza_cover_side (scale, width);
+  *covered_height = (int) _giza_cover_side (scale, height);
+}
+
 /* Finds the place of the page on the picture */
 static void
 _giza_place_page (giza_sheet_t *sheet)
 {
-  const double width = cairo_image_surface_get_width (sheet->picture);
-  const double height = cairo_image_surface_get_height (sheet->picture);
+  const int width = cairo_image_surface_get_width (sheet->picture);
+  const int height = cairo_image_surface_get_height (sheet->picture);
 
-  sheet->scale = MIN (width / sheet->width, height / sheet->height);
+  sheet->scale = _giza_find_scale (sheet->width, sheet->height, width, height);
   sheet->left = floor ((width - sheet->scale * sheet->width) / 2. + ROUNDING);
   sheet->top = floor ((height - sheet->scale * sheet->height) / 2. + ROUNDING);
 }
@@ -99,8 +123,8 @@ _giza_sheet_context (const giza_sheet_t *sheet, cairo_surface_t *picture)
   cairo_t *context = cairo_create (picture);
 
   cairo_translate (context, sheet->left, sheet->top);
-  cairo_rectangle (context, 0., 0., ceil (sheet->scale * sheet->width - ROUNDING),
-                   ceil (sheet->scale * sheet->height - ROUNDING));
+  cairo_rectangle (context, 0., 0., _giza_cover_side (sheet->scale, sheet->width),
+                   _giza_cover_side (sheet->scale, sheet->height));
   cairo_clip (context);
   cairo_scale (context, sheet->scale, sheet->scale);
   return context;

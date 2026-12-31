@@ -69,7 +69,9 @@ typedef struct {
   int  (*is_hidden) (const giza_shown_t *window);   /* now, closed by the user or not */
   void (*show) (giza_shown_t *window);         /* again */
   void (*fit) (giza_shown_t *window);         /* it gets the size of its page */
+  int  (*can_fit) (const giza_shown_t *window);   /* not one that fills the screen */
   void (*measure) (const giza_shown_t *window, int *width, int *height);    /* pixels */
+  void (*measure_units) (const giza_shown_t *window, int *width, int *height);   /* of a page */
   /* Shows a picture if the window can be seen, and sets whether it was. Returns NULL, or the
    * reason why the screen refuses it, which can be for a moment only. */
   const char *(*paint) (giza_shown_t *window, cairo_surface_t *picture, int *is_shown);

@@ -1048,6 +1048,38 @@ _giza_screen_change_page (giza_screen_t *screen, int width, int height)
   return _giza_keep_reason (screen, failed);
 }
 
+/**
+ * Asks how large a page of some size, in its own units, is on the screen, and the window with it.
+ * The page can be one that the window does not have yet. This fails if the user has closed the
+ * window.
+ */
+int
+_giza_screen_measure (giza_screen_t *screen, int width, int height, giza_screen_size_t *size)
+{
+  giza_bytes_t contents = { NULL, 0, 0, 0 };
+  giza_message_t answer;
+  giza_reader_t reader;
+  int failed;
+
+  if (_giza_get_ready (screen, 0.) != 0)
+    return 1;
+  _giza_put_32 (&contents, (uint32_t) width);
+  _giza_put_32 (&contents, (uint32_t) height);
+  failed = _giza_tell (screen, GIZA_MESSAGE_MEASURE, &contents, GIZA_MESSAGE_MEASURED);
+  free (contents.data);
+  if (!failed)
+    failed = _giza_hear (screen, &answer, 0.);
+  if (failed)
+    return _giza_keep_reason (screen, failed);
+
+  reader = _giza_message_contents (&answer);
+  _giza_read_screen_size (&reader, size);
+  _giza_message_free (&answer);
+  if (reader.error)
+    return _giza_fail_with ("The window program sent something that cannot be read");
+  return 0;
+}
+
 /* Lets the window program wait for the user, and returns what that has done. If something can be
  * read from fd first, which can be -1, that is over, and the key is 0. */
 static int
