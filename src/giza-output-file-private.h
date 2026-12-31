@@ -35,6 +35,7 @@ int  _giza_writes_blank_file (const char *name);
 int  _giza_prepare_added_file (const char *name, giza_saved_file_t *saved);
 int  _giza_open_target (const char *name, giza_saved_file_t *saved);
 void _giza_close_target (void);
+void _giza_close_files_left (int device);   /* by a jump, when the device is not open any more */
 
 /* What giza_query_device returns for "write error" */
 void _giza_keep_write_error (const char *name, const char *reason);   /* prints it */

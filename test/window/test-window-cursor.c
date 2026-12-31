@@ -179,6 +179,8 @@ do_until_alarm (const char *argument)
   if (sigsetjmp (way_out, 1) == 0)
     {
       signal (SIGALRM, jump_out);
+      printf ("until alarm\n");
+      fflush (stdout);
       do_action (argument);
       return 3;
     }
@@ -205,6 +207,8 @@ do_action (const char *argument)
     ask_for_key (value);
   else if (IS ("click"))
     say_answer (giza_wait_fd_or_click (alarm_pipe[0]), 0, 0.f, 0.f);
+  else if (IS ("close"))
+    cpgclos ();
   else if (IS ("color"))
     cpgsci (atoi (value));
   else if (IS ("erase"))
@@ -1114,6 +1118,60 @@ check_jumps (void)
   CHECK (count (said, "jump 7\n") == 1);
   CHECK (count (said, "giza") == 0);
   CHECK (count_waiting ("jumps") == 0);
+}
+
+/* A program that has drawn in a window jumps out of PGCLOS, which waits until all is painted, while
+ * the window program does not go on. Returns after the jump. */
+static program_t
+leave_close (const char *open, const char *then_1, const char *then_2, const char *then_3)
+{
+  const program_t program = PROGRAM (open, "page", "pixels", "plot", "update", "say=drawn",
+                                     "wait=closing-1", "until-alarm=close", "wait=closing-2",
+                                     then_1, then_2, then_3, "say=closed");
+
+  wait_until_said (program.output, "drawn\n");
+  CHECK (send_signal (last_started (), SIGSTOP));
+  let_go ("closing-1");
+  wait_until_said (program.output, "until alarm\n");
+  pause_for (0.1);
+  CHECK (send_signal (program.process, SIGALRM));
+  wait_until_said (program.output, "jump 1\n");
+  unlink ("closing-1");
+  return program;
+}
+
+/* After a jump out of PGCLOS the device is as it was before, and can be closed again. If the window
+ * program still does not go on, that does not wait for it without end. */
+static void
+check_jump_out_of_close (void)
+{
+  program_t program = leave_close ("open=closing/GWM", "select=1", "close", "select=1");
+  cairo_surface_t *picture;
+
+  let_go ("closing-2");
+  wait_until_said (program.output, "closed\n");
+  CHECK (ends_with (&program, 0));
+  CHECK (count (said, "The window program does not answer") == 1);
+  unlink ("closing-2");
+  CHECK (send_signal (last_started (), SIGCONT));
+
+  /* what was sent before the jump is in the window */
+  picture = get_picture ("closing");
+  CHECK (pixel (picture, 300, 200) == 0xffffff);
+  cairo_surface_destroy (picture);
+
+  /* the same with PGEND, after the window program has gone on, and with something drawn before it */
+  program = leave_close ("open=closing/GWM", "point=600.5,200.5", "color=2", "point=700.5,200.5");
+  CHECK (send_signal (last_started (), SIGCONT));
+  let_go ("closing-2");
+  wait_until_said (program.output, "closed\n");
+  CHECK (ends_with (&program, 0));
+  CHECK (count (said, "giza") == 0);
+  unlink ("closing-2");
+  picture = get_picture ("closing");
+  CHECK (pixel (picture, 300, 200) == 0xffffff && pixel (picture, 600, 200) == 0xffffff
+         && pixel (picture, 700, 200) == 0xff0000);
+  cairo_surface_destroy (picture);
 }
 
 /* The user presses a key after a jump out of the wait for it, and then the window program ends */
@@ -2047,6 +2105,7 @@ main (int argc, char *argv[])
   test_lost_connection ();
   check_jumps ();
   check_jump_in_message ();
+  check_jump_out_of_close ();
   check_jump_and_end ();
   check_two ();
   check_changes ();

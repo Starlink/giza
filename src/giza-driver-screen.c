@@ -595,7 +595,19 @@ _giza_change_page_screen (void)
 }
 
 /**
- * Closes the connection after all is painted that was sent. A window that does not stay goes.
+ * Waits until all is painted that was sent, which comes before the device is closed
+ */
+void
+_giza_finish_device_screen (void)
+{
+  struct giza_screen *connection = Dev[id].screen->connection;
+
+  if (connection && _giza_screen_finish (connection) != 0)
+    _giza_report_failure (_giza_screen_error ());
+}
+
+/**
+ * Closes the connection. A window that does not stay goes.
  */
 void
 _giza_close_device_screen (void)
@@ -604,8 +616,7 @@ _giza_close_device_screen (void)
 
   if (screen)
     {
-      if (screen->connection && _giza_screen_close (screen->connection) != 0)
-        _giza_report_failure (_giza_screen_error ());
+      _giza_screen_free (screen->connection);
       free (screen->failure);
     }
   free (screen);

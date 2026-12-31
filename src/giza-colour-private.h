@@ -53,6 +53,7 @@ typedef struct giza_colours
 } giza_colours_t;
 
 int _giza_new_colours (int newId);
+void _giza_keep_colours (void);
 void _giza_free_colours (void);
 giza_colours_t *_giza_colours (void);
 

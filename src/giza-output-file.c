@@ -546,6 +546,7 @@ _giza_lock_target (const char *path, giza_target_t *target)
     {
       char place[GIZA_MAX_PATH];
       struct stat there;
+      FILE *old;
       int file;
 
       snprintf (place, sizeof (place), "%s", path);
@@ -593,27 +594,28 @@ _giza_lock_target (const char *path, giza_target_t *target)
       else if (errno != ENOENT)
         return -errno;
 
-      fclose (target->file);
-      free (target->path);
+      old = target->file;
       target->file = NULL;
+      fclose (old);
+      free (target->path);
       target->path = NULL;
     }
 }
 
-/**
- * Closes the file that the current device adds to, whether there is a new one in its place or
- * not. It is removed if it was only created to be locked and is still there. That needs the lock,
- * without which another program could give its own file the name at the same moment.
- */
-void
-_giza_close_target (void)
+/* Closes the file that a device adds to, if there is one, whether there is a new one in its place
+ * or not. It is removed if it was only created to be locked and is still there. That needs the
+ * lock, without which another program could give its own file the name at the same moment. */
+static void
+_giza_close_target_of (int device)
 {
-  giza_target_t *target = Dev[id].target;
+  giza_target_t *target = Dev[device].target;
   struct stat there;
 
   if (!target)
     return;
 
+  /* a jump out of this leaves nothing that could be closed twice */
+  Dev[device].target = NULL;
   if (target->is_new && target->is_locked
       && stat (target->path, &there) == 0 && there.st_size == 0
       && there.st_dev == target->info.st_dev && there.st_ino == target->info.st_ino)
@@ -622,7 +624,35 @@ _giza_close_target (void)
     fclose (target->file);
   free (target->path);
   free (target);
-  Dev[id].target = NULL;
+}
+
+/**
+ * Closes the file that the current device adds to
+ */
+void
+_giza_close_target (void)
+{
+  _giza_close_target_of (id);
+}
+
+/**
+ * Closes the files of a device that a jump out of the function that closed it has left. That ends
+ * the lock of the one that it added to, for which this program would wait if it added to that
+ * again. What was not yet written to a new file would otherwise be written when the program ends,
+ * which can be into another plot that has the same name.
+ */
+void
+_giza_close_files_left (int device)
+{
+  giza_output_t *output = Dev[device].output;
+  FILE *file = output ? output->file : NULL;
+
+  if (file)
+    {
+      output->file = NULL;
+      fclose (file);
+    }
+  _giza_close_target_of (device);
 }
 
 /**
@@ -771,13 +801,15 @@ _giza_keep_images_sharp (void)
 static void
 _giza_free_output (void)
 {
-  if (Dev[id].output)
-    {
-      free (Dev[id].output->held);
-      _giza_saved_free_pages (&Dev[id].output->pages);
-    }
-  free (Dev[id].output);
+  giza_output_t *output = Dev[id].output;
+
   Dev[id].output = NULL;
+  if (output)
+    {
+      free (output->held);
+      _giza_saved_free_pages (&output->pages);
+    }
+  free (output);
 }
 
 /**
@@ -896,8 +928,17 @@ _giza_finish_output (cairo_surface_t *surface, int is_written)
   status = cairo_surface_status (surface);
   cairo_surface_destroy (surface);
 
-  if (output->file && fclose (output->file) != 0 && !output->error)
-    output->error = errno ? errno : EIO;
+  if (output->file)
+    {
+      FILE *file = output->file;
+
+      /* if a jump leaves this while it writes, the file can still be closed */
+      if (fflush (file) != 0 && !output->error)
+        output->error = errno ? errno : EIO;
+      output->file = NULL;
+      if (fclose (file) != 0 && !output->error)
+        output->error = errno ? errno : EIO;
+    }
   if (output->error || status != CAIRO_STATUS_SUCCESS)
     _giza_keep_write_error (output->name,
                             output->error ? strerror (output->error)

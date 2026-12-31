@@ -157,20 +157,13 @@ giza_open_device_cairo (void)
 int
 giza_open_device_size_cairo (double width, double height, int units)
 {
-  int newId;
-
   _giza_init_all_devices_once ();
 
-  for (newId = 0; newId < GIZA_MAX_DEVICES; newId++)
-    if (Dev[newId].deviceOpen == 0)
-      break;
-  if (newId >= GIZA_MAX_DEVICES)
-    {
-      _giza_error ("giza_open_device_size_cairo", "No more free devices (%d in use). Close some first.", GIZA_MAX_DEVICES);
-      return -1;
-    }
-
+  const int newId = _giza_find_free_device ("giza_open_device_size_cairo");
   const int prevId = id;
+
+  if (newId < 0)
+    return -1;
 
   if (_giza_new_colours (newId) != 0)
     return -1;

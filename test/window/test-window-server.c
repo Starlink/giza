@@ -60,6 +60,16 @@ open_window (const char *name, int append)
   exit (1);
 }
 
+/* Waits until everything is painted, and ends the connection. Returns 0, or 1 after an error. */
+static int
+close_screen (giza_screen_t *screen)
+{
+  const int failed = screen && _giza_screen_finish (screen) != 0;
+
+  _giza_screen_free (screen);
+  return failed;
+}
+
 /* A white line across the page */
 static giza_drawing_t *
 make_line (int number)
@@ -160,7 +170,7 @@ draw (const char *name, int append, int first, int n)
 
   if (!screen || !send_lines (screen, first, n))
     return 1;
-  if (_giza_screen_close (screen) == 0)
+  if (close_screen (screen) == 0)
     return 0;
   fprintf (stderr, "%s cannot be closed: %s\n", name, _giza_screen_error ());
   return 1;
@@ -350,7 +360,7 @@ check_first (void)
 
   /* while the window is open */
   CHECK (wait_for (start (self, arguments, NULL)) == 0);
-  CHECK (_giza_screen_close (screen) == 0);
+  CHECK (close_screen (screen) == 0);
   CHECK (count_lines ("first") == 12);
 
   /* a window that is there keeps its page */
@@ -358,7 +368,7 @@ check_first (void)
   request.foreground[2] = 1.;
   screen = _giza_screen_open (&request, &page);
   CHECK (screen && page.width == 700 && page.foreground[2] == (double) 0.65f);
-  CHECK (_giza_screen_close (screen) == 0);
+  CHECK (close_screen (screen) == 0);
   CHECK (count_lines ("first") == 12);
   CHECK (count_starts () == 1);
   set_interruptions (0);
@@ -372,8 +382,8 @@ check_nothing (void)
   giza_screen_t *screen = open_window ("nothing", 1);
 
   CHECK (screen && _giza_screen_send (screen, nothing, 9., 6.) == 0);
-  CHECK (_giza_screen_close (screen) == 0);
-  CHECK (_giza_screen_close (NULL) == 0);
+  CHECK (close_screen (screen) == 0);
+  CHECK (close_screen (NULL) == 0);
   CHECK (count_lines ("nothing") == 0);
   _giza_drawing_destroy (nothing);
 }
@@ -398,7 +408,7 @@ check_clear (void)
   CHECK (_giza_screen_change_page (screen, 600, 450) == 0);
   CHECK (send_lines (screen, 0, 1));
   CHECK (_giza_screen_change_page (screen, 0, 450) != 0);
-  CHECK (_giza_screen_close (screen) == 0);
+  CHECK (close_screen (screen) == 0);
   picture = get_picture ("clear");
   CHECK (picture && cairo_image_surface_get_width (picture) == 600
          && cairo_image_surface_get_height (picture) == 450);
@@ -419,8 +429,8 @@ check_private (void)
   CHECK (second && send_lines (second, 0, 3));
   count_windows (&private_ones, &named, &closed);
   CHECK (private_ones == 2 && named > 0);
-  CHECK (_giza_screen_close (first) == 0);
-  CHECK (_giza_screen_close (second) == 0);
+  CHECK (close_screen (first) == 0);
+  CHECK (close_screen (second) == 0);
   CHECK (private_window_goes ());
 
   process = start_other ("hold", "", output, sizeof (output));
@@ -465,7 +475,7 @@ check_events (void)
   event.name[0] = '\0';
   CHECK (act (event) != 0);
   CHECK (send_lines (screen, 0, 1));
-  CHECK (_giza_screen_close (screen) == 0);
+  CHECK (close_screen (screen) == 0);
 
   strcpy (event.name, "no such");
   CHECK (act (event) != 0 && strcmp (_giza_screen_error (), "There is no window no such") == 0);
@@ -616,7 +626,7 @@ is_refused (const char *path, const char *why)
     && strstr (_giza_screen_error (), why) && count_starts () == before;
   if (!refused)
     fprintf (stderr, "%s: %s\n", path, screen ? "opened" : _giza_screen_error ());
-  _giza_screen_close (screen);
+  close_screen (screen);
   setenv ("GIZA_WINDOW_DIR", directory, 1);
   return refused;
 }
@@ -776,7 +786,7 @@ check_reasons (void)
       CHECK (draw ("other", 1, i, 1) == 0);
       CHECK (!send_lines (screens[i], 0, 1));
       CHECK (strcmp (_giza_screen_error (), gone) == 0);
-      CHECK (_giza_screen_close (screens[i]) != 0);
+      CHECK (close_screen (screens[i]) != 0);
       CHECK (strcmp (_giza_screen_error (), gone) == 0);
     }
 
@@ -787,7 +797,7 @@ check_reasons (void)
   CHECK (_giza_screen_change_page (screens[0], 0, HEIGHT) != 0);
   CHECK (send_signal (last_started (), SIGKILL));
   CHECK (ends_soon (last_started ()));
-  CHECK (_giza_screen_close (screens[0]) != 0);
+  CHECK (close_screen (screens[0]) != 0);
   CHECK (strcmp (_giza_screen_error (), stopped) == 0);
 }
 
@@ -821,7 +831,7 @@ check_killed (void)
           CHECK (!send_lines (screen, 0, 1));
           CHECK (strcmp (_giza_screen_error (), "The window program has stopped") == 0);
         }
-      CHECK (_giza_screen_close (screen) != 0);
+      CHECK (close_screen (screen) != 0);
       CHECK (strcmp (_giza_screen_error (), "The window program has stopped") == 0);
       CHECK (_giza_seconds () - time < SOON);
       set_interruptions (0);
@@ -990,7 +1000,7 @@ draw_many (const char *name, int size, int n)
   for (i = 0; screen && i < n; i++)
     sent += send_lines (screen, i % NLINES, 1);
   CHECK (sent == n);
-  CHECK (_giza_screen_close (screen) == 0);
+  CHECK (close_screen (screen) == 0);
   return work_seconds (last_started ()) - start;
 }
 
@@ -1093,7 +1103,7 @@ check_owner (void)
   CHECK (draw ("yours", 1, 0, 2) == 0);
   CHECK (count_lines ("yours") == 2);
   CHECK (screen && send_lines (screen, 0, 2));
-  CHECK (_giza_screen_close (screen) == 0);
+  CHECK (close_screen (screen) == 0);
   CHECK (wait_for (process) == 0);
   output = slurp (name);
   snprintf (expected, sizeof (expected), "listening\n%d %d %d %d %d ", GIZA_MESSAGE_HELLO,
@@ -1180,7 +1190,7 @@ check_wrong_messages (void)
   free (header.data);
 
   CHECK (send_lines (screen, 1, 1));
-  CHECK (_giza_screen_close (screen) == 0);
+  CHECK (close_screen (screen) == 0);
   CHECK (count_lines ("wrong") == 2);
 }
 
@@ -1353,7 +1363,7 @@ check_commands (void)
   /* a program whose window goes gets an error, and the others do not */
   CHECK (SAYS (0, "", "destroy", "made"));
   CHECK (send_lines (screen, 0, 1));
-  CHECK (_giza_screen_close (screen) != 0);
+  CHECK (close_screen (screen) != 0);
   CHECK (strstr (_giza_screen_error (), "window made") != NULL);
   CHECK (COMMAND (output, "list") == 0 && output && strcmp (output, "icon\n") == 0);
   free (output);
@@ -1363,7 +1373,7 @@ check_commands (void)
   screen = _giza_screen_open (&request, &page);
   CHECK (screen && page.width == 780 && page.height == 512);
   CHECK (page.background[1] == 0. && page.foreground[1] == 1.);
-  CHECK (_giza_screen_close (screen) == 0);
+  CHECK (close_screen (screen) == 0);
   setenv ("PGPLOT_BACKGROUND", "white", 1);
   setenv ("PGPLOT_FOREGROUND", "blue", 1);
   CHECK (SAYS (0, "", "make", "paper", "--foreground", "red"));
@@ -1373,7 +1383,7 @@ check_commands (void)
   screen = _giza_screen_open (&request, &page);
   CHECK (screen && page.background[1] == 1. && page.foreground[0] == 1.
          && page.foreground[2] == 0.);
-  CHECK (_giza_screen_close (screen) == 0);
+  CHECK (close_screen (screen) == 0);
 
   CHECK (SAYS (2, "Usage", "make"));
   CHECK (SAYS (2, "Usage", "make", "a", "b"));
@@ -1509,7 +1519,7 @@ check_idle (void)
   CHECK (act (event) == 0);
   pause_for (1.5);
   CHECK (send_lines (screen, 1, 1));
-  CHECK (_giza_screen_close (screen) == 0);
+  CHECK (close_screen (screen) == 0);
   CHECK (ends_within (last_started (), 10.));
   CHECK (_giza_screen_connect (NULL, 0) == GIZA_SCREEN_NOBODY);
   unsetenv ("SSH_CONNECTION");
@@ -1782,7 +1792,7 @@ check_refused (void)
   CHECK (act (refuse) == 0);
   CHECK (act (drag) == 0);
   CHECK (send_lines (screen, 2, 1));
-  CHECK (_giza_screen_close (screen) == 0);
+  CHECK (close_screen (screen) == 0);
   refuse.code = 0;
   CHECK (act (refuse) == 0);
   CHECK (is_shown ("refused"));
@@ -1792,7 +1802,7 @@ check_refused (void)
   refuse.code = INT_MAX;
   CHECK (act (refuse) == 0);
   CHECK (send_lines (screen, 3, 1));
-  CHECK (_giza_screen_close (screen) != 0);
+  CHECK (close_screen (screen) != 0);
   CHECK (strstr (_giza_screen_error (), reason) != NULL);
   CHECK (try_window ("another", 1) == NULL);
   CHECK (strstr (_giza_screen_error (), reason) != NULL);
@@ -1875,7 +1885,7 @@ check_hidden (void)
   CHECK (SAYS (1, "There is already a window hidden", "make", "hidden"));
   CHECK (SAYS (0, "", "destroy", "other"));
   n = count_frames (NULL, 0);
-  CHECK (_giza_screen_close (screen) == 0);
+  CHECK (close_screen (screen) == 0);
   pause_for (1.5);
   CHECK (send_signal (last_started (), 0));
   CHECK (count_frames (NULL, 0) == n);

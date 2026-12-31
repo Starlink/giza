@@ -23,6 +23,7 @@
  */
 
 #include "giza-private.h"
+#include "giza-colour-private.h"
 #include "giza-drivers-private.h"
 #include "giza-io-private.h"
 #include "giza-driver-png-private.h"
@@ -50,11 +51,10 @@ _giza_write_page_png (void)
   if (!Dev[id].kind->transparent)
     {
       cairo_t *context = cairo_create (Dev[id].surface);
-      double red, green, blue;
+      const double *colour = _giza_colours ()->index[GIZA_BACKGROUND_COLOUR];
 
-      giza_get_colour_representation (GIZA_BACKGROUND_COLOUR, &red, &green, &blue);
       cairo_set_operator (context, CAIRO_OPERATOR_DEST_OVER);
-      cairo_set_source_rgb (context, red, green, blue);
+      cairo_set_source_rgb (context, colour[0], colour[1], colour[2]);
       cairo_paint (context);
       cairo_destroy (context);
     }

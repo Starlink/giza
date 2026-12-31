@@ -10,6 +10,7 @@
 #include <cpgplot.h>
 #include <giza.h>
 #include <errno.h>
+#include <setjmp.h>
 #include <signal.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
@@ -537,6 +538,65 @@ check_write_error (const device_t *device)
     }
 }
 
+static sigjmp_buf way_out;
+
+static void
+jump_out (int number)
+{
+  (void) number;
+  siglongjmp (way_out, 1);
+}
+
+/* The handler of a signal jumps out of closing a device while its file is written, and the program
+ * goes on. The device is closed then, and the same file can be written again. */
+static void
+check_jump (const device_t *device)
+{
+  pid_t child;
+  int status = 1, i;
+
+  remove_files (device);
+  fflush (stderr);
+  child = fork ();
+  if (child == 0)
+    {
+      struct rlimit limit, small;
+
+      failures = 0;
+      alarm (20);
+      CHECK (getrlimit (RLIMIT_FSIZE, &limit) == 0);
+      small = limit;
+      small.rlim_cur = 300;
+      CHECK (open_device (device) > 0);
+      signal (SIGXFSZ, jump_out);
+      if (sigsetjmp (way_out, 1) == 0)
+        {
+          /* this has to differ from the plot that is written then */
+          cpgpage ();
+          for (i = 0; i < 100; i++)
+            {
+              cpgmove (0.f, 0.01f * (float) i);
+              cpgdraw (1.f, 0.01f * (float) (37 * i % 100));
+            }
+          CHECK (setrlimit (RLIMIT_FSIZE, &small) == 0);
+          cpgclos ();
+          fprintf (stderr, "/%s: nothing jumped\n", device->type);
+          failures++;
+        }
+      CHECK (setrlimit (RLIMIT_FSIZE, &limit) == 0);
+      cpgend ();
+      CHECK (open_device (device) > 0);
+      make_calls ("pdc");
+      /* this writes what is left for files that are still open */
+      exit (failures > 0);
+    }
+  CHECK (child > 0 && waitpid (child, &status, 0) == child && status == 0);
+
+  /* a PNG file is one of cairo, which nobody can close after a jump */
+  if (!strstr (device->type, "PNG"))
+    file_is (device, "after a jump", device->name, PLOT, 1);
+}
+
 /* A plot is written through a symbolic link, whether its target exists or not,
  * and opening the device leaves no file there */
 static void
@@ -630,6 +690,7 @@ main (void)
       check_unwritable (&devices[i]);
       check_second_page (&devices[i]);
       check_write_error (&devices[i]);
+      check_jump (&devices[i]);
       check_link (&devices[i]);
       check_directory (&devices[i]);
     }

@@ -86,6 +86,31 @@ _giza_init_all_devices_once (void)
 }
 
 /**
+ * Finds a device that is not open, for one that is about to be opened. Its struct is in its known
+ * state. Returns -1 after a message if there is none.
+ *
+ * A jump out of a function that opened or closed a device can have left a part of it. Its files
+ * are closed. Nobody knows what of the rest is still there, so that nothing else is freed.
+ */
+int
+_giza_find_free_device (const char *source)
+{
+  int i;
+
+  for (i = 0; i < GIZA_MAX_DEVICES; i++)
+    if (!Dev[i].deviceOpen && Dev[i].type != GIZA_DEVICE_IV)
+      {
+        _giza_close_files_left (i);
+        _giza_init_device_struct (&Dev[i]);
+      }
+  for (i = 0; i < GIZA_MAX_DEVICES; i++)
+    if (!Dev[i].deviceOpen)
+      return i;
+  _giza_error (source, "No more free devices (%d in use). Close some first.", GIZA_MAX_DEVICES);
+  return -1;
+}
+
+/**
  * Sync interactive window size with the cairo surface before drawing.
  *
  * Dispatches to the /xw or /osx driver when the user may have resized the
@@ -243,15 +268,10 @@ giza_open_device_size (const char *newDeviceName, const char *newPrefix, double 
 
   /* request to open a new device.
    * see if we can find an unused entry in our list of devices */
-  int   newId;
+  const int newId = _giza_find_free_device ("giza_open_device");
 
-  for( newId=0; newId<GIZA_MAX_DEVICES; newId++ )
-      if( Dev[newId].deviceOpen==0 )
-          break;
-  if( newId>=GIZA_MAX_DEVICES ) {
-      _giza_error("giza_open_device", "No more free devices (%d in use). Close some first.", GIZA_MAX_DEVICES);
+  if( newId<0 )
       return -1;
-  }
 
   /* Some general initialisation.
    * Everything was already zeroed out + type was already == GIZA_DEVICE_IV */
@@ -809,6 +829,11 @@ giza_close_device (void)
  * during the construction of a new device] the actual cleaning up code
  * is put in this internal function.
  *
+ * A window is finished first, as that can wait for the window program without limit, and
+ * some programs let the user leave a wait: the handler of a signal jumps out of it. After that
+ * the device is whole and still open. Then it counts as closed before anything of it is
+ * destroyed, so that a jump never leaves a part of it to be used or destroyed again.
+ *
  * This function deletes the context and calls a type-specific close routine
  * to delete the surface. Some other resources (e.g. font) are released as
  * well. After that the contents of Dev[id] are returned to a known, default
@@ -821,6 +846,15 @@ giza_close_device (void)
  */
 void
 _giza_close_device_unchecked (void) {
+#ifdef _GIZA_HAS_SCREEN
+  if (Dev[id].screen)
+    _giza_finish_device_screen ();
+#endif
+  /* the colours of a device that could not be opened were never in use */
+  if (Dev[id].deviceOpen)
+    _giza_keep_colours ();
+  Dev[id].deviceOpen = 0;
+
   /* restore caller cairo state if still bound */
   if (Dev[id].type == GIZA_DEVICE_CAIRO && Dev[id].cairo_context_bound && Dev[id].context)
     {

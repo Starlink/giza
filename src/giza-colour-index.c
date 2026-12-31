@@ -68,15 +68,21 @@ _giza_new_colours (int newId)
 }
 
 /**
+ * Keeps the colors of the current device, which is being closed, for the next one
+ */
+void
+_giza_keep_colours (void)
+{
+  if (Dev[id].colours)
+    closedColours = *Dev[id].colours;
+}
+
+/**
  * Frees the colors of the current device, which is being closed
  */
 void
 _giza_free_colours (void)
 {
-  /* those of a device that could not be opened were never in use */
-  if (Dev[id].colours && Dev[id].deviceOpen)
-    closedColours = *Dev[id].colours;
-
   free (Dev[id].colours);
   Dev[id].colours = NULL;
 }

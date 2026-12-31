@@ -59,3 +59,4 @@ void _giza_begin_batch (void); /* PGBBUF */
 void _giza_end_batch (void); /* PGEBUF */
 void _giza_prepare_interactive_draw (void);
 void _giza_init_all_devices_once (void);
+int _giza_find_free_device (const char *source);

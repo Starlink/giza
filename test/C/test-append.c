@@ -16,6 +16,7 @@
 #include <errno.h>
 #include <giza.h>
 #include <math.h>
+#include <setjmp.h>
 #include <signal.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
@@ -1402,6 +1403,59 @@ check_killed (const kind_t *kind)
   free (file.data);
 }
 
+static sigjmp_buf way_out;
+
+static void
+jump_out (int number)
+{
+  (void) number;
+  siglongjmp (way_out, 1);
+}
+
+/* The handler of a signal jumps out of closing a device while the new file is written. That one
+ * stays, but the old one is as it was, and this program can add to it again: it does not wait for
+ * the lock that it had itself. */
+static void
+check_jump (const kind_t *kind)
+{
+  bytes_t before;
+  pid_t child;
+
+  remove_files ();
+  write_plot (kind);
+  before = read_file (kind->name);
+
+  fflush (stderr);
+  child = fork ();
+  if (child == 0)
+    {
+      struct rlimit limit;
+
+      failures = 0;
+      alarm (MAX_SECONDS);
+      CHECK (getrlimit (RLIMIT_FSIZE, &limit) == 0);
+      CHECK (open_again (kind) > 0);
+      draw_line (3, 0.3f);
+      signal (SIGXFSZ, jump_out);
+      if (sigsetjmp (way_out, 1) == 0)
+        {
+          set_limit (before.length / 2);
+          cpgclos ();
+          failures++;
+        }
+      set_limit (limit.rlim_cur);
+      CHECK (is_unchanged (kind->name, before));
+      CHECK (count_files () == 2);
+      cpgend ();
+      add_line (kind, 4, 0.4f);
+      CHECK (has_no_error ());
+      exit (failures > 0);
+    }
+  CHECK (wait_for (child) == 0);
+  CHECK (count_steps (kind, kind->name, 2) == 1 && count_steps (kind, kind->name, 4) == 1);
+  CHECK (count_steps (kind, kind->name, 3) == 0 && count_steps (kind, kind->name, -1) == 2);
+}
+
 int
 main (void)
 {
@@ -1442,6 +1496,7 @@ main (void)
         check_processes (&kinds[i], j);
       check_new_file (&kinds[i]);
       check_killed (&kinds[i]);
+      check_jump (&kinds[i]);
     }
   check_earlier_pages ();
   check_ignored ();

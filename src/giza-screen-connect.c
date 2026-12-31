@@ -1141,20 +1141,25 @@ _giza_screen_end_wait (giza_screen_t *screen)
 }
 
 /**
- * Waits until everything is painted, and ends the connection. The screen is freed, also after
- * an error, and can be NULL.
+ * Waits until everything is painted
  */
 int
-_giza_screen_close (giza_screen_t *screen)
+_giza_screen_finish (giza_screen_t *screen)
 {
-  int failed;
+  if (_giza_get_ready (screen, 0.) != 0)
+    return 1;
+  return _giza_keep_reason (screen, _giza_ask_screen (screen, GIZA_MESSAGE_CLOSE, NULL,
+                                                      GIZA_MESSAGE_DONE));
+}
 
+/**
+ * Ends the connection and frees the screen, which can be NULL. This does not wait.
+ */
+void
+_giza_screen_free (giza_screen_t *screen)
+{
   if (!screen)
-    return 0;
-
-  failed = _giza_get_ready (screen, 0.) != 0
-    || _giza_ask_screen (screen, GIZA_MESSAGE_CLOSE, NULL, GIZA_MESSAGE_DONE) != 0;
+    return;
   close (screen->fd);
   free (screen);
-  return failed;
 }

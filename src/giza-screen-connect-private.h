@@ -37,7 +37,8 @@ int  _giza_screen_cursor (giza_screen_t *screen, const giza_cursor_request_t *re
 int  _giza_screen_click (giza_screen_t *screen, int fd, char *ch);    /* or for fd: 0 in ch */
 #define GIZA_SCREEN_CLOSED 3        /* there is no reason to be reported */
 void _giza_screen_end_wait (giza_screen_t *screen);   /* before the last steps, if there is one */
-int  _giza_screen_close (giza_screen_t *screen);      /* waits until all is painted */
+int  _giza_screen_finish (giza_screen_t *screen);     /* waits until all is painted */
+void _giza_screen_free (giza_screen_t *screen);       /* does not wait */
 const char *_giza_screen_error (void);
 int  _giza_screen_directory (char *path, size_t size);   /* creates it, for its user only */
 
