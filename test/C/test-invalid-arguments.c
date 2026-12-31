@@ -122,7 +122,7 @@ check_environment_stays (float x1, float x2, float y1, float y2, int just)
   cpgdraw (4., 6.);
   cpgclos ();
   svg = slurp ("environment.svg");
-  CHECK (svg != NULL && count (svg, "stroke=") == 1);
+  CHECK (svg != NULL && count (svg, "stroke-width") == 1);
   free (svg);
 }
 

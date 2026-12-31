@@ -150,7 +150,7 @@ check_negative_spacing (void)
   cpgdraw (1., 1.);
   cpgclos ();
   svg = slurp ("b.svg");
-  CHECK (svg != NULL && count (svg, "stroke=") == 1);
+  CHECK (svg != NULL && count (svg, "stroke-width") == 1);
   free (svg);
 }
 
