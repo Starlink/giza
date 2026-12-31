@@ -97,7 +97,7 @@ static void
 second_page (const char *file, int style, int nsaves, int new_size)
 {
   const char *page = style == GIZA_PAGE_STYLE_GIZA ? "test-save-full_0001.png"
-                                                   : "test-save-full.png_2";
+                                                   : "test-save-full_2.png";
   int i;
 
   remove (file);

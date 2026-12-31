@@ -36,8 +36,8 @@ typedef struct
 static const device_t devices[] = {
   {"p.ps", NULL, "PS", GIZA_PAGE_STYLE_PGPLOT},
   {"p.pdf", NULL, "PDF", GIZA_PAGE_STYLE_PGPLOT},
-  {"p.svg", "p.svg_2", "SVG", GIZA_PAGE_STYLE_PGPLOT},
-  {"p.png", "p.png_2", "PNG", GIZA_PAGE_STYLE_PGPLOT},
+  {"p.svg", "p_2.svg", "SVG", GIZA_PAGE_STYLE_PGPLOT},
+  {"p.png", "p_2.png", "PNG", GIZA_PAGE_STYLE_PGPLOT},
   {"p.ps", NULL, "PS", GIZA_PAGE_STYLE_GIZA},
   {"p.pdf", NULL, "PDF", GIZA_PAGE_STYLE_GIZA},
   {"p.svg", "p_0001.svg", "SVG", GIZA_PAGE_STYLE_GIZA},

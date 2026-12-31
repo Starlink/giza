@@ -58,6 +58,7 @@ These options of ./configure choose what is built:
   With the window program /xw is then a window of that.
 - `--disable-cocoa` leaves out the native window of macOS, /osx.
 - `--enable-pgplot-pages` gives PostScript, PDF, SVG and PNG files the page size, position and file names of PGPLOT unless a program chooses with `giza_set_page_style`.
+  An SVG or PNG file has one page, and the second page of `plot.png` is `plot_2.png`, where PGPLOT has `plot.png_2`.
 - `--with-window-program` builds `giza-window`, which is described below.
   It needs SDL 3.2 or later, which only this program is linked with.
   This also adds the devices /xserve and /gwm.

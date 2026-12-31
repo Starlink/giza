@@ -2027,7 +2027,7 @@ check_devices (void)
   lists[1] = list_of_page ();
   cpgclos ();
   check_list_of_file ("two.svg", GIZA_DEVICE_VSVG, 1, &lists[0]);
-  check_list_of_file ("two.svg_2", GIZA_DEVICE_VSVG, 1, &lists[1]);
+  check_list_of_file ("two_2.svg", GIZA_DEVICE_VSVG, 1, &lists[1]);
   free (lists[0].data);
   free (lists[1].data);
 

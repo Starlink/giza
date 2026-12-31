@@ -266,9 +266,9 @@ remove_leftovers (void)
 {
   static const char *const files[] = {
     DIR_NAME "/my plot_0000.svg", DIR_NAME "/my plot_0001.svg",
-    DIR_NAME "/my plot.svg", DIR_NAME "/my plot.svg_2",
+    DIR_NAME "/my plot.svg", DIR_NAME "/my plot_2.svg",
     DIR_NAME "/my plot_0000.png", DIR_NAME "/my plot_0001.png",
-    DIR_NAME "/my plot.png", DIR_NAME "/my plot.png_2",
+    DIR_NAME "/my plot.png", DIR_NAME "/my plot_2.png",
     DIR_NAME "/Upper.PDF", DIR_NAME "/quoted.ps",
     "test-device-names-v.svg", "test-device-names-default.svg",
     "test-device-names-m.png", "test-device-names-m_0000.png",
@@ -379,8 +379,19 @@ check_endings (void)
 
     { "Upper.PDF", GIZA_PAGE_STYLE_PGPLOT, { "Upper.PDF" } },
     { "Upper.Ps", GIZA_PAGE_STYLE_PGPLOT, { "Upper.Ps" } },
-    { "Upper.SVG", GIZA_PAGE_STYLE_PGPLOT, { "Upper.SVG", "Upper.SVG_2" } },
-    { "Upper.PNG", GIZA_PAGE_STYLE_PGPLOT, { "Upper.PNG", "Upper.PNG_2" } },
+    { "Upper.SVG", GIZA_PAGE_STYLE_PGPLOT, { "Upper.SVG", "Upper_2.SVG" } },
+    { "Upper.PNG", GIZA_PAGE_STYLE_PGPLOT, { "Upper.PNG", "Upper_2.PNG" } },
+    /* only the last ending of the file itself comes after the number, whatever it is */
+    { "m31.v1.png", GIZA_PAGE_STYLE_PGPLOT, { "m31.v1.png", "m31.v1_2.png" } },
+    { "m31.v1.svg", GIZA_PAGE_STYLE_PGPLOT, { "m31.v1.svg", "m31.v1_2.svg" } },
+    { "m31.v1/PNG", GIZA_PAGE_STYLE_PGPLOT, { "m31.v1", "m31_2.v1" } },
+    { "m31.v1/SVG", GIZA_PAGE_STYLE_PGPLOT, { "m31.v1", "m31_2.v1" } },
+    { "p/PNG", GIZA_PAGE_STYLE_PGPLOT, { "p", "p_2" } },
+    { "p/SVG", GIZA_PAGE_STYLE_PGPLOT, { "p", "p_2" } },
+    { ".p/PNG", GIZA_PAGE_STYLE_PGPLOT, { ".p", ".p_2" } },
+    { ".p/SVG", GIZA_PAGE_STYLE_PGPLOT, { ".p", ".p_2" } },
+    { ".p.png", GIZA_PAGE_STYLE_PGPLOT, { ".p.png", ".p_2.png" } },
+    { ".p.svg", GIZA_PAGE_STYLE_PGPLOT, { ".p.svg", ".p_2.svg" } },
 #ifdef _GIZA_HAS_EPS
     { "Upper.EPS", GIZA_PAGE_STYLE_PGPLOT, { "Upper_0000.EPS", "Upper_0001.EPS" } },
 #endif
@@ -397,9 +408,9 @@ check_endings (void)
 
   mkdir (ENDINGS_DIR, 0777);
   mkdir (ENDINGS_DIR "/bin", 0777);
-  mkdir (ENDINGS_DIR "/files", 0777);
+  mkdir (ENDINGS_DIR "/a.b", 0777);
   /* what a run that failed has left */
-  empty_directory (ENDINGS_DIR "/files", none, &found);
+  empty_directory (ENDINGS_DIR "/a.b", none, &found);
   /* this ffmpeg makes a movie of any frames */
   fp = fopen (ENDINGS_DIR "/bin/ffmpeg", "w");
   CHECK (fp != NULL);
@@ -418,9 +429,9 @@ check_endings (void)
       int n;
 
       CHECK (giza_set_page_style (endings[i].style) == 0);
-      snprintf (device, sizeof (device), ENDINGS_DIR "/files/%s", endings[i].device);
+      snprintf (device, sizeof (device), ENDINGS_DIR "/a.b/%s", endings[i].device);
       two_pages (device);
-      n = empty_directory (ENDINGS_DIR "/files", files, &found);
+      n = empty_directory (ENDINGS_DIR "/a.b", files, &found);
       if (n != found || found != 1 + (files[1] != NULL))
         {
           fprintf (stderr, "%s: %d files, of which %d have the right name\n",
@@ -435,7 +446,7 @@ check_endings (void)
   free (saved);
   empty_directory (ENDINGS_DIR "/bin", none, &found);
   rmdir (ENDINGS_DIR "/bin");
-  CHECK (rmdir (ENDINGS_DIR "/files") == 0);
+  CHECK (rmdir (ENDINGS_DIR "/a.b") == 0);
   CHECK (rmdir (ENDINGS_DIR) == 0);
 }
 

@@ -289,8 +289,8 @@ check_paper (void)
   float x1, x2, y1, y2;
   image_t image;
 
-  unlink ("a.png_2");
-  unlink ("a.png_3");
+  unlink ("a_2.png");
+  unlink ("a_3.png");
   open_device ("a.png/PNG");
   cpgpap (4., 0.5);
   cpgqvsz (1, &x1, &x2, &y1, &y2);
@@ -304,11 +304,11 @@ check_paper (void)
   draw_mark ();
   cpgclos ();
   CHECK (has_size ("a.png", 340, 170));
-  CHECK (has_size ("a.png_2", 680, 680));
-  CHECK (!exists ("a.png_3"));
+  CHECK (has_size ("a_2.png", 680, 680));
+  CHECK (!exists ("a_3.png"));
 
   /* the new page has its background and what was set before */
-  image = load ("a.png_2");
+  image = load ("a_2.png");
   CHECK (pixel (image, 0, 0) == BLACK && pixel (image, 679, 679) == BLACK);
   CHECK (pixel (image, 15, 15) == WHITE);
   unload (image);
@@ -329,8 +329,8 @@ static void
 check_names (void)
 {
   static const char *files[] = {
-    "pgplot.png", "plain", "plain.png", "x.png", "p.png", "p.png_1",
-    "p.png_2", "p.png_3", "p_0000.png", "p_0001.png"
+    "pgplot.png", "plain", "plain.png", "x.png", "p.png", "p_1.png",
+    "p_2.png", "p_3.png", "p_0000.png", "p_0001.png"
   };
   size_t i;
 
@@ -361,11 +361,11 @@ check_names (void)
   cpgpage ();
   cpgupdt ();
   cpgclos ();
-  CHECK (exists ("p.png") && exists ("p.png_2"));
-  CHECK (!exists ("p.png_1") && !exists ("p.png_3"));
+  CHECK (exists ("p.png") && exists ("p_2.png"));
+  CHECK (!exists ("p_1.png") && !exists ("p_3.png"));
   CHECK (!exists ("p_0000.png") && !exists ("p_0001.png"));
   {
-    const image_t one = load ("p.png"), two = load ("p.png_2");
+    const image_t one = load ("p.png"), two = load ("p_2.png");
 
     CHECK (pixel (one, 15, 15) == WHITE && pixel (one, 35, 35) == BLACK);
     CHECK (pixel (two, 15, 15) == BLACK && pixel (two, 35, 35) == RED);
@@ -386,7 +386,7 @@ check_names (void)
   CHECK (is_blank ("e.png", 0));
 
   /* erasing counts as drawing */
-  unlink ("e.png_2");
+  unlink ("e_2.png");
   CHECK (cpgopen ("e.png/PNG") > 0);
   cpgeras ();
   cpgpage ();
@@ -394,7 +394,7 @@ check_names (void)
   draw_mark ();
   cpgclos ();
   CHECK (is_blank ("e.png", BLACK));
-  CHECK (exists ("e.png_2"));
+  CHECK (exists ("e_2.png"));
 }
 
 /* What is drawn on a page to see whether it is written */
@@ -482,8 +482,8 @@ check_written (void)
           image_t image;
 
           unlink ("w.png");
-          unlink ("w.png_2");
-          unlink ("w.png_3");
+          unlink ("w_2.png");
+          unlink ("w_3.png");
           open_device (transparent ? "w.png/TPNG" : "w.png/PNG");
           if (advance)
             {
@@ -496,9 +496,9 @@ check_written (void)
           fill (2, 30., 40., 30., 40.);
           cpgclos ();
 
-          CHECK (exists ("w.png") && !exists ("w.png_3"));
-          CHECK (exists ("w.png_2") == cases[i].written);
-          image = load (cases[i].written ? "w.png_2" : "w.png");
+          CHECK (exists ("w.png") && !exists ("w_3.png"));
+          CHECK (exists ("w_2.png") == cases[i].written);
+          image = load (cases[i].written ? "w_2.png" : "w.png");
           CHECK (pixel (image, 35, 35) == RED);
           CHECK (pixel (image, 15, 15) == (transparent ? 0 : BLACK));
           unload (image);
@@ -575,7 +575,7 @@ check_colors (void)
   cpgclos ();
   for (page = 0; page < 2; page++)
     {
-      image = load (page == 0 ? "c.png" : "c.png_2");
+      image = load (page == 0 ? "c.png" : "c_2.png");
       CHECK (pixel (image, 5, 5) == BLUE);
       CHECK (pixel (image, 15, 15) == WHITE);
       unload (image);
@@ -600,8 +600,8 @@ check_background (void)
   image_t image;
   int x, y, white = 0;
 
-  unlink ("d.png_2");
-  unlink ("d.png_3");
+  unlink ("d_2.png");
+  unlink ("d_3.png");
   cpgopen ("d.png/PNG");
   draw_saved_colors ();
   cpgclos ();
@@ -654,11 +654,11 @@ check_background (void)
   CHECK (pixel (image, 5, 5) == GREEN && pixel (image, 15, 15) == WHITE);
   CHECK (is_opaque (image));
   unload (image);
-  image = load ("d.png_2");
+  image = load ("d_2.png");
   CHECK (pixel (image, 5, 5) == BLUE && pixel (image, 15, 15) == WHITE);
   CHECK (is_opaque (image));
   unload (image);
-  CHECK (!exists ("d.png_3"));
+  CHECK (!exists ("d_3.png"));
 
   /* also on a page that has been erased, or not drawn on */
   open_device ("d.png/PNG");
@@ -844,7 +844,7 @@ check_lines (void)
   const float x[] = { 500.5, 500.5 }, y[] = { 50.5, 150.5 };
   int page, ls;
 
-  unlink ("l.png_2");
+  unlink ("l_2.png");
   open_device ("l.png/PNG");
   for (page = 0; page < 2; page++)
     {
@@ -871,7 +871,7 @@ check_lines (void)
 
   for (page = 0; page < 2; page++)
     {
-      const image_t image = load (page == 0 ? "l.png" : "l.png_2");
+      const image_t image = load (page == 0 ? "l.png" : "l_2.png");
 
       CHECK (pixel (image, 100, 100) == WHITE);
       CHECK (pixel (image, 100, 99) == BLACK && pixel (image, 100, 101) == BLACK);
@@ -1365,7 +1365,7 @@ check_blending (void)
   image_t image;
   int first, second;
 
-  unlink ("b.png_2");
+  unlink ("b_2.png");
   first = open_device ("b.png/TPNG");
   fill (2, 20., 580., 20., 580.);
 
@@ -1435,10 +1435,10 @@ check_blending (void)
   CHECK (pixel (image, 110, 210) == 0);
   CHECK (is_blended (pixel (image, 210, 210)));
   unload (image);
-  image = load ("b.png_2");
+  image = load ("b_2.png");
   CHECK (is_blended (pixel (image, 110, 110)));
   unload (image);
-  image = load ("b.png_3");
+  image = load ("b_3.png");
   CHECK (is_blended (pixel (image, 110, 110)));
   unload (image);
 }
@@ -1535,7 +1535,7 @@ main (void)
   check_colors ();
   check_background ();
   check_environment ();
-  check_other_device ("two.png", "two.png_2");
+  check_other_device ("two.png", "two_2.png");
   check_lines ();
   check_long_line ();
   check_dots ();

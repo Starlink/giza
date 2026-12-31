@@ -371,7 +371,8 @@ check_outside (const char *device, const char *name)
 {
   char second[64];
 
-  snprintf (second, sizeof (second), "%s_2", name);
+  snprintf (second, sizeof (second), "%.*s_2%s", (int) strcspn (name, "."), name,
+            strchr (name, '.'));
   remove (name);
   remove (second);
 

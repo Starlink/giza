@@ -525,8 +525,8 @@ check_names (void)
 {
   static const char *files[] = {
     "pgplot.ps", "pgplot.pdf", "pgplot.svg", "plain", "plain.pdf", "x.pdf",
-    "s.svg", "s.svg_1", "s.svg_2", "s_0000.svg", "s_0001.svg", "my plot.v2",
-    "h.svg", "h.svg_2"
+    "s.svg", "s_1.svg", "s_2.svg", "s_0000.svg", "s_0001.svg", "my plot.v2",
+    "h.svg", "h_2.svg"
   };
   const float data[] = { 1.f, 3.f, 3.f, 5.f, 7.f };
   char name[64];
@@ -564,9 +564,9 @@ check_names (void)
   cpgpage ();
   draw_full ();
   cpgclos ();
-  CHECK (exists ("s.svg") && exists ("s.svg_2") && !exists ("s.svg_1"));
+  CHECK (exists ("s.svg") && exists ("s_2.svg") && !exists ("s_1.svg"));
   CHECK (!exists ("s_0000.svg") && !exists ("s_0001.svg"));
-  CHECK (count_in ("s.svg", "</svg>") == 1 && count_in ("s.svg_2", "</svg>") == 1);
+  CHECK (count_in ("s.svg", "</svg>") == 1 && count_in ("s_2.svg", "</svg>") == 1);
 
   /* a histogram is something on the first page */
   open_new ("h.svg/SVG");
@@ -575,7 +575,7 @@ check_names (void)
   cpgpage ();
   draw_full ();
   cpgclos ();
-  CHECK (exists ("h.svg") && exists ("h.svg_2"));
+  CHECK (exists ("h.svg") && exists ("h_2.svg"));
 }
 
 /* A file that cannot be written leaves the other device in use */
@@ -658,7 +658,7 @@ static void
 check_marks (void)
 {
   static const char *joined[] = { "linecap", "linejoin" };
-  static const char *pages[] = { "r.svg", "r.svg_2" };
+  static const char *pages[] = { "r.svg", "r_2.svg" };
   /* the lower edge of the line is just above a whole number of points */
   const float x[] = { 2., 4. }, y[] = { 2.104, 2.104 };
   float width, height;
@@ -675,7 +675,7 @@ check_marks (void)
   CHECK (fits (box, 144 + 14.4, 14.4));
 
   /* every page has round ends and corners */
-  unlink ("r.svg_2");
+  unlink ("r_2.svg");
   open_new ("r.svg/SVG");
   for (page = 0; page < 2; page++)
     {

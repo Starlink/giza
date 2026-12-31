@@ -95,9 +95,11 @@ static int _giza_page_style = GIZA_PAGE_STYLE_GIZA;
  *                             PGPLOT_PS_BBOX. For PNG that of its PNG driver:
  *                             850 by 680 pixels, or as set by PGPLOT_PNG_WIDTH
  *                             and PGPLOT_PNG_HEIGHT, and 85 to the inch.
- *                             File names are used as given. Colors are those
- *                             of the same drivers, and /PS and /VPS turn every
- *                             color gray unless PGPLOT_PS_COLOR is set.
+ *                             File names are used as given, and the second
+ *                             page of p.png or p.svg is p_2.png or p_2.svg.
+ *                             Colors are those of the same drivers, and /PS and
+ *                             /VPS turn every color gray unless PGPLOT_PS_COLOR
+ *                             is set.
  *                             PGOPEN takes colors 0 and 1 from the names in
  *                             PGPLOT_BACKGROUND and PGPLOT_FOREGROUND.
  *                             The first font is that of PGSCF(1). Except for PNG,
@@ -518,13 +520,23 @@ _giza_page_paint_parts (const giza_page_t *page, const giza_drawing_t *drawing,
 
 /**
  * The name of the file for a page, counting from 1, of a device with one page
- * to a file. The rule is that of PGPLOT's pndriv.c.
+ * to a file. The first has the name of the device, as PGPLOT's pndriv.c has it.
+ * The others have their number before the extension, where PGPLOT has it at the
+ * end, as other programs know the type of a file by its extension.
  */
 void
 _giza_page_filename (const char *name, int page_number, char *out, int len)
 {
+  const char *slash = strrchr (name, '/');
+  const char *file = slash ? slash + 1 : name;
+  const char *extension = strrchr (file, '.');
+
+  /* a name such as .p has none */
+  if (!extension || extension == file)
+    extension = name + strlen (name);
   if (page_number > 1)
-    snprintf (out, (size_t) len, "%s_%d", name, page_number);
+    snprintf (out, (size_t) len, "%.*s_%d%s", (int) (extension - name), name, page_number,
+              extension);
   else
     snprintf (out, (size_t) len, "%s", name);
 }
